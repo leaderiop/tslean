@@ -274,20 +274,30 @@ function keyedMember(adapter: CheckerAdapter, access: Node): SymbolRef | undefin
   return type === undefined ? undefined : certain(() => adapter.propertyNamed(type, name!))
 }
 
-/** The functions of Effect's `Schema` module that check a value at once, and throw for a wrong one. Where the result is a schema (`Schema.make(ast)`) nothing is checked. */
-const CHECKS_NOW = /^make$|Sync$|^asserts/
+/** What a call of Effect's `Schema` modules may give, next to a schema, without having run a function that it keeps: a check, and a transformation for the decoding.
+ * `S.is(X)(v)` runs the checks of `X` at once, and `S.toRepresentation(X)` what `X` suspends; what they give is none of these. */
+const KEPT_RESULTS: ReadonlySet<string> = new Set(["schemaast/Filter", "schemaast/FilterGroup", "schematransformation/Transformation", "schematransformation/Middleware", "schemagetter/Getter"])
 
-function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[]): boolean {
+/** `isHanded`: the result goes to a function of Effect that calls it, or is called here, so a function (`S.brand("x")`) is a good one. */
+function isQuietResult(adapter: CheckerAdapter, call: Node, isHanded: boolean): boolean {
+  if (isSchemaAt(adapter, call)) return true
+  const type = certain(() => adapter.typeAt(call))
+  if (type === undefined) return false
+  const name = effectTypeName(adapter, type)
+  return (name !== undefined && KEPT_RESULTS.has(`${name.module}/${name.name}`)) || (isHanded && certain(() => adapter.callSignatures(type)).length > 0)
+}
+
+function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[], isHanded = false): boolean {
   const { expression, arguments: given } = n(call) as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
-  if (!given.every((argument) => isQuiet(adapter, argument, within))) return false
   const callee = strip(expression)
   const name = calledName(adapter, call)
-  if (name === undefined) return isQuietFunction(adapter, callee, within)
+  if (name === undefined) return given.every((argument) => isQuiet(adapter, argument, within)) && isQuietFunction(adapter, callee, within)
   const isOfSchema = name.module.startsWith("schema")
-  if (isOfSchema && CHECKS_NOW.test(name.name) && !isSchemaAt(adapter, call)) return false
+  if ((isOfSchema || name.name === "pipe") && !isQuietResult(adapter, call, isHanded)) return false
   const keeps = isOfSchema && !RUNS_ITS_ARGUMENT.has(name.name)
   // The callee holds the calls before this one: `Schema.Struct(…).pipe(…)`.
-  return isQuiet(adapter, callee, within) && (keeps || given.every((argument) => isQuietToRun(adapter, argument, within)))
+  const isCalleeQuiet = callee.kind === SyntaxKind.CallExpression ? isQuietCall(adapter, callee, within, true) : isQuiet(adapter, callee, within)
+  return isCalleeQuiet && given.every((argument) => (keeps ? isQuiet(adapter, argument, within) : isQuietToRun(adapter, argument, within)))
 }
 
 /** The function of Effect that a call calls; of `Schema.declareConstructor<T>()(…)`, which calls what a function of Effect gave, that function. */
@@ -297,38 +307,50 @@ function calledName(adapter: CheckerAdapter, call: Node): EffectName | undefined
   return callee.kind === SyntaxKind.ElementAccessExpression ? effectNameBehind(adapter, keyedMember(adapter, callee)) : effectNameAt(adapter, callee)
 }
 
-/** What is handed to a function that may run it: a value or a function of Effect, a quiet function, or a literal that holds nothing else. */
+/** What is handed to a function that may run it: what a call of Effect gives, a function of Effect, a quiet function, or a literal that holds nothing else. */
 function isQuietToRun(adapter: CheckerAdapter, argument: Node, within: readonly Node[]): boolean {
   const at = strip(argument)
-  if (at.kind === SyntaxKind.CallExpression) return calledName(adapter, at) !== undefined
-  if (at.kind === SyntaxKind.PropertyAssignment) return isQuietToRun(adapter, n(at)["initializer"] as Node, within)
-  if (at.kind === SyntaxKind.ObjectLiteralExpression || at.kind === SyntaxKind.ArrayLiteralExpression) return children(at).every((child) => isQuietToRun(adapter, child, within))
-  if (at.kind === SyntaxKind.StringLiteral || at.kind === SyntaxKind.NumericLiteral) return true
-  return ((at.kind === SyntaxKind.Identifier || at.kind === SyntaxKind.PropertyAccessExpression) && effectNameAt(adapter, at) !== undefined) || isQuietFunction(adapter, at, within)
+  switch (at.kind) {
+    case SyntaxKind.CallExpression:
+      return calledName(adapter, at) !== undefined && isQuietCall(adapter, at, within, true)
+    case SyntaxKind.PropertyAssignment:
+      return isQuietToRun(adapter, n(at)["initializer"] as Node, within)
+    case SyntaxKind.ObjectLiteralExpression:
+      return (n(at)["properties"] as readonly Node[]).every((property) => isQuietToRun(adapter, property, within))
+    case SyntaxKind.ArrayLiteralExpression:
+      return children(at).every((child) => isQuietToRun(adapter, child, within))
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.NumericLiteral:
+      return true
+    case SyntaxKind.Identifier:
+    case SyntaxKind.PropertyAccessExpression:
+      return effectNameAt(adapter, at) !== undefined || isQuietFunction(adapter, at, within)
+    default:
+      return isQuietFunction(adapter, at, within)
+  }
 }
 
 /** A function of the program, at its place or by its name, that only gives one quiet expression. */
 function isQuietFunction(adapter: CheckerAdapter, callee: Node, within: readonly Node[]): boolean {
   const declared = isFunctionLike(callee) ? callee : declaredFunction(adapter, callee)
-  if (declared === undefined || within.includes(declared) || n(declared)["asteriskToken"] !== undefined || hasModifier(declared, SyntaxKind.AsyncKeyword)) return false
+  if (declared === undefined || within.includes(declared)) return false
   const { parameters, body } = n(declared) as unknown as { readonly parameters?: readonly Node[]; readonly body?: Node }
   const isPlain = parameters?.every((parameter) => n(parameter)["initializer"] === undefined && (n(parameter)["name"] as Node).kind === SyntaxKind.Identifier) === true
-  const given = body?.kind === SyntaxKind.Block ? onlyReturn(body) : body
+  const given = body?.kind === SyntaxKind.Block ? firstReturn(body) : body
   return isPlain && given !== undefined && isQuiet(adapter, given, [...within, declared])
 }
 
-function onlyReturn(block: Node): Node | undefined {
-  const statements = n(block)["statements"] as readonly Node[]
-  return statements.length === 1 && statements[0]!.kind === SyntaxKind.ReturnStatement ? (n(statements[0]!)["expression"] as Node | undefined) : undefined
+function firstReturn(block: Node): Node | undefined {
+  const [first] = n(block)["statements"] as readonly Node[]
+  return first?.kind === SyntaxKind.ReturnStatement ? (n(first)["expression"] as Node | undefined) : undefined
 }
 
 /** The one function that a name of the program stands for: `function f`, or `const f = (…) => …`. */
 function declaredFunction(adapter: CheckerAdapter, name: Node): Node | undefined {
   if (name.kind !== SyntaxKind.Identifier) return undefined
   const symbol = certain(() => adapter.symbolAt(name))
-  const declarations = symbol === undefined ? [] : certain(() => adapter.declarationsOf(certain(() => adapter.canonicalSymbol(symbol))))
-  const [declaration] = declarations
-  if (declarations.length !== 1 || declaration === undefined) return undefined
+  const declaration = symbol === undefined ? undefined : certain(() => adapter.primaryDeclaration(certain(() => adapter.canonicalSymbol(symbol))))
+  if (declaration === undefined) return undefined
   if (declaration.kind === SyntaxKind.FunctionDeclaration) return declaration
   const initializer = declaration.kind === SyntaxKind.VariableDeclaration && bindingKind(declaration.parent) === "const" ? (n(declaration)["initializer"] as Node | undefined) : undefined
   return initializer !== undefined && isFunctionLike(strip(initializer)) ? strip(initializer) : undefined

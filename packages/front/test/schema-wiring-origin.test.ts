@@ -37,9 +37,11 @@ describe("a constant that holds a schema of Effect is schema wiring (T-P6-288)",
   it("only when making it runs no code but Effect's and that of a function that gives one such expression", async () => {
     const refused = [
       "throwing", "comma", "called", "inAnnotation", "inField", "inPipe", "inPipeByName", "inMap", "ofGetter", "ofOwnGetter", "ofSpread", "ofNew", "assigned", "counted", "inText", "decodedNow",
-      "madeNow", "endless", "early",
+      "madeNow", "inChain", "ofKey", "byDefault", "bySwapped", "ofIterator", "inEvolve", "isNow", "optionNow", "promiseNow", "makeOptionNow",
+      "makeEffectNow", "documentNow", "representedNow", "comparedNow", "ofPipe", "endless", "early",
     ]
-    const wiring = ["labelled", "labelledField", "filtered", "suspended", "mapped", "mappedByEffect", "decides", "negative", "after", "base", "inOrder"]
+    const wiring = ["labelled", "labelledField", "filtered", "suspended", "mapped", "mappedByEffect", "pipedByName", "evolved", "ofParts", "decodedTo", "transformed", "encodedKeys", "grouped", "pipedTwice", "noisy", "lazy",
+      "decides", "negative", "after", "base", "inOrder"]
     const found = await rows("runs")
     for (const name of refused) expect(found[name], name).toMatch(/^TSL-E(?!241)/)
     for (const name of wiring) expect(found[name], name).toBe("typeOnly")

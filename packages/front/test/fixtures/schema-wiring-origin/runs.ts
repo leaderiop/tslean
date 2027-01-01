@@ -1,6 +1,8 @@
 // T-P6-288: schemas whose making runs code of the program while the module loads. Only a function that gives one quiet expression is read.
 import { Struct as Fields } from "effect"
 import * as S from "effect/Schema"
+import * as Getter from "effect/SchemaGetter"
+import * as Transformation from "effect/SchemaTransformation"
 
 const log: number[] = []
 let count = 0
@@ -20,6 +22,14 @@ const again = (n: number): S.String => again(n)
 const label = (tag: string) => S.String.check(S.isPattern(/^[a-z]+$/)).pipe(S.brand(tag))
 const late = () => S.Struct({ a: after })
 
+const withDefault = (title: string = bad()) => S.String.annotate({ title })
+let swapped = () => S.String
+const parts = (function* () { log.push(2); yield S.String })()
+
+const noisy = S.String.check(S.makeFilter((s: string) => { log.push(1); return s.length > 2 }))
+const members = [S.String, S.Null] as const
+const lazy = S.suspend(() => { log.push(2); return S.String })
+
 /** Refused: what the initializer does is not known. */
 export const throwing = pick(3)
 export const comma = (log.push(4), S.String)
@@ -38,6 +48,21 @@ export const counted = S.Literal(count++)
 export const inText = S.Literal(`${bad()}`)
 export const decodedNow = S.String.annotate({ title: S.decodeUnknownSync(S.String)(3) })
 export const madeNow = S.String.annotate({ title: S.NonEmptyString.make("") })
+export const inChain = pick(3).annotate({ title: "x" })
+export const ofKey = holder["schema"]
+export const byDefault = withDefault()
+export const bySwapped = swapped()
+export const ofIterator = S.Union([...parts])
+export const inEvolve = S.Struct({ a: S.String }).mapFields(Fields.evolve({ a: (a) => { log.push(3); return a } }))
+export const isNow = S.Literal(S.is(noisy)("abc"))
+export const optionNow = S.String.annotate({ meta: S.decodeUnknownOption(noisy)("abc") })
+export const promiseNow = S.String.annotate({ meta: S.decodeUnknownPromise(noisy)("abc") })
+export const makeOptionNow = S.String.annotate({ meta: noisy.makeOption("abc") })
+export const makeEffectNow = S.String.annotate({ meta: noisy.makeEffect("abc") })
+export const documentNow = S.String.annotate({ meta: S.toJsonSchemaDocument(lazy) })
+export const representedNow = S.String.annotate({ meta: S.toRepresentation(lazy) })
+export const comparedNow = S.String.annotate({ meta: S.toEquivalence(S.String.annotate({ toEquivalence: () => { log.push(7); return () => true } })) })
+export const ofPipe = S.Literal(noisy.pipe(S.is)("abc"))
 export const endless = again(1)
 
 /** Schema wiring: a function of the program that gives one expression, and functions that Effect keeps for the decoding. */
@@ -47,6 +72,14 @@ export const filtered = S.String.check(S.makeFilter((s: string) => { log.push(8)
 export const suspended = S.suspend(() => { log.push(9); return S.String })
 export const mapped = S.Struct({ a: S.String }).mapFields((fields) => ({ ...fields, b: S.Number }))
 export const mappedByEffect = S.Struct({ a: S.String }).mapFields(Fields.pick(["a"]))
+export const pipedByName = S.String.pipe(S.NullOr)
+export const evolved = S.Struct({ a: S.String }).mapFields(Fields.evolve({ a: (a) => S.NullOr(a) }))
+export const ofParts = S.Union([...members])
+export const decodedTo = S.String.pipe(S.decodeTo(S.Number, { decode: Getter.transform((s: string) => { log.push(1); return s.length }), encode: Getter.transform((n: number) => `${n}`) }))
+export const transformed = S.String.pipe(S.decodeTo(S.Number, Transformation.transform({ decode: (s: string) => s.length, encode: (n: number) => `${n}` })))
+export const encodedKeys = S.Struct({ a: S.String }).pipe(S.encodeKeys({ a: "b" }))
+export const grouped = S.String.check(S.makeFilterGroup([S.isMinLength(1), S.isPattern(/a/)]))
+export const pipedTwice = S.String.pipe(S.check(S.isMinLength(1)), S.brand("x"))
 export const decides = S.Union([S.String, S.Null])
 export const negative = S.Literal(-1)
 export const plain = (): number => 7

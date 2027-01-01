@@ -1,8 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect, Exit } from "effect"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
+import { extractTypeValid } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 import * as node from "./fixtures/effect-import-names/input.ts"
 
 /** T-P6-288: a function of Effect is the one that Effect exports, whatever the program calls it. `import { fail as succeed }` was modelled as `succeed`, with
@@ -57,5 +61,22 @@ describe("a function of Effect has the name that Effect exports (T-P6-288)", () 
       isSome: "TSL-E401", succeed: "extracted", own: "extracted", isFailByImportEquals: "extracted",
     })
     expect((await load()).program.diagnostics.filter((d) => d.span.file === `${DIR}/others.ts`).map((d) => d.message)).toEqual([expect.stringContaining("Option.some is not a row")])
+  })
+
+  it("a function of another package has the name that the package exports too", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-import-names-"))
+    try {
+      const write = (path: string, text: string): void => writeFileSync(join(dir, path), text)
+      mkdirSync(join(dir, "node_modules/other"), { recursive: true })
+      write("node_modules/other/package.json", JSON.stringify({ name: "other", version: "1.0.0", type: "module", types: "./index.d.ts" }))
+      write("node_modules/other/index.d.ts", "export declare function one(n: number): number\nexport declare function two(n: number): number\n")
+      write("tsconfig.json", programConfig({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", target: "es2022", types: [] }, files: ["a.ts"] }))
+      write("a.ts", 'import { one as two, two as one } from "other"\nexport const first = (n: number): number => two(n)\nexport const second = (n: number): number => one(n)\n')
+      const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const named = (line: number): string[] => program.diagnostics.filter((d) => d.span.line === line).flatMap((d) => d.message.match(/`other\/other#\w+`/g) ?? [])
+      expect([named(2), named(3)]).toEqual([["`other/other#one`"], ["`other/other#two`"]])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

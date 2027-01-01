@@ -29,6 +29,15 @@ E050 otherwise). Because Effect 4 is an RC line, every semantic statement below
 is scoped to the pinned range and re-verified by the corpus suite per commit;
 a behavioral change in a newer RC is a matrix event, not a silent model update.
 
+**The export name is the one of Effect's module** (T-P6-288). The names that a program gives on the way say
+nothing: after `import { fail as succeed } from "effect/Effect"`, a re-export
+`export { fail as succeed } from "effect/Effect"` of a project file, a default export or
+`import succeed = All.Effect.fail`, a call of `succeed` is the row `Effect.fail`. The adapter
+follows the aliases one at a time and takes the first one that stands in the module that
+declares the function, or else the declared name: `Effect.catch` is declared `catch_` and
+exported `as catch`. A value that is no row is refused with one code and under that name,
+read as a member (`Effect.void`) or by an imported name (`void as unit`).
+
 The range is enforced where a declaration is matched to the adapter: every
 registry entry of the Effect area (`pkg:effect/…`) carries it as its
 `packageRange` (`4.x`; EL-COMP-001's matrix row is its specification; the
@@ -315,6 +324,29 @@ corpus use.
   schema and saw `Schema.is` accept each (EL-COMP-013 §4). The register entry
   stays ASSUMED either way: `validated` says the domain was exercised, never
   that a property holds (D-08).
+- **A constant that holds a schema is schema wiring** (T-P6-288): its outcome is `typeOnly`,
+  with no code, and it has no value in the program. What the constant holds decides, never a
+  name: the type of its initializer, and the property `~effect/Schema/Schema` that
+  `Schema.isSchema` asks for, are both declared in Effect's `Schema` module. So a renamed
+  import, a chain of calls, `Schema.String` itself and a name of another such constant are one
+  case. A constant of an object of the program named `Schema` is lowered like any other, and a
+  constant that holds a function of the module (`Schema.is(S)`), a decoded value or an object
+  with more members is refused with a code at its own line.
+- **Making it must run nothing unknown.** The initializer may combine literals, names, objects
+  and arrays, call functions of Effect, and call a function of the program that only returns
+  one such expression. Anything else is refused with a code: a call of another function, an
+  assignment, `new`, a getter, or a name that stands below the initializer, because it may throw
+  or write while the module loads. A call of a `Schema` module counts only when it gives a
+  schema, a check, a transformation or a getter for the decoding, or a function that Effect or
+  the program calls at once (`S.brand("x")` in `pipe`). Such a call keeps a function that it is
+  given, so its body is not read, except `mapFields`, `mapElements` and `mapMembers`. Every
+  other result may come from running what a schema keeps, and is refused: `S.is(X)(v)`,
+  `X.makeOption(v)`, `S.toRepresentation(X)`. `pipe` and the other modules of Effect may run a
+  function at once, and its body is read.
+- **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
+  schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
+  a getter or an iterator that the declared type of a value does not show, and for a constant of
+  another file that an import cycle reads before it has its value.
 - **`Schema.Defect`** types a defect payload: the value flows to the defect
   channel (§2), never the typed `E` channel.
 - **`Schema.isPattern`** is an opaque predicate: it lowers to a boolean-

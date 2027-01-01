@@ -36,7 +36,7 @@ boolean discriminant has at most two members (`tsir/0.8`, EL-COMP-005 §3):
 
 ## Revision 1.1 — identifier members and schema wiring (T-P1-16, CCR-EL-136)
 
-*(The reading of an initializer below is removed by revision 1.14. A constant called on `Schema.` still has no outcome of its own.)*
+*(The reading of an initializer below is removed by revision 1.14. What makes a constant schema wiring is no longer its text: [EL-COMP-011](011-effect-adapter.md) §6, T-P6-288.)*
 
 `Schema.Union` members may be IDENTIFIERS of sibling schema consts: the
 member's shape resolves from that const's `Schema.Struct` initializer
@@ -319,7 +319,7 @@ an alias as at a value. No type is read from the text of an initializer, so:
   fields of the constant, which no value of the type has.
 - A `Schema.Union` of primitives, of literals, of one member, of nested unions or beside a nil maps
   as the same type written out does, and is refused only where that is.
-- A constant of the program's own object named `Schema` has the type the program gives it.
+- A constant of the program's own object named `Schema` has the type the program gives it, and is lowered like any other (T-P6-288).
 
 The discriminant and the tag of each member are read once, by the rule of *What maps*, before any
 field maps. A member's field that is refused refuses the union: no other tag is tried.
