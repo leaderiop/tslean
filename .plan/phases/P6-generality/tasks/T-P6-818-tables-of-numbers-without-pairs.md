@@ -3,7 +3,7 @@ id: T-P6-818
 title: "A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T14:30Z
 size: M
@@ -67,3 +67,13 @@ Thousand million user instructions above a table of two numbers, in a prototype,
 It changes `lean/`, so it lands in one round with other work on `lean/`.
 
 ## Handoff
+
+### 2027-01-01T10:34Z · obj-O7 · claimed → review
+- **Library.** `DistinctTexts.lean` is `DistinctKeys.lean` now: one merge sort for both kinds of key, with the order as an argument. `JsSet.ofNumbersM` and `JsMap.ofNumbersM` take the list as it is where all keys are different whole numbers, and `ofValuesM` and `ofEntriesM` otherwise. `ofNumbersM_eq` says for every list, failures included, that they are these plain forms. Axioms: `propext`, `Quot.sound`; no `native_decide`.
+- **Only in the text of a constant**, as in T-P6-814.
+- **Price of a whole constant** (thousand million user instructions, an empty one takes about 1.2): `Set` of 100 numbers 2.1, 300: 4.5, 1000: 13.1; `Map` of 300: 5.8. With the plain form, 100 numbers with one twice or with a fraction 10.0, as before. Before, 300 numbers took about 157 above a table of two. At most 0.18 per thousand steps were measured; the budget assumes 0.21.
+- **Limits**, by search with keys of up to six digits: `Set` 1146 in no order and 1471 sorted, `Map` 679; with a number twice `Set` 129 and `Map` 123. For texts of six letters: `Set` 465, `Map` 373; with one twice `Set` 137. CCR-EL-817 and the row of `TSL-E502` name them.
+- **NaN, -0, the infinities, fractions and a number twice** take the plain form and its price. 178 tables agree with Node; two fractions in one table fail in the model as before.
+- **Mutants by hand:** 12 of 12 killed on the head joined with 039dde16b, with a control run that passes, on the rows that the change touches.
+- **Run on that head:** `lake build` with the proofs, the corpus (161) and the goldens (54) byte-identical, six test files (396 tests). After it only the spec row, CCR-EL-831 and plan files changed.
+- **Not run:** the whole suites of the translator and the cli. `record-tsir` neither: the task changes nothing in the front end.
