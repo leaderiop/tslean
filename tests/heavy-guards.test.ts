@@ -342,6 +342,15 @@ describe("the idle guard (T-P6-136)", () => {
     ;(await busy()).release() // beside a landing it starts
     landing.release()
   })
+  it("a generator starts beside a live suite of a task on a busy processor; a second generator waits for it", async () => {
+    const busy = (stoppable = (read: () => { idle: number; total: number } | null) => read, extra = {}) => guarded(stoppable(processor(0).read), 60, { low: true, settleMs: 0, ...extra })
+    const suite = await busy()
+    await heldBackBy(/^0\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, busy)
+    const generator = await busy(undefined, { generator: true })
+    // Its place is the reason, not what the guard reads: the first attempt tells that.
+    await expect(busy(undefined, { generator: true, timeoutMs: 0 })).rejects.toThrow("(suite: place 1 of 1 in the queue;")
+    for (const slot of [suite, generator]) slot.release()
+  })
   it("the first landing starts on a processor that others fill, the next one waits for room", async () => {
     const landing = (stoppable = (read: () => { idle: number; total: number } | null) => read) => guarded(stoppable(processor(0).read), 60, { low: false, settleMs: 0, timeoutMs: 8000 })
     const low = await guarded(processor(1).read, 1, { low: true })

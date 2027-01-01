@@ -340,15 +340,6 @@ describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () =>
     expect(child.exitCode).toBe(0)
   }, 60_000)
 
-  it("a generator starts beside a live suite of a task on a busy processor; a second generator waits for it", async () => {
-    const busy = { minIdle: 0.25, idleWindowMs: 100, readCpu: () => ({ idle: 0, total: performance.now() }), settleMs: 0, pollMs: 20 }
-    const held = await acquireSlot({ dir: slots, kind: "suite", low: true, ...busy })
-    await expect(acquireSlot({ dir: slots, kind: "suite", low: true, ...busy, timeoutMs: 600 })).rejects.toThrow("of the processor was idle")
-    const maker = await acquireSlot({ dir: slots, kind: "suite", low: true, generator: true, ...busy, timeoutMs: 10_000 })
-    await expect(acquireSlot({ dir: slots, kind: "suite", low: true, generator: true, ...busy, timeoutMs: 600 })).rejects.toThrow("in the queue")
-    for (const slot of [held, maker]) slot.release()
-  })
-
   it.each([["done", true], ["review", false], ["no task", false]])("what runs ahead of a gate says that it prepares a round when the tree has tasks and each is done: %s (T-P6-794)", async (status, prepares) => {
     const repository = path.join(dir, "repository")
     const git = (...args: string[]) => outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: repository })
