@@ -47,6 +47,11 @@ touches:
   - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
+  - "fixtures/provenance/packages_front_test_fixtures_node-lacks_tsconfig.json_entries.ts_held.ts_hidden.ts_ways.ts.md"
+  - "fixtures/provenance/packages_front_test_fixtures_panic-node-lacks_tsconfig.json_input.ts.md"
+  - "packages/front/test/fixtures/panic-node-lacks/input.ts"
+  - "packages/front/test/fixtures/panic-node-lacks/tsconfig.json"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: []
 adrs: []
 evidence: []
