@@ -122,3 +122,10 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
 - **Not run by anybody on this head:** the whole suites of translate, cli and drt, `pnpm check`, and the mutants of these changes. The box of the mutants stays open for them and for the 13 of the first part.
 - **Refused though the value is the same, and named in the spec:** the body of an arrow function with such a comment also where the compiler needs no variable; a comment before a value for which the compiler sets new parentheses; `(class K {} as T)[0]` at the start of a statement.
 - **Open, accepted today and by this part, for the second part:** an import named `eval` or `arguments` that is used; a write such as `(eval as any) = 1`; an `in` in the head of a `for`; `arguments` in a field of a class; an `await` in the computed name of a method below es2018; `export default class` without a name with a private member, an `accessor` or a parameter with a decorator; and an `await` or `yield` in a class with a decorator. Node loads nothing of such a file, except where the name of the method only becomes another one.
+
+### 2027-01-01T15:23Z · obj-O5 · the second part, and what it leaves open
+- **Head:** 24d33a606 (CCR-EL-838), on main's side aa578a542. The reviewer said yes. It refuses files of which Node loads nothing once the types are gone.
+- **Two leftovers, both accepted only where an error of TypeScript is silenced:** `namespace N { await using q = x }` (TS2852), for most settings; and a decorator on a parameter without `experimentalDecorators` at target esnext (TS1206), which is older than this task.
+- **Refused without need, also only with a silenced error:** a decorated parameter without `experimentalDecorators` beside `accessor [x] = 1` and a private method or `[x]() {}` (TS1206); `accessor [x] = 1` beside `#m() {}` (TS1166); a decorator on an abstract field at esnext; and for es2016 `@g class K extends g(class { [g(await x)]() {} }) {}` at the top of a module.
+- **Counts:** 670 files of qadi and the five outside projects, no TSL-E015.
+- **Open:** the hand-applied mutants of both parts have not run; they gave way to the landings.
