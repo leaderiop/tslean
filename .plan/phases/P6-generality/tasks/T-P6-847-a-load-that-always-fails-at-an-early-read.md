@@ -41,6 +41,10 @@ touches:
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -110,3 +114,6 @@ This fails in one file. The front end accepts all four, the translator refuses `
 - **Limits, in EL-COMP-007 §9:** a loading that fails by the value of a call; a cycle that waits or loads code that nobody read.
 - **Count:** no such module in the six packages of qadi and the five outside projects; the rule takes 3 to 250 ms there.
 - **Not run yet:** the gate checks on this head, the whole `lower-panic-fixtures`, 50 mutants, the review.
+
+### 2027-01-01T22:14Z · obj-landing-1 · note, the files that generators write
+- `touches` + `fixtures/golden/tsir/**`, `.reports/tsl/drt/pr.json`, `.reports/tsl/verify/report.json`, `packages/cli/test/golden/corpus.report.digest.json`: the new words of `a:unread-code` stand in the notes of eight golden files (fdd2f928e), so the comparison with Node is pinned to another TSIR, and the verify report and its digest follow. The joint gate of this round was red in `plan-state` and `drt-pr` by it.
