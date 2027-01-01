@@ -15,7 +15,8 @@ const recorded = recordings(import.meta.url)
  * index, or a callback that was not run on it, would give another one. */
 const DIR = "packages/translate/test/fixtures/array-like-by-name"
 const REL = `${DIR}/input.ts`
-const FUNCTIONS = ["viaName", "viaPlaces", "viaIndex", "viaBoth", "viaOptional", "withUndefined", "withoutFunction", "viaConstant", "viaResult", "viaSecondName", "viaChoice", "viaSpread", "spreadAtTheCall", "otherKeys", "oneOfTwo", "text", "atTheCall", "counted"]
+const FUNCTIONS = ["viaName", "viaPlaces", "viaIndex", "viaBoth", "viaOptional", "withUndefined", "withoutFunction", "viaConstant", "viaResult", "viaSecondName", "viaChoice", "viaSpread", "spreadAtTheCall", "otherKeys", "oneOfTwo", "text", "atTheCall", "movedFraction", "counted"]
+/** The numbers each function is run on; `movedFraction` on fractions too. */
 const WHOLE = [0, 1, 2, 3, 4, -0, -1, -2, NaN]
 const FRACTIONS = [0.5, 2.5, -0.5]
 
@@ -67,13 +68,13 @@ it("Array.from of an object that has a name gives the list of Node for each whol
     const call = (n: number): string => `(${fn} (ε := Empty) ${numberTerm(n)}).run`
     const typed = new RegExp(`def ${fn} \\{ε : Type\\}`).test(text) ? call : (n: number) => call(n).replace(" (ε := Empty)", "")
     return [
-      ...WHOLE.map((n) => {
+      ...[...WHOLE, ...(fn === "movedFraction" ? FRACTIONS : [])].map((n) => {
         const answer = js[fn]!(n)
         const terms = [...answer].map((x) => (fn === "withoutFunction" ? optionTerm(x as number | undefined) : scalarTerm(x)))
         return `#guard (match ${typed(n)} with | some (.ok xs) => decide (xs = [${terms.join(", ")}]) | _ => false) -- ${fn}(${Object.is(n, -0) ? "-0" : n})`
       }),
-      // The constant has its own length, and `n` is only added there.
-      ...(fn === "viaConstant" || fn === "viaChoice" ? [] : FRACTIONS.map((n) => `#guard (match ${typed(n)} with | some (.error (.model .nonIntegral)) => true | _ => false) -- ${fn}(${n})`)),
+      // In these the length is another number, whatever `n` is.
+      ...(["viaConstant", "viaChoice", "movedFraction"].includes(fn) ? [] : FRACTIONS.map((n) => `#guard (match ${typed(n)} with | some (.error (.model .nonIntegral)) => true | _ => false) -- ${fn}(${n})`)),
     ]
   })
   const header = HEADER([mod]).split("\n").filter((line) => !line.startsWith("opaque ") && !line.startsWith("/-- `x:")).join("\n")

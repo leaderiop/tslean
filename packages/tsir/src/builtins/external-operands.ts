@@ -828,7 +828,7 @@ export function externalOperands(call: ExternalCall, types: TypeTable, initialis
 /** The object that `call` reads by index below its `length`, when it reads one (`Array.from(o)`, §23.1.2.1 step 7): it must be exact, since an index
  * that its type does not declare may be there. An iterable, and a list that is no object of a declared record, has each element in the model. */
 export function readByIndex(call: TsirExpr, decls: DeclTable): TsirExpr | undefined {
-  if (call.k !== "extCall") return undefined
+  if (call.k !== "extCall" && call.k !== "libCall") return undefined
   const builtin = builtinCallOf(call)
   if (builtin?.ref.placement !== "static" || ROWS.get(`${builtin.ref.owner}#${builtin.ref.member}`)?.args?.[0] !== "iterate") return undefined
   const [first] = call.args

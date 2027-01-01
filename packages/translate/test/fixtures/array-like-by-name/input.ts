@@ -20,5 +20,7 @@ export const otherKeys = (n: number): number[] => { const o = { "01": 5, length:
 export const oneOfTwo = (n: number): number[] => { const o: { length: number } | { length: number; 0: number } = n > 1 ? { length: n } : { length: n, 0: 4 }; return Array.from(o, (x: number | undefined) => x ?? 1) }
 export const text = (n: number): string[] => { const o = { length: n, 1: "b".trim() }; return Array.from(o, (x: string | undefined) => x ?? "none") }
 export const atTheCall = (n: number): number[] => Array.from({ length: n, 1: 8 }, (x: number | undefined) => x ?? -1)
+// An element is moved, not read: one that is a fraction ends no run.
+export const movedFraction = (n: number): number[] => { const o = { length: 2, 1: n }; return Array.from(o, (x: number | undefined) => x ?? -1) }
 // The length is another one than that which was written first.
 export const counted = (n: number): number[] => { const o = { length: n + 1 }; return Array.from(o, (_, i) => i) }

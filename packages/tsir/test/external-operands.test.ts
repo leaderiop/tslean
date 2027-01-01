@@ -212,7 +212,9 @@ describe("externalOperands (T-P6-293)", () => {
     const read = (ext: string, ...args: TsirExpr[]) => readByIndex({ k: "extCall", ext, args, type: list(NUM), span } as unknown as TsirExpr, decls)
     const [object, other] = [variable(ref("t:a.ts#Length")), variable(ref("t:a.ts#One"))]
     expect(read("x:es/Array#from", object, callback([]))).toBe(object)
-    for (const no of [read("x:es/Array#from", other), read("x:es/Array#from", variable(list(NUM))), read("x:es/Array#from", variable(STR)), read("x:es/Array#from"), read("x:es/Array#of", object), read("x:es/Array#prototype.concat", object), read("x:pkg/f", object), readByIndex(object, decls)]) expect(no).toBeUndefined()
+    // A call that has a model reads the same object.
+    expect(readByIndex({ k: "libCall", model: "lib:es/Array#from", form: null, args: [object], type: list(NUM), span } as unknown as TsirExpr, decls)).toBe(object)
+    for (const no of [read("x:es/Array#from", other), read("x:es/Array#from", variable(list(NUM))), read("x:es/Array#from", variable(STR)), read("x:es/Array#from"), read("x:es/Array#of", object), read("x:es/Object#keys", object), read("x:es/Object#freeze", object), read("x:es/Array#prototype.concat", object), read("x:pkg/f", object), readByIndex(object, decls)]) expect(no).toBeUndefined()
   })
 
   it("the elements of an object read by index are its constants too, each with its value (EL-COMP-018)", () => {
