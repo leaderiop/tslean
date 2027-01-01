@@ -1,5 +1,4 @@
 import { pushAll, stmtParts, typeTable, unaliased, walkExpr, walkStmts, type DeclId, type DeclTable, type LocalId, type TsirConst, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
-import { NEVER } from "../no-prototype.ts"
 import { identitySources, isFreshStorage } from "../value-sources.ts"
 import { partsDeclared, partsWithin } from "../unknown-holders.ts"
 
@@ -63,12 +62,12 @@ export type MadeByProgram = (owner: DeclId, value: TsirExpr) => boolean
 
 /** Whether the program makes the value of an expression in the declaration `owner`. Every name, constant and function is looked at once, at the first question. */
 export function madeByProgram(functions: readonly TsirFunction[], constants: readonly TsirConst[], decls: DeclTable): MadeByProgram {
-  /** Whether a value of `type` holds one of a library, or is one. No value has the type `never`. */
+  /** Whether a value of `type` holds one of a library, or is one. */
   const holdsLibrary = (type: TsirType): boolean => {
     const met = new Set<string>()
     const open = [type]
     for (let at = open.pop(); at !== undefined; at = open.pop()) {
-      if (at.k === "lib" && at.model !== NEVER) return true
+      if (at.k === "lib") return true
       if (at.k !== "ref") pushAll(open, partsWithin(at))
       else if (!met.has(at.decl)) {
         met.add(at.decl)

@@ -21,6 +21,11 @@ export const assumedKindOfGiven = (f: (n: number) => Effect.Effect<number>): str
 export const knownKindOfTwice = (n: number): string => typeof Effect.flatMap(twice(n), (m) => twice(m))
 export const knownKindOfAll = (n: number): string => typeof Effect.all([twice(n), twice(n + 1)])
 export const assumedKindOfAll = (o: Effect.Effect<number>, n: number): string => typeof Effect.all([twice(n), o])
+/** The program makes the list, and not what it holds. */
+export const assumedKindOfKept = (o: Option.Option<number>): string => {
+  const os = [o]
+  return typeof Effect.succeed(os)
+}
 /** The value from outside stands two calls deep. */
 export const assumedKindOfDeep = (o: Option.Option<number>): string => typeof Effect.map(Effect.succeed(o), (held) => held)
 export const knownKindOfSucceed = (n: number): string => {

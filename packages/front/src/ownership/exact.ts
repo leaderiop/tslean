@@ -1864,7 +1864,8 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
     case "lit":
       return JSON.stringify(type.value)
     case "opaque":
-      return isUnknownType(type) ? "unknown" : type.k
+      // `es/Date`, `unknown`.
+      return type.origin.k === "package" ? type.origin.export : type.origin.name.replace(/^.*\//, "")
     case "num":
       return "number"
     case "str":

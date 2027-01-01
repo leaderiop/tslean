@@ -167,13 +167,28 @@ export function kindAnswers(type: TsirType, question: Omit<KindAsked, "value">, 
     // An `Option` or an `Effect`: `Object.assign(() => 0, Option.some(1))` has the type too.
     case "lib":
       return assumed(AS_OF_LIBRARY)
-    default:
+    // A `Date`: `Object.assign([1], new Date(0))` is one for TypeScript. Of the others, as a `RegExp`, the translator has no model of the questions. An `unknown` holds its kind.
+    case "opaque":
+      return isUnknownType(own) ? [] : assumed(AS_OF_LIBRARY)
+    // TypeScript gives these to no value of another kind without a cast. An `enum` holds texts or numbers, and the `ref` of a record or a union is done above.
+    case "num":
+    case "str":
+    case "bool":
+    case "bigint":
+    case "lit":
+    case "undef":
+    case "null":
+    case "ref":
+    case "fn":
+      return []
+    // It may be any value, and the translator refuses each read of one (TSL-E500).
+    case "void":
       return []
   }
 }
 
 /** The lists and the plain objects that a value of `from` holds, itself among them, which are an `unknown` at `to`. The model makes an `unknown` of each by
- * its type, and every question about that value gets the same answer. A record, a tuple, a `Map` and a `Set` have no such conversion (TSL-E512). */
+ * its type, and every question about that value gets the same answer. A record, a tuple, a `Map`, a `Set` and a `Date` have no such conversion (TSL-E512). */
 export function kindsGivenUp(from: TsirType, to: TsirType, decls: DeclTable): readonly { readonly type: TsirType; readonly is: string }[] {
   const found = new Map<string, { readonly type: TsirType; readonly is: string }>()
   const met = new Set<string>()

@@ -235,6 +235,20 @@ export const knownMerge = (i: number, b: boolean): string => {
   return typeof q
 }
 
+// A `Date`, which the translator answers for in a union and as an element of a list.
+export const assumedKindOfDate = (e: string | Date): string => typeof e
+export const assumedObjectOfDate = (e: string | Date): boolean => typeof e === "object"
+export const assumedListOfDate = (e: string | Date): boolean => Array.isArray(e)
+export const assumedListOfDateAlone = (e: Date): boolean => Array.isArray(e)
+export const assumedFlatOfDates = (es: readonly Date[]): number => es.flat().length
+export const assumedFlatOfDatesOrTexts = (es: readonly (string | Date)[]): number => es.flat().length
+export const knownTextOfDate = (e: string | Date): boolean => typeof e === "string"
+export const knownTruthOfDate = (e: Date | undefined): number => (e ? 1 : 2)
+export const knownDate = (n: number): boolean => {
+  const e: string | Date = new Date(n)
+  return Array.isArray(e)
+}
+
 // Each way in which a name or an expression gets a value (`GIVES` in the test): one that is not the program's own is enough.
 const same = (o: HasId): HasId => o
 export const assumedOfSame = (o: HasId): string => {

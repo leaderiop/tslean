@@ -832,7 +832,7 @@ gives a type to every value with its members, so the type is no answer by itself
 - a text for `{ readonly length: number }`, a number for `{ toFixed(digits?: number): string }`, a symbol for `{ readonly description: string | undefined }`, a function for `{ readonly name: string }` and for `object`, a list for `{ readonly length: number }` and for `object`: as they are;
 - a function or a list for any record, class without a private member, tagged union or dictionary, once the fields were added: `Object.assign(() => 0, { id: 1 })` for `{ readonly id: number }`, `Object.assign([1], d)` for the type of a dictionary `d`;
 - a primitive for a dictionary and for a record whose fields are all optional, by way of a `{}`: `const zero: {} = 0`, and then `const d: { readonly [key: string]: number } = zero`;
-- a function that has every member of a list, a tuple, a `ReadonlyMap` or a `ReadonlySet` for that type, or that was given the members of an `Option` or an `Effect`: `Object.assign(() => 0, Option.some(1))`.
+- a function that has every member of a list, a tuple, a `ReadonlyMap` or a `ReadonlySet` for that type, or that was given the members of an `Option`, an `Effect` or a `Date`: `Object.assign(() => 0, Option.some(1))`, `Object.assign([1], new Date(0))`.
 
 So each question is judged at its place, by the type of what it asks; each member of a union is asked apart, and `undefined` and `null` are left out.
 `typeof x === "k"` and `typeof x !== "k"` ask less than `typeof x`: with `"object"` every other kind of value gives another answer, with another text only the kind that it
@@ -842,12 +842,12 @@ union with `string`, `number`, `boolean` or `bigint` itself, each value of that 
 1. An ordinary text, number, boolean, bigint, symbol, list or function has the record's type as it is, and the answer for it is another one: refused `TSL-E305`. An
    entry would exclude the very values that the question is asked for. The message says to write `unknown`, whose model holds which kind of value it is.
    `object` and `{}` are one record in the TSIR, so a truth test of an `object` is refused with that of a `{}`.
-2. Any other record, a dictionary, a list, a tuple, a `Map`, a `Set` and a type of Effect: a **located reliance** `a:realm.6.<name>.<n>` at the question, which says what the value is: "an
+2. Any other record, a dictionary, a list, a tuple, a `Map`, a `Set`, a type of Effect, and a `Date` or another type of the library: a **located reliance** `a:realm.6.<name>.<n>` at the question, which says what the value is: "an
    object record, never an array, a function, a `Date` or a primitive that holds its fields", and the like for the others. A truth test, and a comparison of `typeof` with the name of a
    primitive, rely on it only for a dictionary and where every field of the record is optional: a `{}` may be a primitive, and it has such a type.
 3. Nothing where the program makes the value. Each expression that can give the value has to be one of these; what is none of them comes from outside:
    - a literal of a list or an object, also one with a spread, and `undefined` or `null`;
-   - a call of a built-in that makes its value (`s.split(",")`, `xs.map(f)`), or that gives one of these back (`[...xs].sort()`);
+   - a call of a built-in that makes its value (`s.split(",")`, `xs.map(f)`, `new Date(n)`), or that gives one of these back (`[...xs].sort()`);
    - a call of a function of the program each of whose `return`s gives one of these, a constructor among them. `await f(x)` is what the async function `f` returns;
    - a constant of the program, and a name that a `let` or a `const` declares, when every value that it is given is one of these. A parameter and the variable of a `for…of` are no such name,
      also where the program assigns to them later, and neither is what a default value or a pattern reads from another object;
@@ -857,7 +857,7 @@ union with `string`, `number`, `boolean` or `bigint` itself, each value of that 
    code can change, so the object may not be handed out at all: R-Exact.) Of the elements that `flat` asks for, a literal and `map` say what they are; a list with a name, or one that `fill` has
    written, does not. No other kind of value gets into such a type inside the program: each of those flows is refused (*Non-record values*), and so are `Object.assign` on a function or a list (`TSL-E230`) and the boxed primitives (`TSL-E205`).
 
-A function type relies on nothing: TypeScript gives it to functions alone. `flatMap` asks what its function gives back, `flat` with a depth asks further down, `concat` with several arguments
+A function type relies on nothing: TypeScript gives it to functions alone. So do a primitive, a literal and an `enum`. A `void` may be any value, and no read of one has a model (`TSL-E500`). `flatMap` asks what its function gives back, `flat` with a depth asks further down, `concat` with several arguments
 or with one element asks each of them, and `some`, `every`, `filter`, `find` and their like ask for the truth of what their function gives back: none of these has a model where the kind of a
 value decides, so a theorem says nothing about the answer and there is no entry. A model of one has to bring it.
 
@@ -1828,7 +1828,7 @@ a `Map`, a function passed where a record is declared: their `length`, `size`, `
 enumerable data properties); inside verified code such a flow is refused (§6, T-P3-15). It is what a first-position spread over
 a non-exact value relies on (§6), and what a run-time test of a union with a record member relies on (§6, *The record
 member of a union*, T-P6-108): there it excludes a function or a `Date` that holds the record's fields as its own
-enumerable properties too. So does every question about the kind of a value (§6, *The kind of a value*, T-P6-843), of a list, a dictionary, a `Map` or a `Set` as well. Each declaration that relies on it names it in its own located
+enumerable properties too. So does every question about the kind of a value (§6, *The kind of a value*, T-P6-843), of a list, a dictionary, a `Map`, a `Set` or a `Date` as well. Each declaration that relies on it names it in its own located
 `a:realm.6.<name>.<n>` assumption. The input it excludes, and the only kind on which such a spread
 and its model differ, is a value whose declared field is inherited or non-enumerable. In Node:
 

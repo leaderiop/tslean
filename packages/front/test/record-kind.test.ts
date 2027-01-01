@@ -49,6 +49,9 @@ const zeroKeyed: input.Dict = zero
 const text: {} = "a"
 const textKeyed: input.Dict = text
 
+const functionDate = Object.assign(() => 0, new Date(0))
+const listDate = Object.assign([1, 2], new Date(0))
+
 type Name = keyof typeof input
 /** The function, the call, what Node answers and what the model answers. */
 const assumed: readonly (readonly [name: Name, node: () => unknown, answer: unknown, model: unknown])[] = [
@@ -107,6 +110,12 @@ const assumed: readonly (readonly [name: Name, node: () => unknown, answer: unkn
   ["assumedKindOfMaybeDescribed", () => input.assumedKindOfMaybeDescribed(Object.assign(() => 0, { description: "a" })), "function", "object"],
   ["assumedCast", () => input.assumedCast(Object.assign(() => 0, variant)), "function", "object"],
   ["assumedGivenListOrText", () => input.assumedGivenListOrText(asFunction<readonly string[]>([])), "function", "object"],
+  ["assumedKindOfDate", () => input.assumedKindOfDate(functionDate), "function", "object"],
+  ["assumedObjectOfDate", () => input.assumedObjectOfDate(functionDate), false, true],
+  ["assumedListOfDate", () => input.assumedListOfDate(listDate), true, false],
+  ["assumedListOfDateAlone", () => input.assumedListOfDateAlone(listDate), true, false],
+  ["assumedFlatOfDates", () => input.assumedFlatOfDates([listDate]), 2, 1],
+  ["assumedFlatOfDatesOrTexts", () => input.assumedFlatOfDatesOrTexts([listDate]), 2, 1],
   ["assumedOfSame", () => input.assumedOfSame(fn), "function", "object"],
   ["assumedOfSameAgain", () => input.assumedOfSameAgain(fn), "function", "object"],
   ["assumedAwaited", () => input.assumedAwaited(fn), "function", "object"],
@@ -298,6 +307,7 @@ describe("the kind of a value that a caller gives (T-P6-843)", () => {
     expect(says("assumedKindOfUnknowns")).toEqual([`\`typeof\` ${by} \`unknown[]\` is an array, never a function or another object that has the members of one (spec 007 §6)`])
     expect(says("assumedKindOfMap")).toEqual([`\`typeof\` ${by} \`Map<string, number>\` is an object, never an array or a function that has its members (spec 007 §6)`])
     expect(says("assumedKindOfOption")).toEqual([`\`typeof\` ${by} \`Option<number>\` is an object, never an array or a function that was given its members (spec 007 §6)`])
+    expect(says("assumedKindOfDate")).toEqual([`\`typeof\` ${by} \`Date\` is an object, never an array or a function that was given its members (spec 007 §6)`])
     expect(says("assumedTruth")).toEqual([`a truth test ${by} \`Maybe\` is an object record, never an array, a function, a \`Date\` or a primitive that holds its fields (spec 007 §6)`])
     expect(says("assumedGivenDict")).toEqual([`what an \`unknown\` holds ${by} \`{ [key: string]: number }\` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)`])
     // The list stays a list; each of its elements becomes an `unknown`.
@@ -312,6 +322,8 @@ it("the name of a type in an entry (T-P6-843)", () => {
   const named = (type: TsirType): string => describeType(type, new Map())
   const list = (elem: TsirType): string => named({ k: "array", elem, readonly: true })
   expect([list(NUM), list(absent), list({ k: "fn", params: [NUM], result: NUM, throws: null }), named({ k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType)]).toEqual(["number[]", "(number | undefined)[]", "((number) => number)[]", "never"])
+  const from = (origin: Extract<TsirType, { k: "opaque" }>["origin"]): string => named({ k: "opaque", origin })
+  expect([from({ k: "lib", name: "es/Date" }), from({ k: "lib", name: "unknown" }), from({ k: "package", pkg: "p", module: "m", export: "Handle" })]).toEqual(["Date", "unknown", "Handle"])
 })
 
 describe("what of a value becomes an `unknown` where a type is taken for another (T-P6-843)", () => {

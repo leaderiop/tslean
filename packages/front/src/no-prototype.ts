@@ -54,7 +54,7 @@ const handsElementFirst = (e: LibraryCall): boolean =>
   builtinCallOf(e)?.row.facts.callbacks.some(({ arg, params }) => arg === 0 && params[0] === "element") === true
 
 const EFFECT = "pkg:effect/Effect#Effect"
-export const NEVER = "lib:ts/never#type"
+const NEVER = "lib:ts/never#type"
 
 /** The id prefix of the entry of a value from outside that an `in` or a read by key can ask. */
 export const PROTOTYPE_PREFIX = "a:prototype."
