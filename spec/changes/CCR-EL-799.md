@@ -12,3 +12,7 @@ CCR-EL-799 — T-P6-346: the type of a `spreadMerge` can be a tagged union; the 
 ## spec/components/016-construct-coverage.md
 
 CCR-EL-799 — T-P6-346: the row `ObjectLiteralExpression` names the merge at a tagged union and what stays refused.
+
+## spec/process/definitions-of-done.md
+
+CCR-EL-799 — T-P6-346: merge gate 62, every fixture folder has its file in `fixtures/provenance/`.
