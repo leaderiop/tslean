@@ -2,6 +2,7 @@ import type { Diagnostic, Origin, TsirExpr } from "@ts-lean/tsir"
 import { GLOBAL_OWNER, builtinRefOfOrigin, builtinRow } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 import { schedulingRefusal } from "../../adapters/async.ts"
+import { calledName } from "../../adapters/effect-types.ts"
 import { lowerEffectCall } from "../../adapters/effect.ts"
 import { instanceOfCall } from "../../mono.ts"
 import { resolveOrigin } from "../../origin.ts"
@@ -327,5 +328,8 @@ function lowerProgramCall(ctx: LowerContext, site: CallSite): Lowered {
   if (field !== undefined) {
     return refuseExpr(ctx, "TSL-E214", callee, `callee ${field} reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (\`const f = ${field}; f(…)\`)`)
   }
+  // `Struct.get(S, "make")("a")` runs what the function of the library handed out, which may be code of the program (T-P6-801).
+  const giver = callee.kind === SyntaxKind.CallExpression ? calledName(ctx.adapter, callee) : undefined
+  if (giver !== undefined) return refuseExpr(ctx, "TSL-E213", callee, `what \`${giver.name}\` of effect/${giver.module} gives is called, and what that runs is not known`)
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
 }

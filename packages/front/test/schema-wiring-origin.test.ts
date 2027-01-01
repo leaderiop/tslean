@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { ARRANGES } from "../src/adapters/effect-types.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -45,6 +46,23 @@ describe("a constant that holds a schema of Effect is schema wiring (T-P6-288)",
     const found = await rows("runs")
     for (const name of refused) expect(found[name], name).toMatch(/^TSL-E(?!241)/)
     for (const name of wiring) expect(found[name], name).toBe("typeOnly")
+  })
+
+  it("a library function that may hand out or run a part of a schema has a code, and each constant that Node makes quietly is wiring (T-P6-801)", async () => {
+    const { ran } = (await import(`./fixtures/schema-wiring-origin/library.ts`)) as { readonly ran: Readonly<Record<string, boolean>> }
+    const found = await rows("library")
+    expect(Object.values(ran).filter(Boolean)).toHaveLength(16)
+    expect(Object.values(ran).filter((runs) => !runs)).toHaveLength(8)
+    for (const [name, runs] of Object.entries(ran)) expect(found[name], name).toEqual(runs ? expect.stringMatching(/^TSL-E(?!241)/) : "typeOnly")
+    const { program } = await load()
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E213").map((d) => d.message).join("\n")).toContain("what `get` of effect/struct gives is called, and what that runs is not known")
+  })
+
+  it("each name that the rule knows is one that Effect exports", async () => {
+    for (const [module, names] of ARRANGES) {
+      const given = (await import(`effect/${module[0]!.toUpperCase()}${module.slice(1)}`)) as Readonly<Record<string, unknown>>
+      for (const name of names) if (module !== "pipeable") expect(typeof given[name], `${module}.${name}`).toMatch(/function|object/)
+    }
   })
 
   it("the program's own `Schema` is lowered as an object of another name is", async () => {

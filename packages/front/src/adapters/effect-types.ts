@@ -231,8 +231,19 @@ const COMBINES: ReadonlySet<SyntaxKind> = new Set([
 /** The functions of Effect's `Schema` modules that run a function they are given at once. The others keep it for the decoding (`suspend`, `makeFilter`). */
 const RUNS_ITS_ARGUMENT: ReadonlySet<string> = new Set(["mapFields", "mapElements", "mapMembers"])
 
-/** The modules of Effect that only arrange the values they are given, and know nothing of a schema or of an effect. A function of another module may run either. */
-const ARRANGES: ReadonlySet<string> = new Set(["array", "function", "option", "pipeable", "record", "string", "struct", "tuple"])
+/** The functions of Effect that only arrange the values they are given: each runs no more than a function that stands among its arguments, which is read, and
+ * hands out no part of a value. `Struct.get` is none: it may hand out the `make` of a schema, which runs its checks. Nor is `Function.apply`, which runs a value. */
+export const ARRANGES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["array", new Set(["append", "appendAll", "make", "map", "of", "prepend", "prependAll", "range", "reverse"])],
+  ["function", new Set(["constant", "flow", "identity", "pipe"])],
+  ["option", new Set(["isNone", "isSome", "map", "none", "some"])],
+  ["pipeable", new Set(["pipe"])],
+  ["record", new Set(["keys", "map", "values"])],
+  ["string", new Set(["camelToSnake", "capitalize", "concat", "snakeToCamel", "toLowerCase", "toUpperCase", "trim", "uncapitalize"])],
+  ["struct", new Set(["assign", "evolve", "evolveEntries", "evolveKeys", "keys", "map", "mapOmit", "mapPick", "omit", "pick", "renameKeys"])],
+  ["tuple", new Set(["appendElement", "appendElements", "evolve", "make", "map", "mapOmit", "mapPick", "omit", "pick", "renameIndices"])],
+])
+const arranges = ({ module, name }: EffectName): boolean => ARRANGES.get(module)?.has(name) === true
 
 /** Evaluating `node` runs no code of the program but that of `isQuietFunction`. `within`: the initializer, and the functions whose bodies are being read from there. */
 function isQuiet(adapter: CheckerAdapter, node: Node, within: readonly Node[]): boolean {
@@ -309,20 +320,23 @@ function isKept(adapter: CheckerAdapter, type: CheckerType | undefined): boolean
 /** A function whose every call gives a schema, or what a schema keeps: `S.brand("x")`, not `S.is(X)`. */
 function givesKept(adapter: CheckerAdapter, type: CheckerType | undefined): boolean {
   const signatures = type === undefined ? [] : certain(() => adapter.callSignatures(type))
-  return signatures.length > 0 && signatures.every((signature) => isKept(adapter, certain(() => adapter.signatureShape(signature).returnType)))
+  return signatures.length > 0 && signatures.every((signature) => isKept(adapter, certain(() => adapter.signatureShape(adapter.declaredSignature(signature) ?? signature).returnType)))
 }
 
-function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[]): boolean {
+/** `isArranged`: what the call gives goes to a function that only arranges, or to none of Effect. Any other may run the checks of a schema it is given. */
+function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[], isArranged = true): boolean {
   const { expression, arguments: given } = n(call) as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
   const callee = strip(expression)
   const name = calledName(adapter, call)
   if (name === undefined) return given.every((argument) => isQuiet(adapter, argument, within)) && isQuietFunction(adapter, callee, within)
   const isOfSchema = name.module.startsWith("schema")
-  if (isOfSchema ? !isQuietResult(adapter, call) : !isQuietReceiver(adapter, callee, within, ARRANGES.has(name.module))) return false
+  if (ARRANGES.has(name.module) && !arranges(name)) return false
+  const isGivenArranged = isArranged && arranges(name)
+  if (isOfSchema ? !isArranged || !isQuietResult(adapter, call) : !isQuietReceiver(adapter, callee, within, isGivenArranged)) return false
   // The callee holds the calls before this one: `Schema.Struct(…).pipe(…)`.
-  const isCalleeQuiet = callee.kind === SyntaxKind.CallExpression ? isQuietCall(adapter, callee, within) : isQuiet(adapter, callee, within)
+  const isCalleeQuiet = callee.kind === SyntaxKind.CallExpression ? isQuietCall(adapter, callee, within, isArranged) : isQuiet(adapter, callee, within)
   const isQuietGiven = (argument: Node): boolean => {
-    if (!isOfSchema) return isQuietToRun(adapter, argument, within, ARRANGES.has(name.module))
+    if (!isOfSchema) return isQuietToRun(adapter, argument, within, isGivenArranged)
     return RUNS_ITS_ARGUMENT.has(name.name) ? isQuietFunction(adapter, strip(argument), within) || isQuietToRun(adapter, argument, within, true) : isQuiet(adapter, argument, within)
   }
   return isCalleeQuiet && given.every(isQuietGiven)
@@ -335,7 +349,7 @@ function isQuietReceiver(adapter: CheckerAdapter, callee: Node, within: readonly
 }
 
 /** The function of Effect that a call calls; of `Schema.declareConstructor<T>()(…)`, which calls what a function of Effect gave, that function. */
-function calledName(adapter: CheckerAdapter, call: Node): EffectName | undefined {
+export function calledName(adapter: CheckerAdapter, call: Node): EffectName | undefined {
   const callee = strip(n(call)["expression"] as Node)
   if (callee.kind === SyntaxKind.CallExpression) return calledName(adapter, callee)
   return callee.kind === SyntaxKind.ElementAccessExpression ? effectNameBehind(adapter, keyedMember(adapter, callee)) : effectNameAt(adapter, callee)
@@ -348,7 +362,7 @@ function isQuietToRun(adapter: CheckerAdapter, argument: Node, within: readonly 
   const isPartQuiet = (part: Node): boolean => isQuietToRun(adapter, part, within, isArranged)
   switch (at.kind) {
     case SyntaxKind.CallExpression:
-      return calledName(adapter, at) !== undefined && isQuietCall(adapter, at, within)
+      return calledName(adapter, at) !== undefined && isQuietCall(adapter, at, within, isArranged)
     case SyntaxKind.PropertyAssignment:
       return isPartQuiet(n(at)["initializer"] as Node)
     case SyntaxKind.ObjectLiteralExpression:
@@ -373,7 +387,7 @@ function isQuietByName(adapter: CheckerAdapter, name: Node): boolean | undefined
   const found = effectNameAt(adapter, name)
   if (found === undefined) return undefined
   const type = certain(() => adapter.typeAt(name))
-  return ARRANGES.has(found.module) || (type !== undefined && (certain(() => adapter.callSignatures(type)).length === 0 || givesKept(adapter, type)))
+  return arranges(found) || (type !== undefined && (certain(() => adapter.callSignatures(type)).length === 0 || givesKept(adapter, type)))
 }
 
 /** A function of the program, at its place or by its name, that only gives one quiet expression. `isArranged` is given where a function of Effect calls it, and may

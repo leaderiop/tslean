@@ -347,8 +347,13 @@ corpus use.
   the program that only return one of these: `pipe(S.String, S.brand("x"))`. What the program
   holds under a name is refused there, before the dot too, because it may be an effect, a check
   or an iterator: `program.pipe(Effect.runSync)`, `pipe("x", () => program, Effect.runSync)`.
-  The modules `Array`, `Function`, `Option`, `Record`, `String`, `Struct` and `Tuple`, and the method
-  `pipe`, know nothing of a schema, so a schema of the program may be handed to them by its name.
+  A schema of the program may be handed on by its name only to a function that is known to run
+  nothing and to hand out no part of a value (T-P6-801). These are listed by function, not by
+  module: the method `pipe`, and functions of `Array`, `Function`, `Option`, `Record`, `String`,
+  `Struct` and `Tuple` such as `pipe`, `flow`, `map`, `pick`, `omit`, `assign` and `evolve`. Every
+  other function of these modules is refused with a code: `Struct.get(X, "make")` hands out a
+  function that runs the checks of `X`, and `Function.apply("a")` runs what it is given. A function
+  of any other module, as `Config.schema`, is given no schema, by name or written in place.
   A function of a module that is none of these counts by its name only when it gives what a call
   of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`. The
   modules under `effect/unstable` are not read, so a constant that calls one is refused.
@@ -359,13 +364,6 @@ corpus use.
 - **Known gap, SILENT: an import cycle among schema constants.** The modules fail to load in Node,
   and no constant has a code, while the same cycle among plain constants is refused TSL-E249.
   Before T-P6-288 some spellings had a code: with `import * as S` every such constant.
-- **Known gap, SILENT, until T-P6-801:** a function that `Struct.get` reads from a schema may be
-  called while the module loads. In Node the module fails to load, and the tool says nothing. With
-  `odd = S.String.check(S.makeFilter((s: string): boolean => { throw new Error("ran " + s) }))`,
-  these five constants are `typeOnly`: `pipe(odd, get("make"), apply("abc"), (s) => S.Literal(s))`,
-  which was refused TSL-E401 before T-P6-288; and `S.Literal(pipe(odd, get("make"), apply("abc")))`,
-  `S.Literal(get(odd, "make")("abc"))`, `S.Literal(apply("abc")(get(odd, "make")))` and
-  `S.Struct({ a: S.Literal(pipe(odd, get("make"), apply("abc"))) })`, which had no code before either.
 - **`Schema.Defect`** types a defect payload: the value flows to the defect
   channel (§2), never the typed `E` channel.
 - **`Schema.isPattern`** is an opaque predicate: it lowers to a boolean-
