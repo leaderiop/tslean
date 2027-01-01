@@ -3,9 +3,9 @@ id: T-P6-288
 title: "A constant of the program's own object named `Schema` is taken for Effect schema wiring, so every use of it is refused; one of Effect's under another name is refused"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-01T01:14Z
 size: S
 priority: normal
 depends_on: []
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-806
 ---
 
 # T-P6-288 — schema wiring is told by the name of an object
