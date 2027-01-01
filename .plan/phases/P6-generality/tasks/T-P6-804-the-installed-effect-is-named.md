@@ -3,7 +3,7 @@ id: T-P6-804
 title: "No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T05:03Z
 size: M
@@ -134,3 +134,12 @@ The adapter knows Effect by the name and the version range of the package. `effe
   - A package that brings a second copy of the same version under another name than `effect` is not seen (EL-COMP-011 §1).
   - Each stored comparison with Node is tied to the whole TSIR, its assumptions included: a change of a note makes `drt/pr.json` old, and the digest then counts fewer proved ones until it is made again.
 - Next: it lands last in its round. Time of the new step on a loaded machine: a small program 15 ms the first time and 1 to 2 ms after; the corpus (53 modules) 6 to 48 ms of 11 to 15 s. Place 2 carries another copy of the recording 63933a53… (5fc37ba42): on a joined tree run `node scripts/run-generators.mjs <base>`, and `drt --profile pr` before the digest when the TSIR moved.
+
+### 2027-01-01T08:33Z · obj-O9 · review → done (code head 3835a402f)
+- **Read:** the whole change on 09c015a8d, then the 6 files of 8210f63ef and the two table rows of 3835a402f.
+- **One finding, repaired in 8210f63ef:** the sentence for the release said that the copy has "the files" of the release. A copy without `dist/unstable/ai` and with a `dist/unstable/cli/Argument.js` that throws at load had it too. It now says "has the code … in every module that they reach"; EL-COMP-011 §1 says what is not compared, and that copy is a row.
+- **Own checks on 09c015a8d:** 4.1.2, a copy named 4.9.9 and a copy with a changed `dist/internal/core.js` are "not a copy that we compared"; my own walk over the imports gives the same 203 files behind `dist/index.js`; 19 functions that are given an Effect or a function that answers one: 15 run it and have the new words, 2 hand it back and have no entry, 2 are refused TSL-E214. The three test files were green there (76 tests).
+- **Generated files of the joined head e755df514, compared with those of the commit below d1f2054a2 by my script:** the 49 recordings and the manifest differ in `installedEffect`, the hash and the new entry only.
+- **Gate of landing place 2 on 6fd5ce070 (T-P6-806, 511 and 804 joined), its numbers:** front 401 files with 23,507 tests, translate 460 with 5,861, cli 128 with 3,125, drt 51 with 1,114 and 1 skipped; `drt --profile pr` 229 of 229 functions, 44,407 cases, no divergence. One check was red, gate-readers: no row ran `effect-release-report` when a golden or `fixtures/DEVIATIONS.md` changes. 3835a402f adds both rows. The place runs gate-readers again on e755df514 and merges only when that is green.
+- **Not run by me:** the whole suites, `drt`, the test files on 8210f63ef and 3835a402f. Nobody ran `pnpm check` or mutation tests.
+- **Open:** the pin of 4.1.2 is T-P6-805. The three points under "Open" in the handoff stay.
