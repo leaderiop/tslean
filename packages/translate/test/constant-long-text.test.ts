@@ -238,7 +238,7 @@ describe("the literal of a long text", () => {
  * What the run counts
  * ------------------------------------------------------------------ */
 
-const TOO_DEAR = "Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value"
+const TOO_DEAR = "Lean's kernel would take longer to compute it than the translator allows for one constant. This says nothing against its value"
 const x = (n: number): TsirExpr => lit("x".repeat(n))
 /** The count of texts of `bytes` bytes read, each on its own, and of `steps` more. */
 const b = (bytes: number | readonly number[], steps = 0): number => [bytes].flat().reduce((sum, n) => sum + unfolding(n), 0) + steps

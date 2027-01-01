@@ -19,7 +19,7 @@ export class Fail extends Error {
 
 /** The run takes more steps than `costs.ts#WORK_BUDGET` (a verdict `dear`): nothing is said against its value. */
 export class TooDear extends Error {
-  readonly why = "Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value"
+  readonly why = "Lean's kernel would take longer to compute it than the translator allows for one constant. This says nothing against its value"
 }
 
 /** The reference evaluation has no row for a form (a verdict `undecided`). */

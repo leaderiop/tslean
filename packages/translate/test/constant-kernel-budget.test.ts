@@ -281,7 +281,7 @@ const refusals = (mod: TsirModule): Record<string, string> =>
 
 const MODEL = "TSL-E502: has an initialiser that leaves the verified model when the module loads: "
 const OVER = {
-  steps: "TSL-E502: has an initialiser that is too dear to check: Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value; write the value, or compute it in a function",
+  steps: "TSL-E502: has an initialiser that is too dear to check: Lean's kernel would take longer to compute it than the translator allows for one constant. This says nothing against its value; write the value, or compute it in a function",
   deep: `${MODEL}its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`,
 }
 
