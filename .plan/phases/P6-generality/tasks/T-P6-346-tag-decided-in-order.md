@@ -41,6 +41,7 @@ touches:
   - "packages/front/test/literal-at-a-union.test.ts"
   - "packages/translate/test/literal-at-a-union.test.ts"
   - "packages/translate/test/fixtures/literal-at-a-union/**"
+  - "spec/process/definitions-of-done.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
