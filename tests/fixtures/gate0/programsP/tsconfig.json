@@ -1,0 +1,5 @@
+{
+  "compilerOptions": { "target": "esnext", "module": "preserve", "moduleResolution": "bundler", "allowImportingTsExtensions": true, "strict": true, "noEmit": true, "types": [], "lib": ["esnext", "dom", "dom.iterable"] },
+  "include": ["**/*.ts"],
+  "exclude": ["**/*.spec.ts"]
+}

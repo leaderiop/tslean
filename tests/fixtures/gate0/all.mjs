@@ -20,8 +20,9 @@ if (!(shard >= 1 && shard <= shards)) throw new Error("--shard is <number>/<of h
 const out = path.join(repo, ".tmp/gate0-all")
 const env = { ...process.env, TMPDIR: path.join(out, "tmp"), PATH: `${path.dirname(process.execPath)}:${process.env.PATH}` }
 const strip = ["--experimental-strip-types", "--disable-warning=ExperimentalWarning"]
-const ZONED = { programsZ: ["America/New_York", "Asia/Kathmandu"] }
-const REAL = { "compare-versions": "compare-versions@497a7e0", "std-semver": "std-semver@f834d02", tempo: "tempo@e80e7f2" }
+const ZONED = { programsP: ["America/New_York"], programsZ: ["America/New_York", "Asia/Kathmandu"] }
+const configOf = (name) => path.join(repo, "fixtures/generality", name, "tsconfig.ts-lean.json")
+const REAL = { "compare-versions": configOf("compare-versions@497a7e0"), "std-semver": configOf("std-semver@f834d02"), tempo: configOf("tempo@e80e7f2"), packages: path.join(here, "programsP/tsconfig.json") }
 /** Seconds of a unit, to share them out; 15 where none is written. */
 const SECONDS = JSON.parse(fs.readFileSync(path.join(here, "seconds.json"), "utf8"))
 
@@ -100,7 +101,7 @@ const project = (name) => {
 }
 const real = (name) => {
   const file = path.join(out, `real-${name}`, "report.json")
-  const r = run(`real-${name}`, ["packages/cli/src/main.ts", "verify", "--project", path.join(repo, "fixtures/generality", REAL[name], "tsconfig.ts-lean.json"), "--proofs", "P", "--proof-dir", path.join(here, "real", name, "proofs"), "--report", file])
+  const r = run(`real-${name}`, ["packages/cli/src/main.ts", "verify", "--project", REAL[name], "--proofs", "P", "--proof-dir", path.join(here, "real", name, "proofs"), "--report", file])
   const report = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined
   say(r.status === 0 && report?.verdict === "pass", `real ${name}: ${report === undefined ? last(r) : `verify says ${report.verdict}; ${report.theorems.filter((t) => t.status === "PROVEN").length} PROVEN`}`)
 }
