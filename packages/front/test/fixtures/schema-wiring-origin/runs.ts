@@ -1,6 +1,7 @@
 // T-P6-288: schemas whose making runs code of the program while the module loads. Only a function that gives one quiet expression is read.
 import * as Root from "effect"
-import { Array as Arr, Effect as Eff, Function as Fn, Option as Opt, Record as Rec, Struct as Fields } from "effect"
+import * as HttpBody from "effect/unstable/http/HttpBody"
+import { Array as Arr, Brand, Duration, Effect as Eff, Function as Fn, Option as Opt, Record as Rec, Struct as Fields } from "effect"
 import * as S from "effect/Schema"
 import * as Getter from "effect/SchemaGetter"
 import * as Transformation from "effect/SchemaTransformation"
@@ -81,6 +82,18 @@ export const mappedEffect = program.pipe(Eff.map((a) => a), Eff.runSync, (b) => 
 export const heldEffect = held.program["pipe"](Eff.runSync, (b) => S.Literal(b))
 const named = (_: number) => S.String
 export const inArgument = named(log.push(9))
+const isNoisy = S.is(noisy)
+const logging: Iterable<string> = { *[Symbol.iterator]() { log.push(10); yield "q" } }
+const isSchema = (v: unknown): v is S.String => { log.push(11); return true }
+export const givenEffect = S.Literal(Eff.runSync(Eff.suspend(() => program)))
+export const givenInMap = S.Literal(Eff.runSync(Eff.flatMap(Eff.succeed(1), () => program)))
+export const givenInPipe = S.Literal(Eff.succeed(1).pipe(Eff.flatMap(() => program), Eff.runSync))
+export const givenMember = Fn.pipe("x", () => held, (h) => h.program, Eff.runSync, (b) => S.Literal(b))
+export const givenCheck = Fn.pipe("x", () => isNoisy, Fn.apply("abc"), (b) => S.Literal(b))
+export const givenIterator = Fn.pipe("x", () => logging, Arr.fromIterable, (b) => S.Literals(b))
+export const decodedSchema = S.decodeUnknownSync(S.declare(isSchema))(S.String)
+export const inBody = S.Literal(Eff.runSync(Eff.as(HttpBody.jsonSchema(noisy)("abc"), "abc")))
+export const inBodyPipe = noisy.pipe(HttpBody.jsonSchema, Fn.apply("abc"), () => S.String)
 export const endless = again(1)
 
 /** Schema wiring: a function of the program that gives one expression, and functions that Effect keeps for the decoding. */
@@ -101,10 +114,16 @@ export const pipedTwice = S.String.pipe(S.check(S.isMinLength(1)), S.brand("x"))
 export const annotatedInPipe = S.String.pipe(S.annotate({ title: "x" }), S.optional)
 export const pipedByFunction = Fn.pipe(S.String, S.brand("x"), S.optionalKey)
 export const checkedInPipe = S.String.check(Fn.pipe(1, S.isMinLength))
+const pickable = S.String.pipe(S.brand("x"))
 export const keysInPipe = S.Literals(Fn.pipe({ a: 1 }, Rec.keys))
 export const valueInPipe = Eff.succeed("abc").pipe(Eff.runSync, (b) => S.Literal(b))
 export const byRoot = Root.Schema.String
 export const ofArgument = named(1)
+export const fieldsAssigned = S.Struct({ a: S.String }).mapFields(Fields.assign({ b: pickable }))
+export const ofBrand = S.String.pipe(S.fromBrand("Name", Brand.nominal<string & Brand.Brand<"Name">>()))
+export const ofDefault = S.Struct({ a: S.Number.pipe(S.withConstructorDefault(Eff.succeed(0))) })
+export const ofDuration = S.Duration.annotate({ default: Duration.seconds(1) })
+export const givenSchema = Fn.pipe("x", () => pickable)
 export const decides = S.Union([S.String, S.Null])
 export const negative = S.Literal(-1)
 export const plain = (): number => 7

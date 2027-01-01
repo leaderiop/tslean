@@ -336,16 +336,21 @@ corpus use.
   and arrays, call functions of Effect, and call a function of the program that only returns
   one such expression. Anything else is refused with a code: a call of another function, an
   assignment, `new`, a getter, or a name that stands below the initializer, because it may throw
-  or write while the module loads. A call of a `Schema` module counts only when it gives a
-  schema, a check, a transformation or a getter for the decoding, or a function that is called
-  at once and whose own result is one of these (`S.brand("x")` in `pipe`, and `S.optional` by
-  its name; not `S.is(X)` in `pipe`, `flow` or `Array.filter`). Such a call keeps a function that it is
+  or write while the module loads. A call of a `Schema` module counts only when that function is
+  declared to give a schema, a check, a transformation or a getter for the decoding, or a
+  function that gives one of these (`S.brand("x")`). Such a call keeps a function that it is
   given, so its body is not read, except `mapFields`, `mapElements` and `mapMembers`. Every
   other result may come from running what a schema keeps, and is refused: `S.is(X)(v)`,
-  `X.makeOption(v)`, `S.toRepresentation(X)`. `pipe` and the other modules of Effect may run a
-  function at once, and its body is read; they may also run an effect, so none that the program
-  holds under a name is handed to them, before the dot or as an argument
-  (`program.pipe(Effect.runSync)`).
+  `X.makeOption(v)`, `S.toRepresentation(X)`.
+- **A function of another module of Effect may run what it is given**, and what a function gives
+  that it is given. So these are calls of Effect, functions of Effect, literals, and functions of
+  the program that only return one of these: `pipe(S.String, S.brand("x"))`. What the program
+  holds under a name is refused there, before the dot too, because it may be an effect, a check
+  or an iterator: `program.pipe(Effect.runSync)`, `pipe("x", () => program, Effect.runSync)`.
+  The modules `Array`, `Function`, `Option`, `Record`, `String`, `Struct` and `Tuple`, and the method
+  `pipe`, know nothing of a schema, so a schema of the program may be handed to them by its name.
+  A function of a module that is none of these counts by its name only when it gives what a call
+  of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`.
 - **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
   schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
   a getter or an iterator that the declared type of a value does not show, and for a constant of
