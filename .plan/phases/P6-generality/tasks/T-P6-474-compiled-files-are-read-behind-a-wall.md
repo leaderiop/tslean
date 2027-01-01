@@ -16,6 +16,24 @@ touches:
   - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/inspect.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "lakefile.toml"
+  - "lean/TsLeanCarry.lean"
+  - "lean/TsLeanCarry/Give.lean"
+  - "lean/TsLeanCarry/Take.lean"
+  - "packages/cli/src/lean/adapter.ts"
+  - "packages/cli/src/lean/carry.ts"
+  - "packages/cli/src/lean/judge-build.ts"
+  - "packages/cli/src/lean/judge-built.ts"
+  - "packages/cli/src/lean/judge-library.ts"
+  - "packages/cli/src/lean/kernel-audit.ts"
+  - "packages/cli/src/lean/package-copy.ts"
+  - "packages/cli/src/lean/proof-build.ts"
+  - "packages/cli/src/lean/recorded.ts"
+  - "packages/cli/src/lean/repository-built.ts"
+  - "packages/cli/src/lean/toolchain.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "scripts/gen-judge.mjs"
+  - "tests/support/shared-lean.mjs"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/report.ts"
@@ -86,3 +104,9 @@ Paused by the coordinator on 2026-12-29; not to be claimed before the user decid
 - `lean4export` and the comparator are not usable as they are: the comparator needs a trusted statement beforehand; the exporter gives two terms that differ only in the names of variables the same names, and writes everything down to `Init` (699 MB for our proofs).
 - Still trusted at the end: the kernel and the toolchain, the taker and the judge, the wall, and `TsLean` with the generated library.
 - Waits for the coordinator: fresh files for the unchanged judge; native programs; a committed SHA-256 for the compiled files of `TsLean`; what stays the giver's word (line, module, filled extensions) may only make a result worse.
+
+### 2027-01-01T16:51Z · obj-O9 · decided by the coordinator, and being built
+- All four points of the study are accepted: fresh files for the judge; a native program (`tsl-carry`, with the two modes `give` and `take`); a committed SHA-256 for the compiled files of `TsLean`, as a second commit; line, module and filled extensions stay the giver's word.
+- The repository's own proofs go the same way, so that there is one way and not two.
+- An equation lemma that Lean makes again in another module is no redeclaration, as the judge has it: the same statement, and its own proof goes through the kernel.
+- `drt` and `analyze` open no compiled file of a proof library: only `verify` can be given one.
