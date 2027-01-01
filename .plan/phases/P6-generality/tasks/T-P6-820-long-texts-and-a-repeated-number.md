@@ -27,11 +27,11 @@ touches:
   - "packages/translate/test/mutation-emit-print.test.ts"
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
-  - "spec/changes/CCR-EL-834.md"
+  - "spec/changes/CCR-EL-835.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: CCR-EL-834
+ccr: CCR-EL-835
 ---
 
 # T-P6-820 — Long texts in pieces, and a Set that decides before it goes on
