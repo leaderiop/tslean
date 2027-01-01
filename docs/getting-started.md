@@ -197,8 +197,13 @@ Where the wall was tried, on x86-64, in December 2026:
 | System | bubblewrap | The wall |
 |---|---|---|
 | Fedora 44, kernel 7.2.9 | 0.12.0 | holds |
-| Ubuntu 26.04.1 (GitHub's runner), kernel 7.0.0-1024-azure | 0.11.1 | holds |
+| Ubuntu 26.04.1 (GitHub's runner), kernel 7.0.0-1024-azure | 0.11.1 | holds; code behind it can go on when `verify` is stopped |
 | Ubuntu 24.04.5 (GitHub's runner), kernel 7.0.0-1020-azure | 0.9.0 | none: `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted` |
+
+Code of a library that is still being built when you stop `verify`, or when its time limit
+expires, can keep running: on Ubuntu 26.04 at any time, elsewhere only at the very
+start of a build. It stays behind the wall. `docs/cli.md` says what it can still do and how to
+end it.
 
 On Ubuntu 24.04 the likely cause is that AppArmor restricts user namespaces
 (`kernel.apparmor_restrict_unprivileged_userns` is 1): a program gets rights in one

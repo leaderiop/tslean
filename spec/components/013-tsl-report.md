@@ -236,7 +236,11 @@ its own for users, files, processes, network, messages and the name of the host.
   generated library or of the repository.
 - It has no variable of the run, a home folder of its own, no network, no `/run`
   with the services of the system and of the user, and no key of the kernel's
-  keyrings. All its processes end with the call.
+  keyrings. When the call ends by itself, all its processes have ended. When it is cut
+  short (the run is interrupted or killed, or the bound of `--lake-timeout` expires), the code can
+  go on until it ends by itself (T-P6-816): **on Ubuntu 26.04 at any time**, and on Fedora 44
+  when that happens while the wall is being made. It is still behind the wall, and can write
+  only the folder of that run, from which nothing is kept and which no other run reads.
 - The kernel audit and the introspection (§3) read the compiled files behind the
   same wall, where they find of each package its settings, its `.lake` and its libraries.
 

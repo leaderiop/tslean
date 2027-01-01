@@ -92,7 +92,16 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   (`--proofs` with `--project`, or `--lake-root`) is built there, and its
   compiled files are read there. What is behind it writes only the compiled files
   of the package that is built. It sees no file of yours but the sources, no
-  variable, no network and no other process, and every process of it ends with it.
+  variable, no network and no other process, and when a call ends by itself every process of it has ended.
+- **A `verify` that is stopped can leave the code of the library running** (T-P6-816). This is so with Ctrl-C or
+  SIGTERM, when `--lake-timeout` has expired, and when a build writes more output than `verify` takes: `verify` then
+  ends, and the code goes on until it ends by itself. On Ubuntu 26.04 this can happen at any time; on other systems
+  (we tried Fedora 44) only when the run is stopped in the first tenth of a second of a build. When `verify` itself is
+  killed with SIGKILL, its watchdog ends the code in most cases, but not always when that happens at the very start of a
+  build (seen on Fedora 44; not tried on Ubuntu 26.04). The code stays behind the wall: it still sees none of your files
+  but the sources, has no network, and can write only the temporary copy of that run, which no later run reads. But it
+  uses processor time, memory and disk space. To end it, look with `ps -ef` for `/w/lean/bin/lake`, the name that
+  Lake has only behind the wall, and for what it started, and stop these.
 - What was built behind the wall stays in `~/.cache/ts-lean/builds` (1 GiB at most). A
   later run with the same sources, the same Lean and the same repository takes it from
   there instead of building it again. You can delete the folder at any time, and with
