@@ -51,6 +51,11 @@ A promise that is resolved with an object asks it for `then`, its own or an inhe
 ## Decision (coordinator, 2027-01-01)
 The same kind of entry as in T-P6-843: "has no `then`, of its own or inherited", located at each `return` and each `await` of an `async` function whose type does not show one.
 
+**The same inside a program (coordinator, 2027-01-01).** `gate0/theorems/t32-a-value-with-a-member-then` in `tsl-gate0-study` (2eae998c4) needs no caller: `const wide = { n: 1, then: (give) => { give({ n: 2 }) } }` is handed to an async function as `N`; `inside() = 1` is PROVEN, Node gives 2. So the task has two halves.
+1. Inside a program the member is in sight. Where a value whose real members contain `then`, or may contain it, is narrowed to a type without it and can reach the result of an async function, `await`, `Promise.resolve` or what `then` gives back, it is refused, with the place where the member was lost. First the simplest rule that is exact: whether any accepted object in the program has a member `then` at all that can be called. If none has, only values from outside remain. The finer rule only where the count in the corpus, qadi and the outside projects shows that the simple one refuses real programs.
+2. From outside: a located entry at the theorem, "has no member `then` that can be called", for object types in such a place. A `then` that never calls back also makes the call never end: the words cover that too. A number, a text and the like need none; lists, `Map`, `Date` and the values of Effect need it as well.
+Rows: both functions of t32, `return await`, an async arrow, `for await` if it is accepted, a promise inside a list. Order: T-P6-843, T-P6-846, then this.
+
 ## Instructions
 1. Make the table first: `return`, `await`, what an arrow gives back, `Promise.resolve`, `Promise.all`, `then` with a callback that gives an object, `Effect.promise`, for a record, a class, a union with a tag, a dictionary, a list, a tuple, a `Map`, a function, an option of each, and `unknown`. Each with Node beside it. What else is PROVEN and false goes to the coordinator before the code.
 2. What the program builds itself: an object whose `then` the type has lost by widening may not get to such a place, or is refused.
