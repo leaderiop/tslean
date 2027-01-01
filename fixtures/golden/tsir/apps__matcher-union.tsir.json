@@ -39,7 +39,7 @@
     {
       "id": "a:realm.1",
       "k": "realm",
-      "note": "builtins unmodified",
+      "note": "builtins unmodified, and no native code that is loaded into the process, whichever way it got in, changes them or a value of the program",
       "span": {
         "column": 1,
         "end": 0,

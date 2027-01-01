@@ -32,7 +32,7 @@ import type { BuiltinRef, CallForm } from "@ts-lean/tsir/builtins"
 
 /** The ten realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
-  "builtins unmodified",
+  "builtins unmodified, and no native code that is loaded into the process, whichever way it got in, changes them or a value of the program",
   "no Proxies",
   "no accessors/`valueOf` on data types",
   "no cross-`await` shared mutable state",

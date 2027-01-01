@@ -535,7 +535,7 @@ and a member of the list, written out at the object (`process.env`, `fs.promises
 by `import p = require(…)`, or read under a key that the source does not show; and a member that is written, but for `process.exitCode` and `process.title`.
 A function that takes options for a connection (`https.request`, `tls.connect`) can load native code by `clientCertEngine` or `privateKeyEngine`. It does not count where
 it is called with an object literal, a function or a text that is written out, and counts in every other use; so do these two names wherever a file writes them as a value or
-a key, and `addContext` and `setSecureContext` of a server. Known limit: such a name that the source does not show, put into the options of an agent (`Object.assign(agent.options, JSON.parse(t))`).
+a key, and `addContext` and `setSecureContext` of a server. Such a name that the source does not show, put into the options of an agent (`Object.assign(agent.options, JSON.parse(t))`), does not count: the first realm assumption (EL-COMP-007 §10) excludes native code that changes a value of the program, whichever way it got in.
 `require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other modules count too, and so does a call of `require` with a name that is no
 module of Node (T-P6-539): the checker resolves none, so it can be a file of the program, and a package is not told from one. `declare const require` in a file of the program
 makes no value, so the name is the one of Node.

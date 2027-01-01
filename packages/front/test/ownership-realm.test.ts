@@ -109,7 +109,7 @@ describe("realm assumptions", () => {
 
   it("states the ten assumptions verbatim (spec 007 §10; the sixth is H-12 option b, T-P3-11; the seventh H-17, T-P6-52; the eighth H-17, T-P6-54; the ninth T-P6-322; the tenth T-P6-514)", () => {
     expect(REALM_ASSUMPTIONS).toEqual([
-      "builtins unmodified",
+      "builtins unmodified, and no native code that is loaded into the process, whichever way it got in, changes them or a value of the program",
       "no Proxies",
       "no accessors/`valueOf` on data types",
       "no cross-`await` shared mutable state",

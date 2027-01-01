@@ -1435,10 +1435,11 @@ Nothing is refused by this rule, and nothing is said of what happens when the as
 
 Every verification report states the following realm assumptions verbatim:
 
-> builtins unmodified; no Proxies; no accessors/`valueOf` on data types; no cross-`await`
-> shared mutable state; bounded recursion depth (no `RangeError` stack overflow); declared
-> properties are own, enumerable data properties; a value typed `Date` is an object with a
-> [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype%
+> builtins unmodified, and no native code that is loaded into the process, whichever way it got
+> in, changes them or a value of the program; no Proxies; no accessors/`valueOf` on data types; no
+> cross-`await` shared mutable state; bounded recursion depth (no `RangeError` stack overflow);
+> declared properties are own, enumerable data properties; a value typed `Date` is an object with
+> a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype%
 > (`instanceof Date` holds); every local-time operation of a run reads one host time-zone offset
 > function, which does not change during the run (e.g. `process.env.TZ` is not reassigned; Node 26
 > breaks this by itself where a zone changes its offset twice within 19 days: its answer in
@@ -1475,6 +1476,11 @@ whose constraint has the name reads the member of the constraint; for a union or
 requires the field `TSL-E512`. Where a subclass gives an abstract getter its value with a field, the object has the field, and so has the record. A getter that implements an abstract field is refused. A
 getter that is the tag of the union is refused, and so is one whose name another member of the intersection declares (`C & { readonly x: number }`): that member says that the
 value has a field `x`. An interface or an object type with a getter has no class that says what its value holds, and stays refused.
+
+**Native code.** A native library has the whole memory of the process. Where the source shows that the program loads one, EL-COMP-005 §2.1
+says what that means for its state. One that arrives by data from outside, such as the key `clientCertEngine` of a JSON text that is put
+into the options of an `https.Agent`, is seen in no source. Nothing is refused for it and no entry names the place: the first assumption
+excludes it for the whole run.
 
 **Built-ins that the project changes (T-P6-490).** The first assumption, "builtins unmodified", is for what the source of the project
 does not show. Where a file of the project shows a write to a built-in, each declaration that uses it is refused `TSL-E244`, and every

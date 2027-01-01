@@ -107,7 +107,7 @@ const TSCONFIG_NO_STRICT = JSON.stringify({
  * first five; H-12 added the sixth, H-17 the seventh, T-P6-52, and the eighth, T-P6-54). Written out here, not imported from
  * `ownership/realm.ts`, so the scenario fails if the producer's text drifts. */
 const REALM_ASSUMPTIONS_VERBATIM: readonly string[] = [
-  "builtins unmodified",
+  "builtins unmodified, and no native code that is loaded into the process, whichever way it got in, changes them or a value of the program",
   "no Proxies",
   "no accessors/`valueOf` on data types",
   "no cross-`await` shared mutable state",

@@ -156,7 +156,8 @@ names enforce it.
 ```text
 REQUIREMENT: Every extracted TSIR module SHALL carry the realm assumptions
   `a:realm.1` … `a:realm.10`, kind `realm`, whose notes are verbatim:
-  "builtins unmodified"; "no Proxies"; "no accessors/`valueOf` on data
+  "builtins unmodified, and no native code that is loaded into the process,
+  whichever way it got in, changes them or a value of the program"; "no Proxies"; "no accessors/`valueOf` on data
   types"; "no cross-`await` shared mutable state"; "bounded recursion depth
   (no `RangeError` stack overflow)"; "declared properties are own,
   enumerable data properties"; "a value typed `Date` is an object with a

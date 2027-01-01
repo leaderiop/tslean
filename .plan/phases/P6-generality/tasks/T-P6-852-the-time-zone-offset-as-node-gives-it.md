@@ -105,3 +105,8 @@ What is proven about local time is true in Node, also where the offset of a zone
 - Every module carries the text, so 53 goldens and 607 recordings have it. Compared value by value with those of before: the goldens differ by these words alone, the recordings by these words and by `contentHash`, which is the hash of what has them (`.tmp/compare.py`, not committed).
 - The reviewer asked whether the words should say "comes back to it": measured in Africa/El_Aaiun (1976, -1 h, 0, +1 h), where no offset comes back and Node 26 errs all the same. Spec 007 §10 said it too narrowly and is corrected.
 - D-17 has a note on its items 6 and 10.
+
+### 2027-01-01T19:50Z · obj-O6 · review → review (the words of realm.1, and the report)
+- On the order of the coordinator the text of the first assumption says also: "and no native code that is loaded into the process, whichever way it got in, changes them or a value of the program" (gate 0, t33: `clientCertEngine` of an agent from a JSON text). It stands in the same files as the eighth, so the goldens and recordings are made once more for both. Spec 005 §2.1 points to it.
+- The new texts give the modules of the corpus new hashes, so the comparison with Node (`.reports/tsl/drt/pr.json`, same seed) is made again, then the report and its digest. The comparison differs by the hashes alone: 229 functions, 44,407 cases, no divergence, no rise of what is outside the model. The report differs by the two texts and the hashes alone.
+- No other committed result has one of the two texts or the hash of an old recording: the census of qadi, the census of generality, qadi end to end and the scenarios have neither, so nothing is left for the landing but what it always makes.
