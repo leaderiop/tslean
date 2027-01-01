@@ -665,7 +665,7 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
   /** The tests of `test`: a local that is only asked for its presence (`if (x)`, `x === null`, `!x`) gets no second name. */
   const visitTest = (test: TsirExpr, frame: Frame): void => {
     const asked = localOf(test)
-    if (asked !== undefined) occurrences.push({ local: asked, frame })
+    if (asked !== undefined) occurrences.push({ local: asked, frame, at: test })
     else if (test.k === "not") visitTest(test.arg, frame)
     else visitExpr(test, frame)
   }
@@ -674,7 +674,7 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
     if (e.k === "eq") {
       const compared = isNil(e.r) ? localOf(e.l) : isNil(e.l) ? localOf(e.r) : undefined
       if (compared !== undefined) {
-        occurrences.push({ local: compared, frame })
+        occurrences.push({ local: compared, frame, at: e })
         return
       }
     }
