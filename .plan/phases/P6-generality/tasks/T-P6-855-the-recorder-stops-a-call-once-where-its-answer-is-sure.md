@@ -37,8 +37,11 @@ The recorder stops a program twice at each such call. Measured on 2027-01-01, on
 
 1. **One stop where the answer is sure:** `stat`, `lstat`, `statx`, `access` and opening to read, when one look finds the path, no link is on it, and it may be read. Everything else keeps its two stops: what is not there, links, writing, creating, removing, renaming, listing, starting a program, and a program behind other mounts.
 2. **Nothing is written down of the folder that the recorder itself made for the run**, which is fresh and empty at its start. A link out of it and a rename across its edge are written down as today.
-3. **Another way to stop**, the notification of the kernel, is tried in a private copy. When its numbers are good it replaces the way of stopping; the rules of 1 and 2 stay, and are written apart from it.
+3. **Another way to stop, the notification of the kernel (`seccomp` with `SECCOMP_USER_NOTIF_FLAG_CONTINUE`), is not taken, and needs no trial.** A call that is let go on that way never reports its end. The waiting rule below needs that end: without it, a run missed 34 to 138 of 3,000 files that a link was put over in the same moment. The gain would be small too: 4.6 in place of 5.9 µs a call.
 4. What the recorder cannot follow leaves the run without a record, as today.
+   **The waiting rule.** One look before the call is not enough, because another thread can change the name between the look and the call. So a call that removes, moves, exchanges or covers a name, or puts a link there, goes on only when every call with a sure answer is over; and while it is under way no answer is sure.
+   - It cannot hang on a call that waits: a pipe, a device, a terminal and an open that begins at an open folder keep their two stops, and an interrupted call is made again by the kernel. If a call hangs in the kernel all the same, as on a disk that does not answer, the run goes on after 10 s and has no key.
+   - A program outside the run is not held. Its move leaves its time on the file or the folder, and the run has no key then. That is as with two stops, but for a folder that was moved away and back and then got a new name in it.
 5. All of it lands once, with a round that runs nearly everything again anyway, since the recorder is in the key of every record. Both landing places are told early.
 
 ## Acceptance
@@ -47,6 +50,9 @@ The recorder stops a program twice at each such call. Measured on 2027-01-01, on
 - [ ] The code says why a file that vanishes between the look and the call cannot make a record lie
 - [ ] A row: a file that a program outside the run puts into its folder is noticed, or the code says why it cannot be an input
 - [ ] A row: each kind of call that the recorder cannot follow leaves the run without a record
+- [ ] Rows: a name is moved, exchanged, replaced, or its folder is, or the open or the current folder is, while another thread opens it; each rule is taken out once, and its rows are red
+- [ ] A row: an open that waits, for a pipe or a lease, does not hold up a thread that moves a file
+- [ ] What the waiting costs, measured on two files that remove much
 - [ ] The count of a day, clock and processor apart, with the price of the one full run beside it
 
 
