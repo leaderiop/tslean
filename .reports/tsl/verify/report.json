@@ -6662,7 +6662,6 @@
           "v:apps/rule-policy-mutual.ts#ruleCount",
           "v:apps/rule-policy-mutual.ts#ruleEffect",
           "v:apps/rule-policy-mutual.ts#rules",
-          "v:apps/schema-alias-widening.ts#RoleName",
           "v:apps/schema-alias-widening.ts#segmentBrand",
           "v:apps/schema-struct-widening.ts#describeObligation",
           "v:apps/schema-struct-widening.ts#describeSignature",
@@ -33607,55 +33606,6 @@
       "assumptions": [
         "a:declared-types.1",
         "a:realm.1",
-        "a:realm.10",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8",
-        "a:realm.9",
-        "a:unread-code.debugger"
-      ],
-      "build": "not-reached",
-      "deps": [],
-      "extraction": {
-        "codes": [
-          "TSL-E107"
-        ],
-        "status": "refused"
-      },
-      "id": "v:apps/schema-alias-widening.ts#RoleName",
-      "kind": "value",
-      "level": {
-        "next": "refused by the front end: TSL-E107",
-        "opaque": [],
-        "reached": "L0"
-      },
-      "modelFault": "not-determined",
-      "module": "apps/schema-alias-widening.ts",
-      "node": null,
-      "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 2120,
-        "file": "apps/schema-alias-widening.ts",
-        "line": 38,
-        "start": 2072
-      },
-      "stops": null,
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": null,
-        "status": "not-reached"
-      }
-    },
-    {
-      "assumptions": [
-        "a:declared-types.1",
-        "a:realm.1",
         "a:realm.1.unshown",
         "a:realm.10",
         "a:realm.2",
@@ -41813,7 +41763,7 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 53 modules in fixtures/apps, 394 declaration outcomes (8 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 53 modules in fixtures/apps, 394 declaration outcomes (7 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
@@ -41844,17 +41794,17 @@
     }
   ],
   "summary": {
-    "L0": 7,
+    "L0": 6,
     "L1": 0,
     "L2": 28,
     "L3": 134,
     "L4": 37,
     "L5": 58,
     "built": 463,
-    "declarations": 471,
+    "declarations": 470,
     "declarationsWithProvenTheorems": 267,
     "extracted": 463,
-    "extractionRefused": 8,
+    "extractionRefused": 7,
     "proven": 956,
     "provenNotCompared": 0,
     "provenUnderKeyedReads": 15,
