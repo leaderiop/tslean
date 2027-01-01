@@ -114,3 +114,8 @@ export function k3(s: string): readonly number[] { const m = s.match(/a/g); retu
 - **Open, no reason to wait:** the two mutants that survive in `maybeText` and `lacksOnlyTexts`. I found no program that reaches them either.
 - **From the author, not run by me:** the whole suites of `front` and `translate` on the last source, the mutants, the sweep of 88 forms, `record-tsir --check`. **Not repeated on the last source:** the comparison of the real programs. **Run by nobody yet:** the gate, the DRT, the verify report and `pnpm check`.
 - **For the landing:** the recording 32a5cfbf… conflicts with main and has to be made again. T-P6-537 changes it too.
+
+### 2027-01-01T00:41Z · obj-O7 · two repairs after the gate on 41328283f, no source changed
+- **The census of the generality corpus is made again.** Only compare-versions@497a7e0 moves: 6 extracted and translated instead of 5, 9 refused instead of 10. The sixth is `validateAndParse`, the gain that the handoff names. It is right: the emitted function returns `List (Option JsString)`, so a capture that took no part stays absent as in Node, and `match.shift()` takes the first element off the function's own match.
+- **`packages/front/test/same-node.test.ts`** draws 12 recorded programs, and the new fixture changed the draw to one that the test could not hold. The config it writes inherited the `include` of the fixture beside its own `files`, so files outside the root came in and the project was refused. It now says `include: []`; 32 of 32 pass. ab0b6d688e5b7ff60 found the cause.
+- **Not silent for a user:** `extract`, `analyze` and `verify` name such a file (TSL-E005) and end with exit code 2, tried on two projects.

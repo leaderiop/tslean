@@ -5744,15 +5744,15 @@
         "project": "fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json",
         "problem": null,
         "declarations": 21,
-        "extracted": 5,
+        "extracted": 6,
         "typeOnly": 1,
         "reexport": 5,
-        "refused": 10,
+        "refused": 9,
         "score": null,
         "tslC3": null,
         "verifyAgrees": null,
         "realmReliance": {
-          "extracted": 5,
+          "extracted": 6,
           "reliant": 0,
           "realms": {
             "realm.6": 0,
@@ -5761,12 +5761,12 @@
           }
         },
         "againstNode": null,
-        "errorDiagnostics": 10,
+        "errorDiagnostics": 9,
         "unattributedDiagnostics": 0,
         "translation": {
           "values": {
-            "extracted": 5,
-            "emitted": 5,
+            "extracted": 6,
+            "emitted": 6,
             "refused": 0
           },
           "types": {

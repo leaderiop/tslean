@@ -27,7 +27,8 @@ function project(files: Files, options: object = {}, extended?: string): string 
   const root = mkdtempSync(join(tmpdir(), "tslean-same-node-"))
   folders.push(root)
   const names = Object.keys(files)
-  const config = extended === undefined ? programConfig({ compilerOptions: { ...OPTIONS, ...options }, files: names }) : programConfig({ extends: extended, compilerOptions: options, files: names })
+  // `include` of the extended config would stand beside `files`, and bring the files of the fixture in too.
+  const config = extended === undefined ? programConfig({ compilerOptions: { ...OPTIONS, ...options }, files: names }) : programConfig({ extends: extended, compilerOptions: options, files: names, include: [] })
   const written = { "package.json": `{"type":"module"}`, "tsconfig.json": config, ...files }
   if (extended !== undefined) symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"))
   for (const [name, text] of Object.entries(written)) {

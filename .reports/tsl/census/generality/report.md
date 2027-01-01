@@ -50,7 +50,7 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 
 | Library | Declarations | Re-export | Extracted | Type-only | Refused | Values end to end | Type-only end to end | TSL-C3 (H-15) | Realm-reliant | Values translated | Types translated |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| compare-versions@497a7e0 | 21 | 5 | 5 | 1 | 10 | — | — | not measured end to end | 0/5 (realm.6: 0, realm.7: 0, realm.8: 0) | 5/5 (0 refused) | 0/1 |
+| compare-versions@497a7e0 | 21 | 5 | 6 | 1 | 9 | — | — | not measured end to end | 0/6 (realm.6: 0, realm.7: 0, realm.8: 0) | 6/6 (0 refused) | 0/1 |
 | luxon@4262a38 | project refused: project refused by extract (exit 2) | | | | | | | | | | |
 
 ## Refusal codes (scored; declarations refused per code)
