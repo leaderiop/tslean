@@ -45,16 +45,17 @@ describe("a constant whose run loops over a text", () => {
     const model = "TSL-E502: has an initialiser that leaves the verified model when the module loads: "
     expect(Object.fromEntries([...declarations.values()].flatMap((o) => (o.status === "refused" ? [[o.id.replace(/^.*#/, ""), `${o.code}: ${o.detail}`]] : [])))).toEqual({
       tooDeep: `${model}its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`,
+      manyParts: `${model}its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`,
       labelled: `${model}a \`for…of\` left by a labelled \`break\`/\`continue\` of a nested loop is a \`TsLean.Loop.run\`, which Lean's evaluator does not reduce`,
       fraction: `${model}\`<a non-integral number> + <a non-integral number>\` leaves the verified model: a non-integral number, with which the model does not compute (at 23:9)`,
     })
   })
 
-  it("control: Lean rejects the text that is too long when it is emitted unchecked", { timeout: 600000 }, async () => {
+  it.each([["tooDeep", "turns"], ["manyParts", "firstOfMany"]])("control: Lean rejects `%s` when it is emitted unchecked", { timeout: 600000 }, async (constant, called) => {
     const mod = await extracted("refused")
     reference.enabled = false
     try {
-      const only = { ...mod, constants: mod.constants.filter((c) => c.name === "tooDeep"), functions: mod.functions.filter((f) => f.name === "turns") }
+      const only = { ...mod, constants: mod.constants.filter((c) => c.name === constant), functions: mod.functions.filter((f) => f.name === called) }
       expectRejected(await lean(text(only), { name: "ConstantLoopsOverATextUnchecked", limit: true, runTimeoutMs: 500000 }), "(kernel) deep recursion detected")
     } finally {
       reference.enabled = true
