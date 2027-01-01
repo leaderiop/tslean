@@ -18,6 +18,7 @@
  * - `stage`: 1 for a check of the first stage of a round (`FIRST_STAGE`, T-P6-832): the long checks without it, and the suites that run in two stages (2), begin when the others are green.
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27; those of minutes 2026-12-30, with every
  *   test file run and 4 at a time). The order of the checks, nothing else.
+ * - `planOnly`: its red is about the plan, which no long check reads, so it ends none of them (T-P6-856).
  * - `within`: another check that contains this one, so it does not run beside it.
  * - `builds`: it starts Lean, so the libraries are built first (`lean-build`).
  * - `compiles`: it builds what `lean-build` leaves out: `TsLean.Tests`, `EffectLean`, or whatever a changed step builds. Two builds of one
@@ -45,7 +46,7 @@ const GOLDENS = "fixtures/golden/tsir/"
 const FIRST_GOLDENS = ["elir.json", "map.json", "lean"].map((kind) => `fixtures/golden/*.${kind}`)
 
 /** What needs none of the lists below. The functions that do stand at the end of this file. */
-export { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, runsWhole, SUITES, withKnownFailures } from "./gate-words.mjs"
+export { ALWAYS, CODE, CONFIG_ROWS, givesOneResult, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, runsWhole, SUITES, withKnownFailures } from "./gate-words.mjs"
 export { isPlanDocument, PLAN_PATHS } from "./plan-paths.mjs"
 
 const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${folder}/${name}.test.ts`)
@@ -371,7 +372,7 @@ export const CHECKS = [
     why: "The registers and links of spec/, which code and tests name too, and its change records.",
   },
   {
-    name: "plan-state", first: true, seconds: 15, when: ALWAYS,
+    name: "plan-state", first: true, planOnly: true, seconds: 15, when: ALWAYS,
     run: ({ tasks, above }) => [["node", "scripts/plan-checks.mjs", "--branch", ...tasks, ...(above === undefined ? [] : ["--above", above])]],
     why: "The diff stays inside the touches of its tasks; no list of open false results, and no canary, names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
   },

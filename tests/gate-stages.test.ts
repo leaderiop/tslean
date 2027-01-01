@@ -83,8 +83,8 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
 describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
   const has = ({ work }: World, name: string): boolean => existsSync(path.join(git(work, "rev-parse", "--absolute-git-dir"), `tsl-gate/${name}.json`))
 
-  it("a red check of the first stage, a quick one or another, lets the others of it run to their end, and no dear one begins; the next gate runs the red one and the dear one", () => {
-    for (const name of ["slow-quick", "a"]) {
+  it("a red check of the first stage, one about the plan or a longer one, lets the others of it run to their end, and no dear one begins; the next gate runs the red one and the dear one", () => {
+    for (const name of ["plan", "a"]) {
       const made = world({ "a/x": "1", "b/x": "1", "leads/x": "1" })
       const { dir, gate, ran, after } = made
       writeFileSync(path.join(dir, `red-${name}`), "")
@@ -101,6 +101,38 @@ describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
       expect(gate().status).toBe(0)
       expect(started(ran()).sort(), name).toEqual([name, "long"].sort())
     }
+  })
+
+  it("a red quick check ends the long ones with one result for the whole, also one that has not begun, and says so at once; the quick ones, a short one and the first part of a suite go on (T-P6-856)", () => {
+    const made = world({ "b/x": "1", "front/stages/x": "1", "late/x": "1", "leads/x": "1", "quick/x": "1" })
+    const { dir, gate, ran, after } = made
+    for (const file of ["red-slow-quick", "slow", "hold-leads"]) writeFileSync(path.join(dir, file), "")
+    after("slow-quick", "start leads")
+    for (const name of ["quick-of-4", "b", "cheap-whole"]) after(name, "end slow-quick")
+    const { status, out } = gate()
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/^gate: slow-quick is red, so this round does not land\. It ends (?=.*leads).*, or does not begin it: /m)
+    expect(out).toMatch(/^gate: ENDED {2}leads {2}\d+ s: slow-quick is red$/m)
+    const lines = ran()
+    expect(lines).toEqual(expect.arrayContaining(["end slow-quick", "end plan", "end quick-of-4", "end b", "end cheap-whole"]))
+    expect(lines).not.toContain("end leads")
+    expect(started(lines)).not.toContain("long")
+    expect(["leads", "b", "front-first", "quick-of-4"].map((name) => has(made, name))).toEqual([false, true, true, true])
+    for (const file of ["red-slow-quick", "slow", "hold-leads"]) rmSync(path.join(dir, file))
+    const next = gate()
+    expect(next.status, next.out).toBe(0)
+    expect(started(ran())).toEqual(expect.arrayContaining(["slow-quick", "leads", "long"]))
+  })
+
+  it("with the build of Lean still running, a red quick check leaves the long ones with one result unbegun (T-P6-856)", () => {
+    const { dir, gate, ran, after } = world({ "a/x": "1", "lean/x": "1", "leads/x": "1" })
+    writeFileSync(path.join(dir, "red-slow-quick"), "")
+    after("lean-build", "end slow-quick")
+    const { status, out } = gate()
+    expect(status, out).toBe(1)
+    const lines = ran()
+    expect(lines).toContain("end a")
+    expect(started(lines)).not.toContain("leads")
   })
 
   it("with room on the processor the dear ones begin when all of the first stage has begun; a red one ends them with all that they started, and they leave no record", () => {

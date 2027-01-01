@@ -4,7 +4,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
 import { ALSO_FIRST } from "../scripts/lib/first-stage.mjs"
-import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FIRST_STAGE, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, notASuite, pick, runOnce, runsWhole, SUITES, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FIRST_STAGE, FRONT_SUITE, GENERATED, givesOneResult, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, notASuite, pick, runOnce, runsWhole, SUITES, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 import { MADE_BY_STEP } from "../scripts/lib/generators.mjs"
 import { recorded } from "../scripts/lib/made-record.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
@@ -218,6 +218,9 @@ describe("the table (T-P6-385)", () => {
   it("the first stage of a round: each long check in it is named with a reason, and a suite in two stages is two rows that the same paths ask for (T-P6-832)", () => {
     expect(CHECKS.filter(({ stage }) => stage === 1).map(({ name }) => name).sort()).toEqual([...FIRST_STAGE.keys()].sort())
     for (const [name, why] of FIRST_STAGE) expect(why, name).not.toBe("")
+    // What a red quick check ends (T-P6-856). A check whose result is kept for each file is none of them.
+    expect(CHECKS.filter(givesOneResult).map(({ name }) => name).sort()).toEqual(["generality-census", "lean-scenarios", "outcomes", "qadi-e2e", "throw-free"])
+    expect(CHECKS.filter(({ planOnly }) => planOnly).map(({ name }) => name)).toEqual(["plan-state"])
     const two = CHECKS.filter(({ name }) => name.endsWith("-first"))
     expect(two.map(({ name }) => name)).toEqual(["front-first", "translate-first", "cli-first", "drt-first"])
     for (const { name, when, reads } of two) expect(CHECKS.find((row) => row.name === name.replace("-first", "-suite")), name).toMatchObject({ when, reads })

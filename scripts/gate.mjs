@@ -19,7 +19,7 @@
  * Of each that it runs again before the change has landed, the line `AGAIN` says what is different; the output of the run before stays in `tsl-gate/before/` for 7 days.
  *
  * A round has two stages (T-P6-832, PROTOCOL §9.2): the dear checks, `second stage` in the output, begin when all the others are green. One that is red ends the round when the first
- * stage has run to its end. Between two landing places the second stage is refused for a task that the other one judges already.
+ * stage has run to its end; a red quick check ends the long ones there that have one result for the whole (T-P6-856). Between two landing places the second stage is refused for a task that the other one judges already.
  *
  * A gate that begins when `main` has gained files outside the plan rebases first, as `--merge` does, and keeps what these files cannot affect (T-P6-833). What stops that rebase there stops it here.
  * `--stacked` is how scripts/gate-together.mjs asks: it stacks the branches again itself, so the gate refuses.
@@ -69,7 +69,7 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
-import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, givesOneResult, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { idleMeter, noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { judgedElsewhere, notABase, noteRound } from "./lib/gate-places.mjs"
 import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
@@ -359,6 +359,8 @@ function processorSeconds(log) {
 /** Checks that end together: `ended` once `end` was called, and the commands of theirs that run. `changed` is called whenever one begins or ends. */
 class Together {
   ended = false
+  /** What the line of an ended check says. */
+  why = ""
   running = new Set()
   changed = () => {}
   add(child) {
@@ -368,9 +370,10 @@ class Together {
   delete(child) {
     if (this.running.delete(child)) this.changed()
   }
-  end() {
+  end(why) {
     if (this.ended) return
     this.ended = true
+    this.why = why
     for (const { pid } of this.running) {
       try {
         process.kill(-pid, "SIGTERM")
@@ -474,7 +477,7 @@ async function runCheck(job, together = new Together()) {
   closeSync(log)
   if (ended) {
     rmSync(fileOf(name, "json"), { force: true })
-    say(`ENDED  ${name}  ${seconds(Date.now() - started)}: a check of the first stage is not green`)
+    say(`ENDED  ${name}  ${seconds(Date.now() - started)}: ${together.why}`)
     return "ended"
   }
   const moved = movedSince(check, record.tree)
@@ -580,11 +583,13 @@ function earlyQuestion(job) {
 
 /**
  * The two stages of a round (T-P6-832, PROTOCOL §9.2): the checks `second`, which are dear, begin when all the other `jobs` are green. One that is not green lets the others of the
- * first stage run to their end, so that one round shows all that it finds, and none of the second begins. When every check of the first stage has begun and the processor has room,
+ * first stage run to their end, so that one round shows all that it finds, and none of the second begins. Only the long ones with one result for the whole end at a red quick check
+ * (`whole`, T-P6-856): the next head would mostly run them again, while a suite keeps what each of its files found. When every check of the first stage has begun and the processor has room,
  * the dear ones begin before its end, and a red one ends them (`dear`).
  */
 class Stages {
   dear = new Together()
+  whole = new Together()
   green = new Set()
   /** Why the second stage does not begin though the first one is green. */
   refused = null
@@ -599,8 +604,11 @@ class Stages {
   isDear = (job) => this.second.includes(job)
   /** The second stage of a suite takes what its first one ran green, so it waits for that one in any case. */
   mayBegin(job) {
+    if (this.whole.ended && givesOneResult(job.check)) return false
     return !this.isDear(job) || (this.#isOpen && !this.dear.ended && ![...this.open].some(({ name }) => name === job.name.replace(/-suite$/, "-first")))
   }
+  /** What `job` is ended with, if anything. */
+  groupOf = (job) => (this.isDear(job) ? this.dear : givesOneResult(job.check) ? this.whole : undefined)
   /** Resolves when another check may begin, or none will. */
   changed = () => this.#next
   #change() {
@@ -614,9 +622,16 @@ class Stages {
     if (result === true) this.green.add(job)
     if (this.isDear(job)) return
     if (result === true) this.open.delete(job)
-    else this.dear.end()
+    else this.dear.end("a check of the first stage is not green")
+    if (result === false && job.check.first && !job.check.planOnly) this.#endWhole(job)
     if (this.open.size === 0) this.#begin()
     this.#change()
+  }
+  #endWhole({ name }) {
+    const left = [...this.open].filter(({ check }) => givesOneResult(check)).map((job) => job.name)
+    if (this.whole.ended || left.length === 0) return
+    this.whole.end(`${name} is red`)
+    say(`${name} is red, so this round does not land. It ends ${left.join(", ")}, or does not begin it: each has one result for the whole, and the next head would mostly run it again. The other checks of the first stage go on and keep what they find`)
   }
   #begin() {
     if (this.#isOpen || this.dear.ended || this.second.length === 0) return
@@ -627,7 +642,7 @@ class Stages {
     }
     if (this.open.size > 0) return // asked again at the end of the first stage
     this.refused = `the first stage is green, and the second one does not begin: ${other.tasks.join(", ")} is judged in ${other.root} too, which began before. A task belongs to one place (PROTOCOL §9.2): take it out of one of the two rounds`
-    this.dear.end()
+    this.dear.end("the second stage is refused")
   }
   /** An earlier gate can have found all of the first stage green. */
   start() {
@@ -686,7 +701,7 @@ async function runAll(jobs) {
           continue
         }
         stages.begins(job)
-        const result = await runCheck(job, stages.isDear(job) ? stages.dear : together)
+        const result = await runCheck(job, stages.groupOf(job) ?? together)
         results.push(result)
         stages.ends(job, result)
         // After the last suite the run at the end comes at once.
