@@ -3,7 +3,7 @@ id: T-P6-796
 title: "A recursion that is given to a function of the program whose own `try` catches has no entry"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-01T00:52Z
 size: M
@@ -70,10 +70,10 @@ An Effect that wraps itself (open when this was filed): accepted, and no entry i
 5. The Effect: a row for what Node does, and an entry or a sentence in the spec.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/caught-overflow.test.ts` → exit 0, the rows of *Measured* red before the change
-- [ ] a row where the given function does not recurse has no entry
-- [ ] the gain in entries over the recorded programs is in the handoff
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] `npx vitest run packages/front/test/caught-overflow.test.ts` → exit 0, the rows of *Measured* red before the change
+- [x] a row where the given function does not recurse has no entry
+- [x] the gain in entries over the recorded programs is in the handoff
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -81,3 +81,20 @@ An Effect that wraps itself (open when this was filed): accepted, and no entry i
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T02:39Z · obj-O9 · claimed → review
+- **Code to review:** 507675cc7, branch `tsl/T-P6-796`, on T-P6-312 (87f7e7b4a). It lands after T-P6-312. This entry changes only the task file.
+- **The rule** (`packages/front/src/caught-overflow.ts`):
+  - What the calls in the program give a parameter, by place, leads to a recursion for a `try` in the same frame.
+  - Where a call does not show which function it calls (a parameter, a function out of a list), this is what each function can be given that the program uses as a value.
+  - What a recursion is given runs inside it, at any depth. So the `try` of the `walk` program under *Measured* has its entry.
+- **Instruction 3 is solved another way:** what a parameter is given never *makes* a recursion, so `wrap(wrap(h))` is none. A function that gets at itself without a name needs a type that holds itself, or a store; both are refused today, and rows pin that.
+- **Price in the recorded programs:** no entry more and none lost (585 files, 25,830 functions, 117 entries). That count was made before two needless conditions went in 0b9c063a8; `record-tsir --check` on the last head shows that nothing else changed. One recording is made again: three notes in `recursive-function-given-to-another` name the parameter now. The real projects were not counted again.
+- **Against Node, with random programs:** seed 1 with 25 programs, seeds 2, 3, 4 and 5 with 60 each. In 265 programs 571 `try`s caught a full stack, and each has its entry. On 87f7e7b4a seed 1 misses 23.
+  - 937 entries name a `try` that caught nothing at the three depths tried (1e6, 9000, 7800). That is the careful side; the programs are made to be dense in such `try`s.
+  - To repeat: `SEED=2 ROUNDS=60 node .tmp/fuzz.mts` in the worktree `tsl-T-P6-782`. The file is not in the repository.
+- **An Effect** needs no entry: `Effect.catch` and `Effect.option` do not answer for the `RangeError`. Rows run it with the real library, and spec 007 §10 says it.
+- **Mutants by hand:** 17 of 17 killed on 0b9c063a8, whose source and test are those of the last head. Of the 19 before, six lived: two showed needless conditions, which are gone, and four got rows.
+- **Ran on 507675cc7, exit 0:** type check of the packages; `caught-overflow` (148 of 148), `deep-types-cost`, `construct-coverage`, `ownership-realm`, `ownership-integration`, `date-local-time`, `assumptions-shown`, `verify-project`, `import-layers`, `census-generality`; the gate parts `static-steps`, `source-readers`, `guards`, `documents`; `record-tsir --check`.
+- **Still only the module-wide entry:** a deep value that a built-in walks (`JSON.stringify`), and a list pattern in a function that a recursion calls. Spec 007 §10 names both.
+- **Not run:** the whole front, translate, cli and drt suites, `run-generators --long`, `pnpm check`. The gate of the landing place has to run the suites on the joined head.
