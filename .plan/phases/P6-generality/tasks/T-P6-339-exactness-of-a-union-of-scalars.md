@@ -3,7 +3,7 @@ id: T-P6-339
 title: "`JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: \"a\" | \"b\"`, `x: string | number`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2027-01-01T01:33Z
 size: S
@@ -62,8 +62,8 @@ export function i(x: "a" | "b" | null): string { return JSON.stringify(x, (k: st
 3. Then see what the form of `JSON.stringify` and the translator do with such an operand: emitted and right in Lean against Node, or a located refusal.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/stringify-union-of-scalars.test.ts packages/translate/test/stringify-union-of-scalars.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/stringify-union-of-scalars.test.ts packages/translate/test/stringify-union-of-scalars.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -71,3 +71,15 @@ export function i(x: "a" | "b" | null): string { return JSON.stringify(x, (k: st
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T02:41Z · obj-O1 · handoff
+- **Rule.** A value has no key that its type hides where its type is a primitive, a union of texts, or a union whose members all are such, also under a nil (`hasNoKeys` in `exact.ts`). Every use in the file asks it. In the test of a pair only the source is asked: a record that flows into `string | number` by a cast is not made exact by that.
+- **The form.** `JSON.stringify` of a union that `typeof` tells apart is modelled: one encoder for each member (`JsonShape` `union` in `forms.ts`, a `match` in `adapters/json.ts`). It was an external before. CCR-EL-807, specs 007 and 011.
+- **What the coordinator asked.** `NaN` and the infinities give `null`, `-0` gives `0`, a lone surrogate gives its escape, `undefined` beside the union gives `null` in a list and no key in a record: each as in Node. An operand that may itself be `undefined` stays refused (TSL-E214), since the result is then no text.
+- **Limits, all refused or external.** A union with a list that is not made by the function stays TSL-E305; one with `bigint` is an external; `1 | 2 | "s"` has no TSIR type (TSL-E103).
+- **Against Node in Lean.** Two random families, four seeds, no value different: 5122 cases, and 6215, 6335 and 5695 of the second one. The rest stops in the model (numbers that are no safe integers, an external).
+- **Mutants by hand:** 18, all killed: 17 by the tests of this task, `pair: either` by `ownership-exact` and `spread-with-an-empty-array`.
+- **Older rows changed.** `textUnion` in `json-stringify-absent` was an external and has the form now; the texts of one message in `mutation-convert-json`.
+- **Checks on 47db50560:** 65 related test files ran before the last rows, 3662 tests passed and 7 were red, each an older row that says the old answer and is changed since; the touched files are green (203 tests). All 604 recordings, goldens, corpus, `static-steps`, `source-readers`.
+- **Left to the landing place** (the rule of 2027-01-01): `packages/front`, `packages/translate`, `packages/tsir` whole, then `packages/cli`, `packages/drt` and `pnpm check`. I have no whole suite of this source.
+- **For a rebase.** `forms.ts` is shared with T-P6-261 and `exact.ts` with T-P6-346, in other lines.
