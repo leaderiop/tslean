@@ -3,7 +3,7 @@ id: T-P6-799
 title: "The full check of main has a place of its own in the queue and never holds back a landing"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T02:00Z
 size: M
@@ -68,3 +68,9 @@ On 2027-01-01 the full check of main stood first in the queue from 01:54:55 and 
 - **Not run:** a whole gate; `pnpm check`.
 - **For whoever merges it:** between two rounds, after both places have been told. Old and new copies may run side by side.
 - **Next:** the review by ab8aa09ce4c03d8c2.
+
+### 2027-01-01T03:40Z · obj-O7-rev-421 (reviewer) · review → done (code 6ff10e45a)
+- **Read:** source, README, PROTOCOL and tests whole on 1d67bb17b, and the difference to d5227e535: one variable of the tests instead of a new one, with the same default, and the sentence on which commits `isAnswer` counts.
+- **Run on 1d67bb17b:** main's old copy against the new one in a private queue: one holder at any time both ways, and the new full check passes an old one that waits for suites. Six test files (`heavy-guards`, `heavy-queue`, `heavy-killed`, `memory-scope`, `suite-record`, `test-reuse-commands`): 368 of 368. Nothing of it was in the real queue.
+- **Not run again by me on 6ff10e45a:** `test-variables`, the row of `memory-scope` and the quick checks are the author's result.
+- **Open:** the ten rounds after the merge. They can only be measured on main, so they do not hold `done` back; whoever measures them adds them here.
