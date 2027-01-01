@@ -287,10 +287,9 @@ const classRecords = (functions: readonly TsirFunction[]): ReadonlySet<string> =
  * primitive types (T-P6-339). */
 function hasNoKeys(type: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
   if (type === undefined) return false
-  const own = unaliased(type, decls)
-  if (own.k === "option") return hasNoKeys(own.some, decls)
-  const decl = own.k === "ref" ? decls.get(own.decl) : undefined
-  return isPrimitiveType(own) || decl?.k === "enum" || (decl?.k === "typeofUnion" && decl.members.every((member) => hasNoKeys(member, decls)))
+  if (type.k === "option") return hasNoKeys(type.some, decls)
+  const decl = type.k === "ref" ? decls.get(type.decl) : undefined
+  return isPrimitiveType(type) || decl?.k === "enum" || (decl?.k === "typeofUnion" && decl.members.every((member) => hasNoKeys(member, decls)))
 }
 
 /** Whether a value whose own keys are those of `from` (exact at `from`) has no
@@ -303,7 +302,7 @@ function hasNoKeys(type: TsirType | undefined, decls: ReadonlyMap<string, TsirTy
  * { ...noted }` keeps `note`; review of T-P3-14). */
 function keysWithin(from: TsirType | undefined, to: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean, depth = 0): boolean {
   if (from === undefined || to === undefined) return false
-  if (typeKey(from) === typeKey(to) || (hasNoKeys(from, decls) && hasNoKeys(to, decls))) return true
+  if (typeKey(from) === typeKey(to) || hasNoKeys(from, decls)) return true
   if (depth > 16) return false
   if (to.k === "option") return keysWithin(from.k === "option" ? from.some : from, to.some, decls, deep, depth + 1)
   if (from.k === "array" && to.k === "array") return !deep || keysWithin(from.elem, to.elem, decls, deep, depth + 1)
