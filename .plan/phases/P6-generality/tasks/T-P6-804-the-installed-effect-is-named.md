@@ -15,6 +15,10 @@ touches:
   - "packages/front/src/adapters/effect-types.ts"
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/declared-types.ts"
+  - "packages/tsir/src/goldens.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/translate/test/support/recorded-program.ts"
   - "packages/front/test/effect-release.test.ts"
   - "packages/front/test/t-p5-15-effect-version-policy.test.ts"
   - "packages/front/test/t-p5-17-effect-sequential-assumption.test.ts"
@@ -31,6 +35,10 @@ touches:
   - "spec/components/001-effect-adapter-matrix.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/components/013-tsl-report.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
   - "spec/CHANGES.md"
   - "spec/changes/CCR-EL-814.md"
 kpis: []
@@ -56,7 +64,7 @@ The adapter knows Effect by the name and the version range of the package. `effe
 - Only 4.0.0-rc.117 is pinned. No record shows that anybody read a whole release, so no sentence says "read".
 - Same content: "the installed effect@4.0.0-rc.117 has the files of the published release that our rows were written for; we assume that it behaves as they say".
 - Anything else, a missing or an extra file included: "the installed effect@4.9.9 is not a copy that we compared with our rows; we assume that it behaves as they say".
-- What counts: the 203 files behind `dist/index.js`, and package.json. They are read once per process, and only for a program with an Effect row.
+- What counts: the 203 files behind `dist/index.js` (compared as the folders that hold them, so that a missing or an added file shows), and package.json. They are read once per process, and only for a program with an Effect row.
 - The part that changes with the version stands in one field, not in many sentences.
 - It lands last in a round.
 
