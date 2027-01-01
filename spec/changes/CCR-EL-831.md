@@ -8,3 +8,7 @@ CCR-EL-831 — T-P6-818 (TSL-C3): in the text of a module constant, a `new Map(e
 ## spec/components/015-jscollections-semantics.md
 
 CCR-EL-831 — T-P6-818: the paragraph of §1 on tables in a constant names the two forms for numbers and the keys that they leave to the plain ones.
+
+## spec/components/008-tsl-diagnostics.md
+
+CCR-EL-831 — T-P6-818: the row of `TSL-E502` has the sizes of a `new Set` of numbers that reach the budget, with and without a key that takes the plain form.
