@@ -42213,7 +42213,7 @@
       "step": "translate"
     },
     {
-      "detail": "lake build TsLeanCorpus TsLeanProofs: ok",
+      "detail": "lake build TsLeanCorpus TsLeanProofs: ok; 3248 declarations of 47 modules read as plain data, without what 35 extensions say there for tactics, the compiler and the printer",
       "failures": [],
       "status": "pass",
       "step": "build"
