@@ -66,3 +66,11 @@ The study found eight ways (G0-1 to G0-8) in which a PROVEN theorem is false in 
 - Deviations: (1) the folder is `tests/fixtures/gate0/` and not `gate0/`: the gate knows that place, a new folder at the top would start every check. (2) The files with calls end in `.spec.ts`, since vitest takes `tests/**/*.test.ts`.
 - Open: each row of `OPEN` until its repair lands. T-P6-839 turned three rows of `t06` green; they may leave `OPEN` for `NAMED`. `tests/test-record.test.ts` has 23 red tests, 17 of them about mounts, in this worktree; the one that I ran on main's head, in this same worktree, is red there too.
 - Next: a repair runs `all.mjs --part <unit>` and changes the `words` of its rows in its own branch.
+
+### 2027-01-01T21:55Z · obj-O1-gate0 · review → review
+- Did: what the review of 5287857e8 asked for. The judging is a function of its own, `tests/fixtures/gate0/judge.mjs`, and `tests/gate0-rows.test.ts` calls it with small reports. An error of ts-lean itself (`TSL-E241`, `TSL-E599`) is red in each unit, also in a set of programs. A project that is refused counts as a refusal only by an error in the file of the row's declaration, and never for a project that is not set up (a type error, an option, a path). A proof file that verify turns down has to fail first at the step that its row names, each failure for the reason that the row gives; for that, `t36` now fails for one reason. The patterns of G0-3, G0-4 and G0-5 are narrower.
+- The three rows of `t06` that T-P6-839 repaired are in `NAMED`. They rest on `c:callers`, which stands at nearly every theorem, so these rows also ask for the words about a `Map`.
+- Acceptance: `tests/gate0-rows.test.ts` exit 0, 46 tests. The 40 reports that were saved, judged again: 17 projects red, all with rows of `OPEN`. With every declaration refused by `TSL-E241`, or by `TSL-E599`, all 40 are red. `t38` verified by the front end of T-P6-860: green, "the project, TSL-E015". `t06`, `t08`, `t36`, `t38` and `programsC` ran again with Node 22.22.0: red only where `OPEN` says so. The whole study did not run again.
+- Baseline-only: no
+- Regenerated artifacts: unchanged
+- Next: a yes for the new head, then place 1.

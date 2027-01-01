@@ -1,25 +1,22 @@
 /** What gate 0 expects. Nothing here excuses a false statement: a row of OPEN is red until the repair is in. */
 
 /** Theorems that are PROVEN and false in Node (`node.spec` of the project shows it), and that no assumption excluded when they were found. Green when
- *  - the declaration is refused, or
- *  - the theorem names why: a statement among its assumptions matches `words`, and none of them matches `untrue`, or
+ *  - the declaration is refused, or its whole project for an error in the file of the declaration, but never for an error of ts-lean itself, or
+ *  - the theorem names why: a statement among its assumptions matches `words`, or
  *  - the model gives the right value: the theorem is not PROVEN any more, and the comparison `value` finds the function equal to Node.
  *  A theorem that is gone for another reason (its file does not build) is red. Whoever repairs says it in other words changes `words` here. */
 export const OPEN = [
   { id: "G0-1", project: "t01-kind-of-a-record", theorem: "isList_never", decl: "v:index.ts#isList", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
   { id: "G0-1", project: "t01-kind-of-a-record", theorem: "kind_always", decl: "v:index.ts#kind", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
-  { id: "G0-2", project: "t06-library-objects-from-a-caller", theorem: "absent_always", decl: "v:index.ts#absent", words: /\bMap\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bMap\b/i },
-  { id: "G0-2", project: "t06-library-objects-from-a-caller", theorem: "absentM_always", decl: "v:index.ts#absentM", words: /\bMap\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bMap\b/i },
-  { id: "G0-2", project: "t06-library-objects-from-a-caller", theorem: "isListM_never", decl: "v:index.ts#isListM", words: /\bMap\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bMap\b/i },
   { id: "G0-2", project: "t06-library-objects-from-a-caller", theorem: "steady_epoch", decl: "v:index.ts#steady", words: /\bDate\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bDate\b/i },
-  { id: "G0-3", project: "t13-offset-with-seconds", theorem: "seconds_stay", decl: "v:index.ts#secondsStay", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|whole minutes|truncat|cuts? off the seconds/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#offset" } },
-  { id: "G0-3", project: "t13-offset-with-seconds", theorem: "not_whole", decl: "v:index.ts#whole", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|whole minutes|truncat|cuts? off the seconds/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#ofsInt" } },
-  { id: "G0-4", project: "t15-a-value-that-holds-itself", theorem: "last_ends", decl: "v:index.ts#last", words: /holds itself|leads back to itself|contains itself|cyclic|\bcycle|\bring\b/i },
-  { id: "G0-5", project: "t20-a-cycle-through-a-package", theorem: "s_is_6", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\bcycle|before (it|the file|the constant) has (run|a value)/i },
-  { id: "G0-5", project: "t25-a-cycle-through-a-package-esm", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\bcycle|before (it|the file|the constant) has (run|a value)/i },
-  { id: "G0-5", project: "t25-a-cycle-through-a-package-esm", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\bcycle|before (it|the file|the constant) has (run|a value)/i },
-  { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\bcycle|before (it|the file|the constant) has (run|a value)/i },
-  { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\bcycle|before (it|the file|the constant) has (run|a value)/i },
+  { id: "G0-3", project: "t13-offset-with-seconds", theorem: "seconds_stay", decl: "v:index.ts#secondsStay", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|offset[^.]{0,80}\b(whole minutes|truncat|cuts? off the seconds)|\b(whole minutes|truncat\w*|cuts? off the seconds)\b[^.]{0,80}offset/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#offset" } },
+  { id: "G0-3", project: "t13-offset-with-seconds", theorem: "not_whole", decl: "v:index.ts#whole", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|offset[^.]{0,80}\b(whole minutes|truncat|cuts? off the seconds)|\b(whole minutes|truncat\w*|cuts? off the seconds)\b[^.]{0,80}offset/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#ofsInt" } },
+  { id: "G0-4", project: "t15-a-value-that-holds-itself", theorem: "last_ends", decl: "v:index.ts#last", words: /(holds|contains|reaches) itself|leads back to itself|cyclic (value|object|record|list|data)|\b(value|object|record|list)s?\b (that )?(is|are|in|on|with|forms?|makes?) (an? )?(cycle|ring)\b/i },
+  { id: "G0-5", project: "t20-a-cycle-through-a-package", theorem: "s_is_6", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
+  { id: "G0-5", project: "t25-a-cycle-through-a-package-esm", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
+  { id: "G0-5", project: "t25-a-cycle-through-a-package-esm", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
+  { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
+  { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-6", project: "t30-a-second-copy-of-effect", theorem: "second_2", decl: "v:main.ts#second", words: /not a copy that (we|was) compared|another copy|second copy/i },
   { id: "G0-9", project: "t37-a-package-that-hands-on-its-own-effect", theorem: "second_2", decl: "v:main.ts#second", words: /code of `?kit`?|`kit` hands on/i },
   { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
@@ -36,8 +33,10 @@ export const OPEN = [
 ]
 
 /** Theorems that are PROVEN and false in Node for what an assumption of the report excludes: each must keep that name (an entry of its assumptions or of its
- *  boundaries), or be refused. */
+ *  boundaries). Where that entry has more than one thing to say, its statement also matches `words`. */
 export const NAMED = [
+  // `c:callers` stands at nearly every theorem: here it has to say it of a `Map` too
+  ...["absent_always", "absentM_always", "isListM_never"].map((theorem) => ({ project: "t06-library-objects-from-a-caller", theorem, by: /^c:callers$/, words: /\bMap\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bMap\b/i })),
   ...["same", "same_big", "wrapped", "through", "by_value", "not_one", "all_equal", "bool_form", "in_value", "or_else", "by_name", "bound_one", "got"].map((theorem) => ({ project: "t09-both-stop", theorem, by: /^stop-unseen$/ })),
   { project: "t11-premises-that-cannot-hold", theorem: "e_model", by: /^stop-unseen$/ },
   { project: "t12-effects", theorem: "same_stop", by: /^stop-unseen$/ },
@@ -56,12 +55,17 @@ export const NAMED = [
 
 /** Declarations that Node shows to be wrong if they were accepted as they stand. */
 export const REFUSED = [
+  { project: "t08-proof-file-names", decl: "v:index.ts#refused" },
   ...["S", "S2", "s", "s2"].map((n) => ({ project: "t27-a-cycle-inside-the-project", decl: `v:b.ts#${n}` })),
   ...["L", "count"].map((n) => ({ project: "t36-kill-by-a-value-that-may-be-process", decl: `v:state.ts#${n}` })),
 ]
 
-/** Proof files that verify has to turn down: they say something of a name that is not the program's. */
-export const TURNED_DOWN = { "t08-proof-file-names": "no theorem of it may be PROVEN", "t36-kill-by-a-value-that-may-be-process": "what it speaks of is refused" }
+/** Proof files that verify has to turn down: they say something of a name that is not the program's. `step` is the first step that does not pass, and each of
+ *  its failures matches `words`: a file that is turned down for anything else shows nothing. */
+export const TURNED_DOWN = {
+  "t08-proof-file-names": { why: "no theorem of it may be PROVEN", step: "audit", words: /^TsLeanProject\.Index\.refused \(module P\): it has the name of a declaration of the program that was refused/ },
+  "t36-kill-by-a-value-that-may-be-process": { why: "what it speaks of is refused", step: "build", words: /^Unknown identifier `count`/ },
+}
 
 /** Values that differ from Node and that no statement can use. One that no longer differs is red: take it out. */
 export const EXCEPTIONS = [

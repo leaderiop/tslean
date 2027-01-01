@@ -2,15 +2,16 @@
  *    TZ=UTC node scripts/low.mjs -- node --experimental-strip-types tests/fixtures/gate0/all.mjs [--part programs4,t06] [--shard 1/3] [--list]
  *  with the Node of `.node-version`. Units: each set of programs against Node (some in other time zones too); each theorem project, verified, with what Node
  *  answers; the theorems of real packages, and 1,000 drawn calls for each; `steady`, a library call repeated; `powers`, the exact powers.
- *  What is expected stands in rows.mjs. Exit 0: all of it holds. 1: a line with RED. Output under `.tmp/gate0-all`, a folder for each unit, so shards can run
- *  beside each other. `--list` shows the units and their seconds, with any Node.
+ *  What is expected stands in rows.mjs, and judge.mjs holds a report against it. Exit 0: all of it holds. 1: a line with RED. Output under
+ *  `.tmp/gate0-all`, a folder for each unit, so shards can run beside each other. `--list` shows the units and their seconds, with any Node.
  *  No check of main and no gate of a landing runs it: T-P6-316 does, and who repairs a row of OPEN runs its project. */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
+import { isDefect, judge } from "./judge.mjs"
 import * as rows from "./rows.mjs"
 import { notThere } from "./rows-exist.mjs"
-const { EXCEPTIONS, NAMED, OPEN, REFUSED, TURNED_DOWN } = rows
+const { EXCEPTIONS } = rows
 const here = import.meta.dirname
 const repo = path.resolve(here, "../../..")
 const arg = (name) => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1] }
@@ -51,28 +52,12 @@ const programs = (set, zone) => {
   const differ = result.verdicts.filter((v) => v.verdict === "different").map((v) => v.id)
   const excused = EXCEPTIONS.filter((e) => e.set === set)
   for (const e of excused) say(differ.includes(e.decl), differ.includes(e.decl) ? `${name}: ${e.decl} differs, as the list of exceptions says` : `${name}: ${e.decl} no longer differs: take it out of EXCEPTIONS`)
+  const defects = result.refused.filter((d) => isDefect(d.code))
+  if (defects.length > 0) say(false, `${name}: an error of ts-lean itself: ${defects.slice(0, 3).map((d) => `${d.code} ${d.span?.file}: ${d.message}`).join("; ").slice(0, 600)}`)
   const rest = differ.filter((id) => !excused.some((e) => e.decl === id))
   say(rest.length === 0 && result.trouble.length === 0 && result.verdicts.length + result.refused.length > 0, `${name}: ${last(r)}${rest.length === 0 ? "" : `; different: ${rest.join(" ")}`}${result.trouble.length === 0 ? "" : `; trouble: ${JSON.stringify(result.trouble).slice(0, 300)}`}`)
 }
 
-const refusedIn = (report, id) => {
-  const d = report.declarations.find((x) => x.id === id)
-  return d !== undefined && (d.extraction.status === "refused" || d.translation?.status === "refused") ? [...d.extraction.codes, ...(d.translation?.codes ?? [])].join(" ") || "refused" : undefined
-}
-const openRow = (row, report, theorem) => {
-  const title = `${row.project}: ${row.id} ${row.theorem}`
-  const refused = refusedIn(report, row.decl)
-  if (refused !== undefined) return say(true, `${title}: refused (${refused})`)
-  if (theorem?.status === "PROVEN") {
-    const texts = report.assumptions.filter((a) => theorem.assumptions.includes(a.id)).map((a) => a.statement)
-    return say(texts.some((t) => row.words.test(t)), texts.some((t) => row.words.test(t)) ? `${title}: named` : `${title}: PROVEN, false in Node, and nothing at the theorem says why`)
-  }
-  if (row.value === undefined) return say(false, `${title}: neither refused nor named, and not PROVEN: say in rows.mjs what the model answers now`)
-  const { result } = compared(row.value.set, row.value.zone)
-  const v = result?.verdicts.find((x) => x.id === row.value.decl)
-  const right = v?.verdict === "equal" && v.returned > 0
-  say(right, `${title}: ${right ? "the model gives Node's value" : `not PROVEN, and the comparison says ${v?.verdict ?? "nothing"} of ${row.value.decl}`}`)
-}
 const project = (name) => {
   const dir = path.join(here, "theorems", name)
   if (fs.existsSync(path.join(dir, "prepare.mjs"))) { const p = run(`${name}-prepare`, [path.join(dir, "prepare.mjs")]); if (p.status !== 0) return say(false, `${name}: prepare.mjs: ${last(p)}`) }
@@ -80,19 +65,8 @@ const project = (name) => {
   const r = run(name, ["packages/cli/src/main.ts", "verify", "--project", path.join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", path.join(dir, "proofs"), "--report", file])
   const report = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined
   if (report === undefined) return say(false, `${name}: no report; ${last(r)}`)
-  const proven = report.theorems.filter((t) => t.status === "PROVEN")
-  const of = (theorem) => report.theorems.find((t) => t.name === `P.${theorem}`)
-  const open = OPEN.filter((x) => x.project === name)
-  for (const row of open) openRow(row, report, of(row.theorem))
-  for (const row of NAMED.filter((x) => x.project === name)) {
-    const t = of(row.theorem)
-    const named = t?.status === "PROVEN" && [...t.assumptions, ...t.boundaries].some((id) => row.by.test(id))
-    if (t?.status === "PROVEN") { if (!named) say(false, `${name}: ${row.theorem} is PROVEN and false in Node, and ${row.by} is not at the theorem any more`) } else say(false, `${name}: ${row.theorem} is not PROVEN any more: if what it speaks of is refused, move the row to REFUSED`)
-  }
-  for (const row of REFUSED.filter((x) => x.project === name)) if (refusedIn(report, row.decl) === undefined) say(false, `${name}: ${row.decl} is accepted`)
-  const down = TURNED_DOWN[name]
-  if (down !== undefined) say(proven.length === 0 && report.verdict === "fail", `${name}: ${proven.length} PROVEN; ${down}`)
-  else say(report.verdict === "pass" && proven.length > 0 || open.length > 0, `${name}: verify says ${report.verdict}; ${proven.length} PROVEN, ${NAMED.filter((x) => x.project === name).length} of them false in Node and named`)
+  const compare = (value) => compared(value.set, value.zone).result?.verdicts.find((x) => x.id === value.decl)
+  for (const line of judge({ name, report, rows, compare })) say(line.ok, line.text)
   const test = ["node.spec.ts", "node.spec.mjs"].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f))
   if (test === undefined) return
   const n = run(`${name}-node`, [test])

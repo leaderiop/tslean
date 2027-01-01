@@ -11,7 +11,7 @@ const noDecl = (dir, decl) => {
 }
 const noTheorem = (project, name) => new RegExp(`^(?:theorem|lemma) ${name}\\b`, "m").test(text("theorems", project, "proofs/P.lean") ?? "") ? [] : [`theorems/${project}: no theorem ${name}`]
 /** @param {{ OPEN?: readonly { project: string, theorem: string, decl: string, value?: { set: string, decl: string } }[], NAMED?: readonly { project: string, theorem: string }[],
- *   REFUSED?: readonly { project: string, decl: string }[], TURNED_DOWN?: Readonly<Record<string, string>>, EXCEPTIONS?: readonly { set: string, decl: string }[] }} rows */
+ *   REFUSED?: readonly { project: string, decl: string }[], TURNED_DOWN?: Readonly<Record<string, unknown>>, EXCEPTIONS?: readonly { set: string, decl: string }[] }} rows */
 export const notThere = ({ OPEN = [], NAMED = [], REFUSED = [], TURNED_DOWN = {}, EXCEPTIONS = [] }) => [
   ...[...OPEN, ...NAMED].flatMap((row) => noTheorem(row.project, row.theorem)),
   ...[...OPEN, ...REFUSED].flatMap((row) => noDecl(`theorems/${row.project}`, row.decl)),
