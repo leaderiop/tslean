@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -8,8 +8,8 @@ import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { shareChecker } from "./support/kept-checker.ts"
+import { NumberedPrograms } from "./support/many-programs.ts"
 import { programConfig } from "./support/program-config.ts"
-import { WrittenFiles } from "./support/written-files.ts"
 
 shareChecker()
 
@@ -24,30 +24,6 @@ const newDirectory = (name: string): string => {
   const directory = mkdtempSync(join(tmpdir(), name))
   directories.push(directory)
   return directory
-}
-
-/** The programs `p<index>.ts` of many rows, in one folder. */
-class Programs {
-  readonly #files: WrittenFiles
-  constructor(name: string) {
-    this.#files = new WrittenFiles(name)
-  }
-  write(name: string, text: string): void {
-    this.#files.write(name, text)
-  }
-  /** From here on the project has the programs `p<index>.ts` of these numbers, and no other: what an earlier row left is not in it. */
-  choose(indices: Iterable<number>, options: object): void {
-    this.write("tsconfig.json", programConfig({ compilerOptions: { ...options, rootDir: ".", outDir: "out" }, files: [...indices].map((index) => `p${index}.ts`) }))
-  }
-  /** The codes of the chosen programs that the front end refuses. */
-  refusals(): ReadonlyMap<number, string> {
-    return withProject({ repoRoot: this.#files.root, tsconfig: "tsconfig.json" }, ({ errors }) => new Map(errors.map(({ code, span }) => [Number(/^p(\d+)\.ts$/.exec(span.file)![1]), code])))
-  }
-  /** The JavaScript of each chosen program, written by the compiler now. */
-  compiled(): ReadonlyMap<number, string> {
-    const emitted = runCommand(process.execPath, [TSC, "-p", this.#files.root, "--listEmittedFiles"]).stdout.matchAll(/^TSFILE: .*\/p(\d+)\.js\r?$/gm)
-    return new Map([...emitted].map(([, index]) => [Number(index), readFileSync(join(this.#files.root, `out/p${index}.js`), "utf8")]))
-  }
 }
 
 const TSC = fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url))
@@ -76,7 +52,7 @@ const RUN = `
   }
   console.log(JSON.stringify(given))`
 
-const many = new Programs("tsl-another-")
+const many = new NumberedPrograms("tsl-another-")
 
 /** The programs that run as another one and are not refused, those that run as the source means and are refused, and how many run as another one. One
  * that TypeScript refuses is not asked about. */
@@ -86,8 +62,8 @@ function differences(asked: readonly string[], options: object = {}): { readonly
   many.write("package.json", '{ "type": "module" }')
   texts.forEach((text, index) => many.write(`p${index}.ts`, text))
   const refusals = (indices: readonly number[]): ReadonlyMap<number, string> => {
-    many.choose(indices, all)
-    return many.refusals()
+    many.take(indices, all)
+    return many.codes()
   }
   let indices: readonly number[] = asked.map((_, index) => index)
   let ours = refusals(indices)
@@ -99,7 +75,7 @@ function differences(asked: readonly string[], options: object = {}): { readonly
   }
   expect([...new Set(ours.values())].filter((code) => code !== "TSL-E015")).toEqual([])
   expect(indices.length).toBeGreaterThan(asked.length * 0.6)
-  const compiled = many.compiled()
+  const compiled = many.texts()
   const run = (ending: string, textOf: (index: number) => string): Readonly<Record<string, string>> => JSON.parse(runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", RUN], { input: JSON.stringify(Object.fromEntries(indices.map((index) => [`p${index}.${ending}`, textOf(index)]))) }).stdout) as Record<string, string>
   // Node takes every form of an assertion out but this one, and does not read `accessor`, which is a field for the value.
   const meant = run("ts", (index) => texts[index]!.replaceAll("<any>", "     ").replaceAll("accessor ", ""))
@@ -271,7 +247,7 @@ it.each<[string, number]>([["es2016", 50], ["es2017", 20], ["es2018", 0], ["es20
  * in the JavaScript has to be refused. A new version of TypeScript is asked the same. */
 describe("no word of the JavaScript ends its line before its value", () => {
   // The rows ask about the same programs for other targets.
-  const inGaps = new Programs("tsl-words-")
+  const inGaps = new NumberedPrograms("tsl-words-")
   const PLACES: ReadonlyArray<(value: string) => string> = [
     (value) => `export function f(): any { if (x) throw ${value}; return (z: any) => ${value} }`, (value) => `export const f = async (z: any = o.q?.r, { a, ...b }: any = {}): Promise<any> => [${value}, a, b]`,
     (value) => `export async function* f(): any { const r = yield ${value}; return await r }`, (value) => `export class F { static r: any = ${value}; async n(): Promise<any> { for (const z of o) { if (z) continue; else break } return await (${value}) } }`,
@@ -294,17 +270,17 @@ describe("no word of the JavaScript ends its line before its value", () => {
     }))
     const programs = [...new Set(gaps)].filter((text) => !WORD.test(text))
     programs.forEach((text, index) => inGaps.write(`p${index}.ts`, `declare const x: any, y: any, o: any, g: any, B: any\n${text}\n`))
-    const choose = (indices: Iterable<number>): void => inGaps.choose(indices, { module: "esnext", moduleResolution: "bundler", strict: true, types: [], lib: ["esnext", "dom"], ...options })
+    const choose = (indices: Iterable<number>): void => inGaps.take(indices, { module: "esnext", moduleResolution: "bundler", strict: true, types: [], lib: ["esnext", "dom"], ...options })
     choose(programs.keys())
     // Some gaps take no comment, and TypeScript says so: that is asked below.
-    const compiled = inGaps.compiled()
+    const compiled = inGaps.texts()
     expect(compiled.size).toBe(programs.length)
     let hits = new Map([...programs.entries()].filter(([index]) => WORD.test(compiled.get(index)!.replace(/^var __[^]*?^\};$/gm, ""))))
     expect(hits.size).toBeGreaterThanOrEqual(least)
     // An error of TypeScript is a refusal too, and hides ours.
     for (let round = 0; round < 4 && hits.size > 0; round++) {
       choose(hits.keys())
-      const codes = inGaps.refusals()
+      const codes = inGaps.codes()
       if (codes.size === 0) break
       hits = new Map([...hits].filter(([index]) => !codes.has(index)))
     }
