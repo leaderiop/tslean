@@ -4326,7 +4326,7 @@
       ],
       "scope": "declaration",
       "source": null,
-      "statement": "true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). Neither this code, nor a text that it runs as a program, nor a function that it hands back and that makes code out of a text writes to a constant, a list, an object or a class of the project, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a `readonly` list, and then a claim about a declaration that reads the list is false. The program runs such code: the package `effect` (apps/authorization-service.ts:12:1, apps/class-service-port.ts:14:1, apps/cross-module-tagged-error.ts:1:1, apps/decisions-fail-closed.ts:17:1, apps/identity-schema.ts:1:1, and 15 more)",
+      "statement": "true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). Neither this code, nor a text that it runs as a program, nor a function that it hands back and that makes code out of a text writes to a constant, a list, an object or a class of the project, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a `readonly` list, and then a claim about a declaration that reads the list is false. A method that a package declares is code of that package: under the name of such a method the package hands on no function and no object that the project gave it. This is assumed too where a declaration of the project (`declare global`) decides which type of the package stands there. The program runs such code: the package `effect` (apps/authorization-service.ts:12:1, apps/class-service-port.ts:14:1, apps/cross-module-tagged-error.ts:1:1, apps/decisions-fail-closed.ts:17:1, apps/identity-schema.ts:1:1, and 15 more)",
       "uses": [
         {
           "decl": "v:apps/class-service-port.ts#Directory.findUser",
@@ -41597,7 +41597,7 @@
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "7fa7bf982934bb179f80d8f9c0bc62cdb80aab5cf871f5dbc1c740fd27f2b8d1"
+        "tsirHash": "6a6e08971954ca271b3cd8046d656a5c58b2c37d057f01cd25f783ff85505a52"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -41617,7 +41617,7 @@
       },
       {
         "path": "apps/evaluator-kernels.ts",
-        "tsirHash": "07cf45cd40c5b56f5ff31f3912bb476d12d7f60ce55df03522847126579e2588"
+        "tsirHash": "15c38c7cc923467a8e4d195bb259094ea56ea3d22b3c17c007a9ff510316b070"
       },
       {
         "path": "apps/field-path-project.ts",
@@ -41661,7 +41661,7 @@
       },
       {
         "path": "apps/json-parse.ts",
-        "tsirHash": "8f8201945c319572ec33bbaf2d76b7b512b7345e4978b74db03406799d849544"
+        "tsirHash": "93b3d07219df9ba5101466e7a173f8790bcae617138d37e63282a132eb16dd90"
       },
       {
         "path": "apps/json-predicates.ts",
@@ -41693,11 +41693,11 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "f5e498a67d6b41759588961b45671f34ef2df988bb74c356aee70ec12ae4c0cf"
+        "tsirHash": "f3c04d47081516d2e179e14ecd11db631e4daf3796dafdbf53e2403b77e564e4"
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "a7439287f5cc0a06b7574d301fe48b4eb3e3cad28e6a5de7a2ae5a46d1ba44a4"
+        "tsirHash": "492daa5783a349da04565dd90630dde4f93e31c5dbfcdeb45aaead4ee9fe00b9"
       },
       {
         "path": "apps/permission-key.ts",
@@ -41765,11 +41765,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "e36c63e875a690656cc781d2904868e95b16925e64ac981d8fe2e1301bc4c209"
+        "tsirHash": "140dbea4bd90c57302eca2f587bb1c1fff4b11783f82d854530687f46223452f"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "61517b83f1719b82b4c87d3d1e09db7de79872374f2cc0231c87f5cac0c7a60b"
+        "tsirHash": "dc3f6b316e3bb5de040d2ad3efe80c6d32be6e3ef0ea31dc162206767c647d2f"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -41785,7 +41785,7 @@
       },
       {
         "path": "apps/unknown-questions.ts",
-        "tsirHash": "f4ac3cba11db5c916b2ce3e444c23e2f6cb3438d05fd33977956f93bb8aaf990"
+        "tsirHash": "8694d49fbe86b04afed57fb13981eeed4b66cd575c0c047e0b03abd0d4acab3b"
       },
       {
         "path": "apps/visible-fields.ts",
