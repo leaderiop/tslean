@@ -34,6 +34,7 @@ def P.Same (a b : Nat) : Prop := a = b
 infix:50 " === " => P.Same
 theorem P.t (n : Nat) : G.f n = n := rfl
 theorem P.own (n : Nat) : n === n := rfl
+theorem P.nobody (n : Nat) (h : n < 0) : G.f n = 1 := absurd h (Nat.not_lt_zero n)
 `,
   "P/In.lean": "theorem P.In.t : 1 = 1 := rfl\n",
   "Q.lean": `import Q.In
@@ -149,7 +150,18 @@ describe("with the real Lean", { timeout: 900_000 }, () => {
     const direct = await verified(null, ({ carrier: _, ...tc }) => tc)
     expect(direct.said[2]).toBe("lake build G P: ok")
     expect({ ...plain, said: [] }).toEqual({ ...direct, said: [] })
-    expect(Object.fromEntries(plain.theorems.map((t) => [t.name, t.statement]))).toEqual({ "P.t": "∀ (n : Nat), G.f n = n", "P.own": "∀ (n : Nat), P.Same n n", "P.In.t": "1 = 1" })
+    expect(Object.fromEntries(plain.theorems.map((t) => [t.name, t.statement]))).toEqual({ "P.t": "∀ (n : Nat), G.f n = n", "P.own": "∀ (n : Nat), P.Same n n", "P.nobody": "∀ (n : Nat), n < 0 → G.f n = 1", "P.In.t": "1 = 1" })
+    // Nobody can give the premise of this one (T-P6-848). That is asked last, in a process of its own, which finds no file of the library either.
+    for (const run of [plain, without, direct]) expect(run.theorems.filter((t) => t.never !== undefined).map((t) => [t.name, t.never])).toEqual([["P.nobody", 1]])
+  })
+
+  it("a reader that fails when the verdict stands takes only the remark away", async () => {
+    const calls = join(folder(), "calls")
+    const plain = await unaltered()
+    const once = await verified(instead({ take: `[ -e '${calls}' ] && exit 7\n: > '${calls}'` }))
+    expect(once.steps).toBe(PASS)
+    expect(once.failures).toEqual([])
+    expect(once.theorems).toEqual(plain.theorems.map(({ never: _, ...t }) => t))
   })
 
   it("a reader that crashes: the step fails with its reason, and nothing is claimed", async () => {

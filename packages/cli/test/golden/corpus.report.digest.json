@@ -88,20 +88,7 @@
     "a:realm.4.totalOrZero": "realm",
     "a:realm.5": "realm",
     "a:realm.6": "realm",
-    "a:realm.6.flattenAllOf.1": "realm-reliance",
-    "a:realm.6.flattenAnyOf.1": "realm-reliance",
-    "a:realm.6.forgotten.1": "realm-reliance",
-    "a:realm.6.plain.1": "realm-reliance",
-    "a:realm.6.plain.2": "realm-reliance",
-    "a:realm.6.project.1": "realm-reliance",
-    "a:realm.6.projectRec.1": "realm-reliance",
-    "a:realm.6.projectRec.2": "realm-reliance",
-    "a:realm.6.projectRec.3": "realm-reliance",
-    "a:realm.6.projectRec.4": "realm-reliance",
     "a:realm.6.simplify.1": "realm-reliance",
-    "a:realm.6.simplify.2": "realm-reliance",
-    "a:realm.6.simplify.3": "realm-reliance",
-    "a:realm.6.stillPlain.1": "realm-reliance",
     "a:realm.6.withStoredReceipt.1": "realm-reliance",
     "a:realm.7": "realm",
     "a:realm.8": "realm",
@@ -213,9 +200,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2577426,
+    "bytes": 2966212,
     "format": "tsl-report/1",
-    "sha256": "8042767c3b070ef7a47ae3b13343d779976b4495ef1f60b91a3523222252fbd5"
+    "sha256": "f9ff62fcacf3aabb68b03a91bab9383224376f97b5a3eb1006d5f6e49a845ca5"
   },
   "steps": {
     "audit": "pass",

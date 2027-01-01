@@ -121,6 +121,7 @@ const ROWS: Readonly<Record<string, Row>> = {
 type Document = {
   theorems: { name: string; status: string; hypotheses: { binder: string; kind: string; type: string; register?: string }[]; inputs: { binder: string; type: string; premise: boolean }[]; never?: number | null; equates: boolean }[]
   assumptions: { id: string; kind: string; statement: string }[]
+  steps: { step: string; detail: string }[]
 }
 let report: Document
 let printed = ""
@@ -137,6 +138,13 @@ beforeAll(async () => {
   printed = run.stdout
   report = jsonFrom<Document>(run, out)
 }, 600000)
+
+it("the library stands behind the wall, and what it holds is read as plain data: the remarks below are about such a library (T-P6-474)", () => {
+  const build = report.steps.find((step) => step.step === "build")!.detail
+  expect(build).toContain("(the code of the proofs ran behind a wall)")
+  expect(build).toMatch(/; \d+ declarations of 1 modules read as plain data/)
+  expect(report.theorems.filter((t) => t.never !== undefined).length).toBeGreaterThan(10)
+})
 
 describe("a hypothesis that Lean prints over several lines", () => {
   it("has an entry of one line, and the report has the text as Lean printed it", () => {
