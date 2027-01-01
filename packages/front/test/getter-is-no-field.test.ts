@@ -96,7 +96,8 @@ const said = memoInTests(async () => {
     return `form-${i}.ts`
   })
   writeFileSync(join(root, "package.json"), `{"type":"module"}`)
-  writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, files }))
+  // For ESNext the field with `accessor` stays as it is, which Node does not read (TSL-E015).
+  writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2024", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, files }))
   const { program, outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
   const types = new Map(program.modules.flatMap((module) => module.types).map((type) => [type.id as string, type]))
   /** The names of the fields of every record that the parameter of `f` leads to. */
