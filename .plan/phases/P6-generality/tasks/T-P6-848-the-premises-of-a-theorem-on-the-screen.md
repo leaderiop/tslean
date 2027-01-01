@@ -30,6 +30,12 @@ touches:
   - "scripts/check-lean-seam.mjs"
   - "lean/TsLeanJudge.lean"
   - "packages/cli/src/lean/judge-built.ts"
+  - "packages/cli/src/lean/says-nothing.ts"
+  - "packages/cli/src/lean/judge-library.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/src/pipeline/steps.ts"
+  - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/test/theorem-notes-on-screen.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -51,6 +57,9 @@ ccr: CCR-EL-854
 1. The id of a hypothesis is one line, whatever Lean prints. Two different propositions still never share an entry.
 2. The row of a theorem says under how many premises it holds, and writes the short ones out.
 3. Where Lean can prove that an input or a premise never is there (it is closed and decidable, or of an empty type such as `Fin 0`), a line says so, in gate mode too. Where it cannot prove it, no word.
+4. Widened 2027-01-01 by the coordinator (gate 0, t11 and t21). The search looks at all inputs and premises together too, and at their arithmetic and equalities. It runs in a process of its own after the kernel accepted the theorem, and the kernel's acceptance of a closed proof of `False` decides, not the word of the search. No process where every input surely has a value. A conclusion that holds without the program gets no word: no exact rule was found.
+5. Every realm assumption, and every family of that kind, has short words of its own on the screen. A row fails when one has none.
+6. A statement that compares by `∈`, `List.Nodup` or another relation or function of Lean gets the remark on what "equal" means.
 
 ## Acceptance criteria
 - [ ] A hypothesis over several lines, with a definition and without one, is in the register under an id of one line, in a row with real Lean → exit 0
@@ -60,6 +69,7 @@ ccr: CCR-EL-854
 
 ## Out of scope
 - Premises inside a definition that the statement names (`theorem t : Claim`): the report does not list them either.
+- One start of Lean for this search and for what T-P6-474 starts behind the wall: a slice of its own once T-P6-474 has landed (coordinator, 2027-01-01). To start Lean and load our libraries is about half of what the search costs.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
