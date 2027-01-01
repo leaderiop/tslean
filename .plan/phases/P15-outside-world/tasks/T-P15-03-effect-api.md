@@ -62,6 +62,39 @@ Source: `.reports/tsl/census/qadi.json` of that day, 73 files of qadi core at e0
 
 The next candidate after `Match` is a Schema used as a value.
 
+## Counted again on 2027-01-01, with `Match` (obj-O7)
+Source: the front end of T-P6-825 (45ad92492) on qadi's core at e0365e0d. 132 of 995 declarations are extracted; 495 are refused, 309 are types only and 59 re-exports. The front end names the first reason of a declaration; further ones come from a scan of its text. So "at all" can be too low, and "freed" is an upper limit: what the front end would accept if that cause alone were gone, with the declarations that only wait for such a one.
+
+| Cause | At all | Freed |
+|---|---|---|
+| `unknown` stored, passed on or handed to an operation | 114 | 70 |
+| `Brand.nominal` (T-P6-827) | 8 | 15 |
+| `Metric` | 24 | 12 |
+| A Schema used as a value | 49 | 10 |
+| Pure helpers (`Option`, `Record`, `Equal`, `Array` …) | 27 | 9 |
+| Generic function that nobody calls with fixed types | 54 | 8 |
+| **Built-in that writes in place** | 9 | 7 |
+| `new` of a data class | 31 | 1 |
+| Pure `Result.*` | 40 | 1 |
+| `Layer` | 27 | 1 |
+| Call of a function in a record field or of one that an expression gives | 46 | 0 |
+| More `Effect.*` and `Cause.*` | 42 | 0 |
+| `Effect.fn` | 21 | 0 |
+
+Of the 70 for `unknown`, fields and constants are 51 (T-P6-828); the operations that look at the value are a later step.
+
+**The built-ins that write in place come after T-P6-828.** They are the one larger cause that the outside projects share:
+
+| Project | At all | Freed | Form |
+|---|---|---|---|
+| qadi | 9 | 7 | `push` on a local that is used as a whole or is a field of a parameter |
+| tempo | 8 | 9 | `setDate`, `setMonth`, `setFullYear` on a local; in `addMonth`, `addYear` and `setMonth` inside a callback, which is the hard form |
+| std-semver | 1 | 1 | `push` on a local whose element is also assigned |
+| compare-versions | 1 | 0 | `pop` on a local that is used as a whole |
+| zod | 0 | 0 | |
+
+luxon is refused as a whole project (`TSL-E007`) and has no count. None of the outside projects imports effect.
+
 ## Acceptance criteria
 - [ ] the count of qadi declarations end to end, before and after
 - [ ] `npx vitest run packages/front/test/effect-api.test.ts packages/translate/test/effect-api.test.ts` → exit 0, red before the change
