@@ -3,7 +3,7 @@ id: T-P6-342
 title: "The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-01T06:23Z
 size: S
@@ -70,9 +70,9 @@ T-P6-258 converts the value a row hands to its callback, but refuses a conversio
 3. A value that may hold an excess key stays refused.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/tsir/test/effect-row-flows.test.ts packages/translate/test/effect-row-flows.test.ts` → exit 0, red before the change; each function gives Node's value in real Lean, or is refused
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/tsir/test/effect-row-flows.test.ts packages/translate/test/effect-row-flows.test.ts` → exit 0, red before the change; each function gives Node's value in real Lean, or is refused
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -80,3 +80,24 @@ T-P6-258 converts the value a row hands to its callback, but refuses a conversio
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T07:32Z · obj-O9 · claimed → review
+- Did: what a row of `Effect` is given, and the function that it calls, are at flow sites. One table in `flows.ts` (`ROWS`) says for `succeed`, `fail`, `sync`, `map`, `flatMap`, `catch` and `catchTag` what is stored, what is handed on and what is on each channel; the front and the translator read it. `exact.ts` admits a widening of what a row hands over only where each value on that channel is exact (`channelExact`); else TSL-E305. `effect.ts` converts at these sites. Spec: EL-COMP-005 §6.1, 007, 011 §10 (CCR-EL-824).
+- Acceptance:
+  - `npx vitest run packages/tsir/test/effect-row-flows.test.ts packages/translate/test/effect-row-flows.test.ts` exit 0, with the front test of the same name: 20 tests. With the sources of 4fe9e79c0, 12 of them are red.
+  - 33 functions run in Node and in real Lean with two arguments each, with a control that fails; 30 that may hold a further key give it in Node and are refused TSL-E305.
+  - `gen-corpus-lean.mjs --check` exit 0, 161 files as before.
+- Tree: fcd91cee26f3742ed3f1b4613e592adbd3779de8; base 1b7e2c916 (T-P6-806 on T-P6-802)
+- Baseline-only: no
+- Generated programs: 1,860 functions in ten seeds, 701 accepted. Each of these gives in Lean what Node gives, and both releases of Effect (4.0.0-rc.117, 4.1.2) agree; none of them gives another value when its argument has a further key. The last 800 (291 accepted, 582 guards) ran on the final rules.
+- `scripts/effect-releases.mjs` knows 14 new rows with 5 objects each: both releases hand on the very object that they were given, with its hidden keys and its getter.
+- Probes: 27 mutants by hand. 21 were caught at once and four by rows that were added for them. Two live: `functionGap` answering "no gap" where neither the parameter nor the result has one (I found no program that comes there), and the type written around a plain `sync`, which Lean finds by itself (kept, so that the corpus stays as it is).
+- Behaviour that changes: a callback whose parameter names a further optional key was refused TSL-E512 by the translator; where the value may have that key it is now TSL-E305 in the front (`gains…` in two older fixtures). `Effect.fail<Union>({ … })` of one variant is translated.
+- Regenerated artifacts: recordings of four fixture programs that this task edits or adds; `record-tsir --check`: 617 of 617 as the front gives them, on 4fe9e79c0 with this change. Not repeated on the new base, where 63933a53… is stale from T-P6-802 alone
+- Also ran: 47 files of older neighbours, 5,254 tests; check-test-types, front hygiene, fixture provenance.
+- Not run: the whole front, translate, cli and drt suites, `pnpm check`; they come from the gate.
+- Flakes: none
+- Evidence: 82eac19eb, c2f8b30a8
+- Deviations: the success of the computation that the callback of `flatMap`, `catch` or `catchTag` answers is at no flow site of the row; a conversion there that fills a field stays refused TSL-E512.
+- Open: an Effect is converted to an Effect of another success type nowhere (`e` of `Effect<N>` returned as an `Effect<O>`: TSL-E512), as before.
+- Next: review, then the gate.
