@@ -1,6 +1,5 @@
 import { exprParts, stmtParts } from "@ts-lean/tsir"
 import type { TsirExpr, TsirPart, TsirStmt } from "@ts-lean/tsir"
-import { JOIN_RUN, concatenated } from "./expr/flat-chains.ts"
 import { textWeight } from "./print.ts"
 
 /* How much of a declaration is list literals, and how much of that Lean takes (T-P6-227, T-P6-256).
@@ -111,6 +110,25 @@ export function pieces(root: TsirPart, isTuple: (e: TsirExpr) => boolean): Reado
   }
   lightened([inPlace(root, false)], 0, WHOLE_WEIGHT)
   return out
+}
+
+/** T-P6-234: how many operands of an associative operator (`expr/flat-chains.ts#joined`) are nested to the left before the term is split. Lean
+ * elaborates one level per nested operand and fails at 250 to 300 of them. Few source terms have as many as this, and those with
+ * fewer keep the text they had. */
+export const JOIN_RUN = 32
+
+/** The parts of a concatenation. One that starts with a concatenation (`a + b + c`) takes its parts for its own, which gives the
+ * same term and one list for `expr/flat-chains.ts#joined` to split. */
+export function concatenated(expr: Extract<TsirExpr, { readonly k: "strConcat" }>): readonly TsirExpr[] {
+  // From the last parts to the first. A template has any number of parts: they are never the arguments of one call.
+  const groups: (readonly TsirExpr[])[] = []
+  let e = expr
+  for (;;) {
+    const first = e.parts[0]
+    if (first?.k !== "strConcat") return [...groups, e.parts].reverse().flat()
+    groups.push(e.parts.slice(1))
+    e = first
+  }
 }
 
 /** The long texts and the concatenations that are written in pieces too, all of a definition that builds more than {@link BUILT_WHOLE} beside each other: no text or

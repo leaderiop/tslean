@@ -1,5 +1,6 @@
 import type { TsirExpr, Walk } from "@ts-lean/tsir"
-import { concatenated, inAppendOrder } from "../../expr/flat-chains.ts"
+import { inAppendOrder } from "../../expr/flat-chains.ts"
+import { concatenated } from "../../literal-size.ts"
 import { DEFER_DEPTH, READ_DEPTH } from "../costs.ts"
 import { ev } from "../evaluation.ts"
 import { showNum } from "../numbers.ts"

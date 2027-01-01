@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
-import type { TsirExpr } from "@ts-lean/tsir"
 import { indentBlock } from "../emission.ts"
+import { JOIN_RUN } from "../literal-size.ts"
 import { jsStringTerm } from "../print.ts"
 
 /* Long chains are emitted flat, not one nesting level per link (T-OUT-23, T-P6-234). */
@@ -39,31 +39,12 @@ export function thunkList(head: string, items: readonly { readonly bindings: rea
   return lines
 }
 
-/** T-P6-234: how many operands of an associative operator ({@link joined}) are nested to the left before the term is split. Lean
- * elaborates one level per nested operand and fails at 250 to 300 of them. Few source terms have as many as this, and those with
- * fewer keep the text they had. */
-export const JOIN_RUN = 32
-
 /** The terms `items`, at least one, joined in order by the associative operator `join`. More than {@link JOIN_RUN} are split in
  * halves, so the depth of the term grows with the logarithm of their number; `run` writes a part that is not split. */
 function joined<T>(items: readonly T[], join: (left: T, right: T) => T, run: (items: readonly T[]) => T): T {
   if (items.length <= JOIN_RUN) return run(items)
   const half = Math.ceil(items.length / 2)
   return join(joined(items.slice(0, half), join, run), joined(items.slice(half), join, run))
-}
-
-/** The parts of a concatenation. One that starts with a concatenation (`a + b + c`) takes its parts for its own, which gives the
- * same term and one list for {@link joined} to split. */
-export function concatenated(expr: Extract<TsirExpr, { readonly k: "strConcat" }>): readonly TsirExpr[] {
-  // From the last parts to the first. A template has any number of parts: they are never the arguments of one call.
-  const groups: (readonly TsirExpr[])[] = []
-  let e = expr
-  for (;;) {
-    const first = e.parts[0]
-    if (first?.k !== "strConcat") return [...groups, e.parts].reverse().flat()
-    groups.push(e.parts.slice(1))
-    e = first
-  }
 }
 
 /** The texts `parts`, at least one, joined by `append` in the order in which the concatenation of them is emitted. The reference run

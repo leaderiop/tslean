@@ -6,7 +6,8 @@ import { decided, raw } from "../leandoc.ts"
 import { jsStringTerm, leanStringLiteral } from "../print.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { appended, concatenated } from "./flat-chains.ts"
+import { concatenated } from "../literal-size.ts"
+import { appended } from "./flat-chains.ts"
 
 /* String concatenation, and the text of one part of it. */
 
