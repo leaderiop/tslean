@@ -3,7 +3,7 @@ id: T-P6-810
 title: "A schema that is read from a table, whose entries a function of the program makes, is refused with the table (TSL-E217)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-rev-430
 claimed_at: 2027-01-01T06:04Z
 size: S
@@ -71,13 +71,13 @@ The review of the first version (a7fb9eca0ca867727, 2027-01-01) found one cause 
 4. A method of a schema that is called of an object of the program (`{ pipe() { … } } as never`) gets a code: the type assertion hides a throw, found here on the head of T-P6-802.
 
 ## Acceptance criteria
-- [ ] Of the 136 programs of the review none that throws in Node on rc.117 or 4.1.2 is without a code, and those that load are not refused more often than on T-P6-802. They stand in one table, `packages/front/test/support/schema-load-programs.ts`, run with one extraction and one process
-- [ ] Each harmless program that stays refused is named in EL-COMP-011 §6 with its reason
-- [ ] The program above is `typeOnly` for `Refused`, and the table keeps its code; red before the change
-- [ ] For each of the five a neighbour that throws in Node while it loads has a code
-- [ ] The twelve declarations of qadi are `typeOnly`, and no other outcome of the four packages changes
-- [ ] `npx vitest run packages/front/test/schema-load.test.ts` → exit 0
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] Of the 136 programs of the review none that throws in Node on rc.117 or 4.1.2 is without a code, and those that load are not refused more often than on T-P6-802. They stand in one table, `packages/front/test/support/schema-load-programs.ts`, run with one extraction and one process
+- [x] Each harmless program that stays refused is named in EL-COMP-011 §6 with its reason
+- [x] The program above is `typeOnly` for `Refused`, and the table keeps its code; red before the change
+- [x] For each of the five a neighbour that throws in Node while it loads has a code
+- [x] The twelve declarations of qadi are `typeOnly`, and no other outcome of the four packages changes
+- [x] `npx vitest run packages/front/test/schema-load.test.ts` → exit 0
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -92,3 +92,26 @@ The review of the first version (a7fb9eca0ca867727, 2027-01-01) found one cause 
 
 ### 2027-01-01T09:00Z · obj-O1-rev-430 · touches + the files that are compared with the release
 - `HttpApiSchema` has a row now, so the files behind it are compared too (T-P6-804 is in the base of the branch).
+
+### 2027-01-01T09:04Z · obj-O1-rev-430 · claimed → review
+- Did: a part that Effect needs has to be known, one rule for all places, else TSL-E401; the type is believed only where the value itself stands. Then the five forms of the table are read. `effect-schema.ts`, `effect-types.ts`; `effect-release.ts` for the files behind `HttpApiSchema`. The 136 programs of the review stand in `packages/front/test/support/schema-load-programs.ts`, run with one extraction and one process. Spec: EL-COMP-011 §1 and §6 (CCR-EL-822).
+- Acceptance, on 1250b63ca unless another head is named:
+  - `npx vitest run packages/front/test/schema-load.test.ts` exit 0, 13 of 13
+  - type check of the packages without an error; `node scripts/check-front-hygiene.mjs` ok
+  - `node scripts/gate.mjs --task T-P6-810 --only source-readers` green (red at 2262dccd0: a list spread into a call, now a loop)
+  - at 2262dccd0, which differs in that one line: `--only static-steps` green; `check-registries`, `check-links`, `check-ccr` OK; `node scripts/record-tsir.mjs --check` exit 0, 623 recordings; `effect-release.test.ts` with `schema-load.test.ts` 26 of 26; `packages/cli/test/effect-release-report.test.ts` 5 of 5
+  - the broad front files with the sweep of panics: last complete run at 322542bb0, 1192 passed, 3 failed, all in the fixture and the list of the sweep for this task. After the repair (fa3a31032) the sweep of the two schema targets, its two lists and `schema-load` passed, 32 of 32. The run on the new base had not ended when this was written; the gate of landing place 1 runs the same files.
+- The 136 programs, at fa3a31032 on rc.117 and 4.1.2: none that throws is without a code.
+- On qadi, at fa3a31032: the twelve declarations and the five of T-P6-809 are `typeOnly`, no other outcome of core, http, react and audit changes.
+- Wrong arguments: 16,610 generated constants at 322542bb0 (same rule), 3 without a code: `isStartsWith`, `isEndsWith`, `isIncludes`, which rc.117 makes and 4.1.2 does not export.
+- Names of one release only, by hand on the real 4.1.2 for the six that it lacks: TSL-E001 where written plainly or imported by name, TSL-E213 where the error is silenced or the type asserted. The row in `schema-load.test.ts` uses the installed package with the six declarations renamed, since 4.1.2 is not in the repository; it has `Port` of 4.1.2 too.
+- Tree: 0467094a898ebcc11c211d0017c35ed64bc5efda; head 1250b63ca (`tsl/T-P6-810`, three commits with T-P6-809 in the middle), base b2c94f04f (main + T-P6-806, 511, 804, 811, 812)
+- Baseline-only: no
+- Probes: mutants by hand, most judged by comparing the outcomes of the fixtures and not by vitest; each was seen by a row, or its condition was removed. No list for `hand-mutants.mjs` was kept. The reviewer ran 12 of his own by vitest: 10 killed; one of the other two has a row since (`textOfALiteral`, red by vitest with the mutant), the other (`<=` for the length of a list) refuses in both cases.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: b7bc82017, 71fd7caa0, 1250b63ca
+- Deviations: 1. `omit_bad_rest`, `fn_async_s` and `wide_struct` load on 4.1.2 and are refused newly, since rc.117 throws for them (the coordinator agreed: the stricter release counts). 2. The whole front suite was not run by hand, only the files for Effect, schemas and panics.
+- Open: five programs that both releases make stay refused, as before: `opt_par`, `pick_keys_obj`, `rest_first`, `tab_sat_get`, `wide_key` (reasons in EL-COMP-011 §6).
+- Review: a7fb9eca0ca867727 said yes at 1250b63ca.
+- Next: T-P6-805 goes on top of this branch and computes the folders and the digest of 4.1.2, where `HttpApiSchema` lies in another folder. `pnpm check` is deferred to the sentinel.

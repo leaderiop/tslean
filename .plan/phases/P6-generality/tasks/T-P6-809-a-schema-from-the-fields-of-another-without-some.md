@@ -3,7 +3,7 @@ id: T-P6-809
 title: "A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-rev-430
 claimed_at: 2027-01-01T06:04Z
 size: S
@@ -47,11 +47,11 @@ In qadi five declarations hang on it, measured over the sources of core, http, r
 2. A getter, one that the type hides, and a value that goes on to a function that may run it keep their code.
 
 ## Acceptance criteria
-- [ ] The program above and its neighbour with `Struct.pick` are `typeOnly`, and Node makes both; red before the change
-- [ ] The same forms with a getter in the object, shown or hidden by the type, throw in Node and have a code
-- [ ] The five declarations of qadi are `typeOnly`, and no other outcome of the four packages changes
-- [ ] `npx vitest run packages/front/test/schema-load.test.ts` → exit 0
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] The program above and its neighbour with `Struct.pick` are `typeOnly`, and Node makes both; red before the change
+- [x] The same forms with a getter in the object, shown or hidden by the type, throw in Node and have a code
+- [x] The five declarations of qadi are `typeOnly`, and no other outcome of the four packages changes
+- [x] `npx vitest run packages/front/test/schema-load.test.ts` → exit 0
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -59,3 +59,18 @@ In qadi five declarations hang on it, measured over the sources of core, http, r
 
 ### 2027-01-01T06:51Z · obj-O1-rev-430 · order
 - The first commit of T-P6-810 (a part that is asked for has to be known) comes before this one in the branch. They land together.
+
+### 2027-01-01T09:04Z · obj-O1-rev-430 · claimed → review
+- Did: the first argument of `Struct.omit` and `Struct.pick` is judged as the operand of a spread (`COPIES_MEMBERS`, `isOnlyCopied` in `effect-types.ts`); their keys have to be a list that is known. Spec: EL-COMP-011 §6 (CCR-EL-821).
+- Acceptance: see T-P6-810, whose branch it shares. Its own rows are `fields-makes` (9, Node makes each) and `fields-throws` (11, Node throws for each), in `npx vitest run packages/front/test/schema-load.test.ts` exit 0, 13 of 13 on 1250b63ca.
+- On qadi, measured at fa3a31032: `AllowEntry`, `DenyEntry`, `DehydratedEntryWire`, `DehydratedDecisionsWire` and `Envelope` are `typeOnly`; no outcome of core, http, react and audit changes but these five and the twelve of T-P6-810.
+- Tree: 0467094a898ebcc11c211d0017c35ed64bc5efda; head 1250b63ca (`tsl/T-P6-810`, three commits with T-P6-809 in the middle), base b2c94f04f (main + T-P6-806, 511, 804, 811, 812)
+- Baseline-only: no
+- Probes: in the handoff of T-P6-810.
+- Regenerated artifacts: unchanged.
+- Flakes: none
+- Evidence: 71fd7caa0
+- Deviations: none
+- Open: none
+- Review: a7fb9eca0ca867727 said yes at 1250b63ca.
+- Next: lands together with T-P6-810. `pnpm check` is deferred to the sentinel.
