@@ -75,10 +75,13 @@ describe("a list literal of many elements (T-P6-256)", () => {
     const mod = program.modules.find((m) => m.path === `${dir}/input.ts`)!
     let found = 0
     const longer = JSON.parse(JSON.stringify(mod.functions.find((f) => f.name === "afterTwo")!), (_, value: unknown) => {
-      const call = value as { readonly k?: string; readonly args?: readonly unknown[] } | null
-      if (call?.k !== "libCall" || call.args?.length !== 3) return value
+      const call = value as { readonly model?: string; readonly args?: readonly TsirExpr[] } | null
+      const rest = call?.model === "pkg:effect/Context#Service.op" ? call.args!.at(-1)! : undefined
+      if (rest?.k !== "array") return value
+      // The front end packs the two arguments of the rest into one list, as in every call (T-P6-249).
+      expect(rest.items).toHaveLength(2)
       found++
-      return { ...call, args: [...call.args, ...Array.from({ length: 2000 }, () => structuredClone(call.args!.at(-1)))] }
+      return { ...call, args: [...call!.args!.slice(0, -1), { ...rest, items: [...rest.items, ...Array.from({ length: 2000 }, () => structuredClone(rest.items.at(-1)!))] }] }
     }) as TsirFunction
     expect(found).toBe(1)
     const text = moduleText({ ...mod, functions: [longer], constants: [] }).join("\n")
