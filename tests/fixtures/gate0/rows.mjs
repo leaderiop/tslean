@@ -30,6 +30,7 @@ export const OPEN = [
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "other_3", decl: "v:other.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-14", project: "t43-a-parameter-that-is-written-before-the-question", theorem: "own_false", decl: "v:main.ts#own", words: /(?:not enumerable|hidden) (?:own )?key|own key[^.]{0,80}(?:not enumerable|hidden)/i },
+  { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same", decl: "v:index.ts#yielded", words: /\bEffect\b[^.]{0,160}\b(iterator of its own|own iterator)\b|\b(iterator of its own|own iterator)\b[^.]{0,160}\bEffect\b/i },
 ]
 
 /** Theorems that are PROVEN and false in Node for what an assumption of the report excludes: each must keep that name (an entry of its assumptions or of its

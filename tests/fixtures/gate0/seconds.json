@@ -66,5 +66,6 @@
  "t39-an-es-module-that-says-what-require-gives": 13,
  "t40-require-of-a-module-that-waits": 13,
  "t41-a-constant-that-throws-at-load": 15,
- "t42-an-es-module-with-its-own-es-module-mark": 27
+ "t42-an-es-module-with-its-own-es-module-mark": 27,
+ "t44-an-effect-with-its-own-iterator": 32
 }
