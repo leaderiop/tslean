@@ -21,9 +21,12 @@ export const OPEN = [
   { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\bcycle|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\bcycle|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-6", project: "t30-a-second-copy-of-effect", theorem: "second_2", decl: "v:main.ts#second", words: /not a copy that (we|was) compared|another copy|second copy/i },
+  { id: "G0-9", project: "t37-a-package-that-hands-on-its-own-effect", theorem: "second_2", decl: "v:main.ts#second", words: /code of `?kit`?|`kit` hands on/i },
   { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
   { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "from_caller", decl: "v:main.ts#fromCaller", words: /`then`/ },
   { id: "G0-8", project: "t33-options-of-an-agent", theorem: "count_2", decl: "v:state.ts#count", words: /native code/i },
+  { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "next_2", decl: "v:main.ts#next", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
+  { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "inside_a", decl: "v:paths.ts#inside", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
 ]
 
 /** Theorems that are PROVEN and false in Node for what an assumption of the report excludes: each must keep that name (an entry of its assumptions or of its
