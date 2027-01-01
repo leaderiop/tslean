@@ -8,6 +8,7 @@ import type { Node, SourceFile } from "../tsapi.ts"
 import { ANY_PROTOTYPE, GLOBAL, GLOBAL_OBJECTS, MEMBERS, NAMESPACES, SOME, Source, answered, fileOf, isAccess, isClass, mayBeLibrary, once, prototypeRef, variablesOf, view } from "./built-in-source.ts"
 import type { BuiltInChange, ChangeInputs, Named } from "./built-in-source.ts"
 import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
+import { canNameLacked, insteadOf, lackedAt, lackedWithName } from "./node-lacks.ts"
 import { ANY_INDEX, unshownWrites } from "./built-in-unshown.ts"
 import type { UnshownWrite } from "./built-in-unshown.ts"
 import { Changes } from "./built-in-writes.ts"
@@ -62,6 +63,12 @@ interface Use {
 export interface ChangedUse {
   readonly decl: string
   readonly message: string
+  /** Where it stands, of a declaration that the program no longer holds. */
+  readonly span?: SourceSpan
+}
+interface RefusedPlace {
+  readonly decl: string
+  readonly span: SourceSpan
 }
 
 type Declaration = TsirFunction | TsirConst
@@ -145,6 +152,46 @@ class Users {
       const change = this.#changeAt(node, this.#changes)
       return change === undefined ? undefined : `uses ${spelled(change)} in line ${line}, and ${change.from === undefined ? "" : `${change.from.file}:${change.from.line} hands it on, so `}${change.at.file}:${change.at.line} changes it`
     }).map(({ decl, what }) => ({ decl: decl.id, message: `${decl.name} ${what}` }))
+  }
+  /** The declarations that use a built-in which Node 22 does not have (`node-lacks.ts`), also one that is only read. One that is `refused` already is told this too:
+   * what its first reason asks for (`(x) => Math.f16round(x)` for a built-in that is a value) would be refused again. */
+  ofLacking(program: TsirProgram, refused: readonly RefusedPlace[]): readonly ChangedUse[] {
+    if (!this.#source.inputs.sourceFiles.some(canNameLacked)) return []
+    const nodesOf = (file: SourceFile): readonly Node[] => (canNameLacked(file) ? this.#source.nodesOf(file) : [])
+    const judge: Judge = (node, line) => {
+      const path = this.#lackedBy(node)
+      return path === undefined ? undefined : `uses \`${path.replace(/\.@@(\w+)$/, "[Symbol.$1]")}\` in line ${line}. Instead, ${insteadOf(path)}`
+    }
+    const inRefused = refused.flatMap(({ decl, span }) => {
+      const file = this.#files().get(span.file)
+      if (file === undefined) return []
+      for (const node of nodesOf(file)) {
+        const at = node.getStart(file)
+        if (at < span.start || node.end > span.end) continue
+        const what = judge(node, file.getLineAndCharacterOfPosition(at).line + 1)
+        if (what !== undefined) return [{ decl, span, message: `${idName(decl as DeclId)} ${what}` }]
+      }
+      return []
+    })
+    return [...this.#where(program, judge, nodesOf).map(({ decl, what }) => ({ decl: decl.id, message: `${decl.name} ${what}` })), ...inRefused]
+  }
+  #lackedBy(node: Node): string | undefined {
+    const name = answered(() => this.#nameRead(node), undefined) ?? (node.kind === SyntaxKind.Identifier ? textOf(node) : undefined)
+    const [first] = name === undefined ? [] : lackedWithName(name)
+    if (first === undefined) return undefined
+    return answered(() => this.#declarationsOfRead(node, name!).map((declaration) => lackedAt(declaration, name!)).find((path) => path !== undefined), first)
+  }
+  /** What declares the member that `node` reads, or the global that it names. */
+  #declarationsOfRead(node: Node, name: string): readonly Node[] {
+    const { adapter } = this.#source
+    if (node.kind === SyntaxKind.Identifier) return this.#isLibraryName(node) ? this.#source.declarationsOf(node) : []
+    const named = node.kind === SyntaxKind.PropertyAccessExpression ? this.#source.declarationsOf(view(node).name!) : []
+    if (named.length > 0) return named
+    const type = this.#source.typeAt(isIn(node) ? view(node).right! : isAccess(node) ? view(node).expression! : (node.parent as Node))
+    return (type === undefined ? [] : this.#source.partsOf(type)).flatMap((part) => {
+      const member = certain(() => adapter.propertyNamed(certain(() => adapter.baseConstraint(part)) ?? part, name))
+      return member === undefined ? [] : certain(() => adapter.declarationsOf(member))
+    })
   }
   #changeAt(node: Node, changes: readonly BuiltInChange[]): BuiltInChange | undefined {
     return answered(() => (this.#isOfPackage(node) ? changes[0] : changes.find((c) => this.#uses(node, c))), changes[0])
@@ -554,3 +601,6 @@ export function builtInAssumptions(program: TsirProgram, inputs: ChangeInputs, {
   const stateful = program.modules.flatMap((module) => [...module.functions, ...module.constants]).filter((decl) => holdsState.has(decl.id))
   return [...handedOut.flatMap((one) => users.ofHandedOut(program, one)), ...users.ofUnshown(program, unshown, stateful)]
 }
+
+/** The declarations whose code uses a built-in that Node 22 does not have. */
+export const usersOfLacking = (program: TsirProgram, inputs: ChangeInputs, refused: readonly RefusedPlace[]): readonly ChangedUse[] => new Users(Source.of(inputs), []).ofLacking(program, refused)

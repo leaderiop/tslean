@@ -1,3 +1,4 @@
+import { NODE_22_LACKS } from "@ts-lean/tsir/builtins"
 import { SyntaxKind } from "../tsapi.ts"
 
 /**
@@ -88,12 +89,15 @@ export const GLOBALS: ReadonlyMap<string, "all" | ReadonlySet<string>> = new Map
   ["performance", members("now")],
 ])
 
-/** The names of all members that the objects of the language have in the engine that runs this, those of its iterators too. A name that is not
- * among them reads what a program, a package or the host has put there. */
+/** The names of all members that the objects of the language have in the engine that runs this, those of its iterators too, and those that only a newer one
+ * has: under Node 22 `toBase64` was a name of the program, so the answer was another one than under Node 26 (T-P6-830). A name that is not among them reads
+ * what a program, a package or the host has put there. */
 export const MEMBERS_OF_THE_REALM: ReadonlySet<string> = membersOfTheRealm()
 
 function membersOfTheRealm(): ReadonlySet<string> {
-  const found = new Set<string>()
+  // (`@@name` is a symbol. What is inside a class that is missing counts as harmless above, or an older engine has it in another one.)
+  const newer = NODE_22_LACKS.filter((path) => path.includes(".") && !path.includes("@@") && OF_THE_LANGUAGE.includes(path.split(".")[0]!))
+  const found = new Set(newer.map((path) => path.split(".").at(-1)!))
   const seen = new Set<unknown>()
   const queue: unknown[] = [
     ...OF_THE_LANGUAGE.filter((name) => name !== "arguments").map((name) => (globalThis as Record<string, unknown>)[name]),

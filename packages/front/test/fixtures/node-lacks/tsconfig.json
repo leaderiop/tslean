@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "target": "esnext", "lib": ["esnext", "dom"], "module": "nodenext", "moduleResolution": "nodenext", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "exactOptionalPropertyTypes": true, "noUncheckedIndexedAccess": true, "types": [] },
+  "include": ["*.ts"]
+}

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+import { NODE_22_LACKS } from "@ts-lean/tsir/builtins"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { movedToAConstructor, type MovedToAConstructor } from "../src/compiler-options.ts"
 import { isEsLibraryPath } from "../src/origin.ts"
@@ -523,10 +524,16 @@ describe("the functions of the library", () => {
     expect(result.found.length).toBeGreaterThan(15)
   })
   it("that count as harmless have all been run with parts of the word", () => {
-    expect([...HARMLESS_MEMBERS].filter((name) => MEMBERS_OF_THE_REALM.has(name) && !result.tried.includes(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
+    // Node 22 cannot run what it does not have; Node 26 runs those.
+    const lacked = "try" in Promise ? [] : NODE_22_LACKS.map((path) => path.split(".").at(-1)!)
+    expect([...HARMLESS_MEMBERS].filter((name) => MEMBERS_OF_THE_REALM.has(name) && !result.tried.includes(name) && !lacked.includes(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
   })
   it("are known by name where the engine has them", () => {
     expect(["join", "catch", "stack", "getOwnPropertyNames", "$1", "lastMatch", "fromCharCode", "raw", "next"].filter((name) => !MEMBERS_OF_THE_REALM.has(name))).toEqual([])
     expect(["_tag", "constructor", "someName"].filter((name) => MEMBERS_OF_THE_REALM.has(name))).toEqual([])
+  })
+  it("are known by name too where only a newer engine has them, so that Node 22 and Node 26 give one answer; those of `Temporal` are names of a program (T-P6-830)", () => {
+    expect(["toBase64", "fromHex", "escape", "getOrInsert", "try", "isError"].filter((name) => !MEMBERS_OF_THE_REALM.has(name))).toEqual([])
+    expect(["Temporal", "year", "@@dispose"].filter((name) => MEMBERS_OF_THE_REALM.has(name))).toEqual([])
   })
 })
