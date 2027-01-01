@@ -3,7 +3,7 @@ id: T-P6-806
 title: "A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T07:33Z
 size: M
@@ -110,3 +110,13 @@ Compared on 2027-01-01 at da15da2e9, `effect` 4.0.0-rc.117 and 4.1.2, each progr
 - Review: a4acaf9379d5cf3d7 said yes for 0885da06f, no finding left. The two commits are equal to those by `range-diff`.
 - Claim: the claim is in this commit, since T-P6-802 is done on its branch and not yet on main.
 - Next: `done` by the reviewer, then the gate of landing place 1.
+
+### 2027-01-01T08:33Z · obj-O1 (reviewer) · review → done (1b7e2c916)
+- **Read:** the whole difference to T-P6-802 (1f6eb6c1a), the script that compares two releases, its programs and the handoff. My findings are repaired, the last one that `capitalize` and `uncapitalize` refused more than they have to. None is left.
+- **Own checks:** about 60 programs of mine on effect 4.0.0-rc.117 and 4.1.2 and through the front: none is accepted without a code where a release refuses it or gives another text than its type. The table of letters up to U+017F agrees with Node in 4,608 rows, and my wrong control row fails. qadi, 4,449 rows: the same status and codes at 3aaecbf8d as with T-P6-802 alone. `schema-load` and `effect-releases` are green at 3aaecbf8d, 16 tests. I ran none of the 17 mutants; they are the author's.
+- **Refused though harmless,** named in EL-COMP-011 §6: a letter without case or of another script, and a finite limit that is not known. A value whose type wrongly says that it is a schema is believed (T-P6-810).
+- **Suites: run by landing place 2, not by me,** on 6fd5ce070, 08:54 to 09:32 local time, joined with T-P6-511 and T-P6-804. The two commits of this task are equal there and on the merge head e755df514 by `git range-diff`. Green: front 401 files, 23,507 tests (396 files run, 5 taken over); translate 460 files, 5,861 (456 and 4); cli 128 files, 3,125 (119 and 9); drt 51 files, 1,114 and 1 skipped. In them `schema-load` has 10 tests and `effect-releases` 7.
+- **The panic sweep,** which the author had not run, is green there: `lower-panic-fixtures` 339 tests, `lower-panic` 154, `lower-panic-classes` 118, `lower-panic-queries` 42.
+- **One check was red there,** `gate-readers`: a missing list entry for a new test of T-P6-804, not of this task. It is repaired on e755df514; the short hold on that head had not ended when this was written, and place 2 does not merge before it is green.
+- **My yes covers** the commits of this task and not the joined tree.
+- **Not run:** `pnpm check` (the sentinel, §9.2) and mutation tests.
