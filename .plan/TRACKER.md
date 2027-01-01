@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 142 |
-| `claimed` | 13 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 3 |
-| `done` | 1138 |
+| `done` | 1142 |
 | `dropped` | 37 |
 | **total** | **1349** |
 
@@ -1048,7 +1048,7 @@ Sizes: S = 646, M = 539, L = 164 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-572](phases/P6-generality/tasks/T-P6-572-a-member-is-chosen-by-all-it-says.md) | A member of a union goes to the member that every one of its constants fits, not to the one that a single property names | translate | M | ★ | T-P6-398 |  | `done` | obj-O7 |
 | [T-P6-573](phases/P6-generality/tasks/T-P6-573-functions-that-throw-nothing-compared.md) | The functions that claim to throw nothing are compared with Node where a value can be compared | drt | M |  | T-P6-322 |  | `done` | obj-O7 |
 | [T-P6-574](phases/P6-generality/tasks/T-P6-574-what-the-source-shows.md) | What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library | front | M | ★ | T-P6-560, T-P6-490, T-P6-533 |  | `done` | obj-O5 |
-| [T-P6-575](phases/P6-generality/tasks/T-P6-575-the-wall-is-asked-for-its-effect.md) | The probe of the wall tries the calls that the filter forbids, instead of counting filters | process | S |  | T-P6-472, T-P6-517 |  | `claimed` | obj-O9 |
+| [T-P6-575](phases/P6-generality/tasks/T-P6-575-the-wall-is-asked-for-its-effect.md) | The probe of the wall tries the calls that the filter forbids, instead of counting filters | process | S |  | T-P6-472, T-P6-517 |  | `done` | obj-O9 |
 | [T-P6-576](phases/P6-generality/tasks/T-P6-576-a-union-cast-to-a-part-of-itself.md) | A union cast to a part of itself is refused, although a type predicate that claims the same is checked and accepted | translate | M |  | T-P6-572 |  | `done` | obj-O7 |
 | [T-P6-577](phases/P6-generality/tasks/T-P6-577-a-row-about-the-reuse-has-the-reuse-in-the-daily-check.md) | A row about the reuse has the reuse in the daily check too | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-578](phases/P6-generality/tasks/T-P6-578-an-answer-of-a-checker-that-was-ended.md) | An answer of a TypeScript process that was ended from outside is no answer | front | M | ★ | — |  | `done` | obj-O3-375 |
@@ -1289,12 +1289,12 @@ Sizes: S = 646, M = 539, L = 164 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-816](phases/P6-generality/tasks/T-P6-816-the-wall-is-tried-on-an-arm-runner.md) | The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall | process | S |  | T-P6-575 |  | `claimed` | obj-O9 |
 | [T-P6-817](phases/P6-generality/tasks/T-P6-817-a-green-complete-check-fills-the-net.md) | A green complete check fills the net, so main reuses again for 36 hours | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-818](phases/P6-generality/tasks/T-P6-818-tables-of-numbers-without-pairs.md) | A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it | translate | M |  | T-P6-814 |  | `done` | obj-O7 |
-| [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `claimed` | obj-O9 |
+| [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `done` | obj-O9 |
 | [T-P6-820](phases/P6-generality/tasks/T-P6-820-long-texts-and-a-repeated-number.md) | A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises | translate | M |  | T-P6-818 |  | `review` | obj-O7 |
-| [T-P6-821](phases/P6-generality/tasks/T-P6-821-syntax-that-node-does-not-read.md) | Syntax that Node does not read: a function beside a deferred import is accepted, and Node loads nothing of the file | front | M | ★ | — |  | `claimed` | obj-O5 |
+| [T-P6-821](phases/P6-generality/tasks/T-P6-821-syntax-that-node-does-not-read.md) | Syntax that Node does not read: a function beside a deferred import is accepted, and Node loads nothing of the file | front | M | ★ | — |  | `done` | obj-O5 |
 | [T-P6-822](phases/P6-generality/tasks/T-P6-822-dear-tests-read-each-file-once-and-have-a-key.md) | Dear tests look at each file once | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-823](phases/P6-generality/tasks/T-P6-823-a-key-for-the-dear-tests-where-the-machine-cannot-change-them.md) | A key for the dear tests where the machine cannot change their result | process | S | ★ | — |  | `claimed` | obj-O3 |
-| [T-P6-824](phases/P6-generality/tasks/T-P6-824-the-note-of-a-waiting-build-names-the-one-that-holds.md) | The note of a build that waits names the process that holds the lock | process | S | ★ | — |  | `claimed` | obj-O3 |
+| [T-P6-824](phases/P6-generality/tasks/T-P6-824-the-note-of-a-waiting-build-names-the-one-that-holds.md) | The note of a build that waits names the process that holds the lock | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-825](phases/P6-generality/tasks/T-P6-825-match-as-a-switch.md) | `Match` of effect over a tag or over literals is refused, though it is a switch: 15 declarations of qadi's core and 2 behind them | front | L |  | — |  | `review` | obj-O7 |
 | [T-P6-826](phases/P6-generality/tasks/T-P6-826-a-name-that-no-file-gives.md) | A name that no file gives: a function beside an import of what only `declare` says is accepted, and Node loads nothing | front | M | ★ | T-P6-821 |  | `claimed` | obj-O5 |
 | [T-P6-827](phases/P6-generality/tasks/T-P6-827-brand-nominal-is-the-identity.md) | `Brand.nominal` of effect is refused, though it only gives its argument back: 7 constants of qadi's core and 8 functions behind them | front | S |  | T-P6-825 |  | `claimed` | obj-O7 |
