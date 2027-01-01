@@ -168,6 +168,7 @@ export const SOURCE_ROWS = new Map([
   ["packages/front/test/front-hygiene.test.ts", ["lets a constant of a module be because of the type of a value"]],
   ["packages/front/test/lower-panic.test.ts", ["every file of the sweep declares its shard", "each wrap of the walk's lines has exactly one entry"]],
   ["packages/front/test/merged-declaration-outcome.test.ts", ["runs the check on every outcome row before any pass"]],
+  ["packages/front/test/messages-name-the-cause.test.ts", ["the texts in the source of the front end"]],
   ["packages/front/test/missing-answers.test.ts", ["lists each query that may be answered by nothing", "asks the checker nothing outside `contain`"]],
   ["packages/front/test/ownership-local.test.ts", ["the local analysis keeps no member list of its own"]],
   ["packages/front/test/panic-survivors.test.ts", ["each query that the analysis wraps in"]],
