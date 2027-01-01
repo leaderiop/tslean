@@ -441,8 +441,8 @@ ${body}`)
     put(`../cache/tslean/test-record/${LEFT}/1/work/x`, "")
     const [bin, work] = [path.join(path.dirname(root), "bin-chmod"), path.join(store, LEFT, "1/work/work")]
     mkdirSync(bin)
-    // As the kernel does for a view that starts at that moment.
-    writeFileSync(path.join(bin, "chmod"), `#!/bin/sh\nPATH=\${PATH#*:}\nchmod "$@"\ncase "$3" in */${LEFT}) mkdir "${work}" && chmod 0 "${work}";; esac\n`, { mode: 0o755 })
+    // As the kernel does for a view that starts at that moment. (With a file in it, since Node 22 removes an empty folder without rights.)
+    writeFileSync(path.join(bin, "chmod"), `#!/bin/sh\nPATH=\${PATH#*:}\nchmod "$@"\ncase "$3" in */${LEFT}) mkdir "${work}" && : > "${work}/x" && chmod 0 "${work}";; esac\n`, { mode: 0o755 })
     vi.stubEnv("PATH", `${bin}:${process.env.PATH}`)
     try {
       clear()

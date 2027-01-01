@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { belowGate, belowLanding, belowPreparation, describeDeath, describeRun, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { belowGate, belowLanding, belowPreparation, describeDeath, describeRun, enterScope, killOrder, killTree, limitHere, machineMemory, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { ANSWER_MAX_MS, FULL_WEIGHT, readLowWeight } from "../scripts/lib/check-slots.mjs"
 import setupStandBack, { limitFor } from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
@@ -848,7 +848,7 @@ describe("a run outside the queue has a limit on its memory", () => {
       process.argv[1] = ${JSON.stringify(script)}
       process.argv[2] = "no-such-command"
       await import(${JSON.stringify(script)})`
-    expect(bare("env", "-u", "GITHUB_ACTIONS", process.execPath, "--input-type=module", "-e", program).stdout).toBe(`${MEMORY_LIMITS.suite * 2 ** 30}\n`)
+    expect(bare("env", "-u", "GITHUB_ACTIONS", process.execPath, "--input-type=module", "-e", program).stdout).toBe(`${Math.round(Math.min(MEMORY_LIMITS.suite, machineMemory()) * 2 ** 30)}\n`) // GitHub's machine has less than the limit
   })
   it("scripts/low.mjs refuses what it does not understand", () => {
     for (const args of [[], ["--"], ["true"], ["--memory", "0", "--", "true"], ["--memory", "x", "--", "true"], ["--memory", "41", "--", "true"], ["--swap", "--", "true"]]) {

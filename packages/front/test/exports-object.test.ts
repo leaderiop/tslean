@@ -24,7 +24,10 @@ interface Row {
   readonly options?: object
   /** What Node gives, where it is not 8 in a refused row. */
   readonly value?: string
+  /** What Node 22 says instead: an ES module finds no export named `module.exports` there, so nothing is written and nobody gets `read`. */
+  readonly node22?: string
 }
+const IS_NODE_22 = (process as unknown as { versions: { node: string } }).versions.node.startsWith("22.")
 
 const X = `export const x: number = 5\n`
 const M = `import { b } from "./b.ts"\nexport const read = (): number => b()\n`
@@ -217,10 +220,10 @@ const REFUSED: readonly Row[] = [
   { name: "nodenext, import().default", files: { "r.ts": X, "w.ts": `export const go = async (): Promise<void> => { const q: any = await import("./r.ts"); q.default.x = 7 }\nvoid go()\n`, "b.ts": B }, options: NODENEXT },
   { name: "nodenext, import().default typed", files: { "r.ts": X, "w.ts": `export const go = async (): Promise<void> => { const q = await import("./r.ts"); (q.default as { x: number }).x = 7 }\nvoid go()\n`, "b.ts": B }, options: NODENEXT },
   { name: "nodenext, import() pattern", files: { "r.ts": X, "w.ts": `export const go = async (): Promise<void> => { const { default: q }: any = await import("./r.ts"); q.x = 7 }\nvoid go()\n`, "b.ts": B }, options: NODENEXT },
-  { name: "nodenext, module.exports name", files: { "r.ts": X, "w.ts": `export const go = async (): Promise<void> => { const q: any = await import("./r.ts"); q["module.exports"].x = 7 }\nvoid go()\n`, "b.ts": B }, options: NODENEXT },
+  { name: "nodenext, module.exports name", node22: "TypeError", files: { "r.ts": X, "w.ts": `export const go = async (): Promise<void> => { const q: any = await import("./r.ts"); q["module.exports"].x = 7 }\nvoid go()\n`, "b.ts": B }, options: NODENEXT },
   { name: "nodenext, mts ns.default", files: { "r.ts": X, "w.mts": `${NS};(r as any).default.x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "nodenext, mts ns.default typed", files: { "r.ts": X, "w.mts": `${NS};(r.default as { x: number }).x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
-  { name: "nodenext, mts re-export module.exports", files: { "r.ts": X, "w.mts": `import * as ns from "./r.ts"\nconst k = "module.exports"\n;(ns as any)[k].x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
+  { name: "nodenext, mts re-export module.exports", node22: "TypeError", files: { "r.ts": X, "w.mts": `import * as ns from "./r.ts"\nconst k = "module.exports"\n;(ns as any)[k].x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "JS arguments", files: js(`const c = require("./c.ts")\nexports.x = c.x\narguments[0].x = 7\n`) },
   { name: "JS arguments, unchecked", files: js(`// @ts-nocheck\nconst c = require("./c.ts")\nexports.x = c.x\narguments[0].x = 7\n`, {}) },
   { name: "JS arguments in an arrow", files: js(`// @ts-nocheck\nconst c = require("./c.ts")\nexports.x = c.x\nconst f = () => { arguments[2].exports.x = 7 }\nf()\n`, {}) },
@@ -255,10 +258,10 @@ const REFUSED: readonly Row[] = [
   { name: "mts export default as q, by the namespace", files: { "r.ts": X, "e.mts": `export { default as q } from "./r.ts"\n`, "w.mts": `import * as e from "./e.mts"\n;(e as any).q.x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "mts local export of an import", files: { "r.ts": X, "e.mts": `import q from "./r.ts"\nexport { q }\n`, "w.mts": `import * as e from "./e.mts"\n;(e as any).q.x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "mts export default of it", files: { "r.ts": X, "e.mts": `import q from "./r.ts"\nexport default q\n`, "w.mts": `import * as e from "./e.mts"\n;(e as any).default.x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
-  { name: "mts export star", files: { "r.ts": X, "e.mts": `export * from "./r.ts"\n`, "w.mts": `import * as e from "./e.mts"\n;(e as any)["module.exports"].x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
+  { name: "mts export star", node22: "TypeError", files: { "r.ts": X, "e.mts": `export * from "./r.ts"\n`, "w.mts": `import * as e from "./e.mts"\n;(e as any)["module.exports"].x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "mts Object.values", files: { "r.ts": X, "w.mts": `${NS}for (const o of Object.values(r) as any[]) if (typeof o === "object") o.x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "mts import then", files: { "r.ts": X, "w.mts": `void import("./r.ts").then(({ default: q }: any) => { q.x = 7 })\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
-  { name: "mts import name string", files: { "r.ts": X, "w.mts": `// @ts-nocheck\nimport { "module.exports" as q } from "./r.ts"\nq.x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
+  { name: "mts import name string", node22: "SyntaxError", files: { "r.ts": X, "w.mts": `// @ts-nocheck\nimport { "module.exports" as q } from "./r.ts"\nq.x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "createRequire", files: { "r.ts": X, "w.mts": `// @ts-nocheck\nimport { createRequire } from "node:module"\ncreateRequire(import.meta.url)("./r.js").x = 7\n`, "b.ts": `import { x } from "./r.ts"\nexport const b = (): number => x + 1\nvoid import("./w.mts")\n` }, options: NODENEXT },
   { name: "new r.F writes its this", files: other(`${NS}new (r as any).F(r)\n`, { "r.ts": X + `export const F: any = function (this: any, o: any): void { o.x = 7 }\n` }) },
   { name: "class static with this", files: other(`${NS}class K { static go(this: any): void { this.x = 7 } }\nK.go.call(r)\n`) },
@@ -436,7 +439,8 @@ const named = (rows: readonly Row[]): (readonly [string, Row])[] => rows.map((ro
 describe("the exports of a CommonJS file can be written (T-P6-609)", () => {
   it.each(named(REFUSED))("%s: Node gives another value, and read is refused", async (_, row) => {
     const dir = project(row)
-    expect(inNode(dir, row)).toBe(row.value ?? "8")
+    if (IS_NODE_22 && row.node22 !== undefined) expect(() => inNode(dir, row)).toThrow(row.node22)
+    else expect(inNode(dir, row)).toBe(row.value ?? "8")
     const { read, codes } = await judged(dir)
     expect(read).toBe("refused")
     expect(codes).toContain("TSL-E244")

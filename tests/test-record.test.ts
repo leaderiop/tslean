@@ -32,6 +32,12 @@ if (linux && !/^TracerPid:\t0$/m.test(readFileSync("/proc/self/status", "utf8"))
  */
 const gnu = (name: string): string => (existsSync(`/usr/bin/gnu${name}`) ? `gnu${name}` : name)
 const overlays = linux && works("bwrap", "--dev-bind", "/", "/", "true")
+/**
+ * May a program make mounts of its own without `bwrap`, and may one that `bwrap` has started? AppArmor forbids both on Ubuntu, GitHub's machine (T-P6-829).
+ * The rows that need it cannot hold there and are left out by these two names; one row says that this is the reason.
+ */
+const ownMounts = overlays && works("unshare", "-rm", "true")
+const nestedMounts = overlays && works("bwrap", "--dev-bind", "/", "/", "bwrap", "--dev-bind", "/", "/", "true")
 
 let tools: string
 let tracer: string
@@ -450,9 +456,9 @@ int main(int count, char **names) {
     expect(status).toBe(0)
     expect(looks).toEqual(expect.arrayContaining(["a/first", "a/shell", "b/second"]))
     expect(trace("a/near").looks, "from the current folder").toContain("a/shell")
-    // An open file, by a name that means another process where the tracer looks.
-    for (const name of ["/proc/self/fd/40", "/dev/fd/40"]) {
-      const open = trace(`exec 40<a/first; env ${name}`)
+    // An open file, by a name that means another process where the tracer looks. (`sh` can be dash, which takes a number of one digit only.)
+    for (const name of ["/proc/self/fd/9", "/dev/fd/9"]) {
+      const open = trace(`exec 9<a/first; env ${name}`)
       expect([open.status, open.none], name).toEqual([0, null])
       expect(open.looks, name).toContain("a/shell")
     }
@@ -464,7 +470,11 @@ int main(int count, char **names) {
     copyFileSync(realpathSync("/bin/sh"), path.join(root, "a/shell"))
     chmodSync(path.join(root, "a/shell"), 0o111)
     // Nor can the paths of its own calls be read, so what it starts is not known either.
-    expect(trace("a/shell -c true").none).toBe([`${root}/a/shell`, "?"].map((file) => `starts a file by a program that the kernel does not name (${file})`).join("; "))
+    expect(trace("a/shell -c /bin/true").none).toBe([`${root}/a/shell`, "?"].map((file) => `starts a file by a program that the kernel does not name (${file})`).join("; "))
+  })
+
+  it.runIf(overlays && !(ownMounts && nestedMounts))("the rows that need mounts of a program without `bwrap`, or inside one of `bwrap`, are left out because AppArmor forbids them", () => {
+    expect(readFileSync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "utf8").trim()).toBe("1")
   })
 
   describe.runIf(overlays)("a program with mounts of its own", () => {
@@ -499,7 +509,7 @@ int main(int count, char **names) {
     })
 
     it("a new /proc says what the one here says, wherever it is", () => {
-      expect(behind("", "cat /proc/cpuinfo /proc/self/mountinfo /proc/sys/kernel/ostype > /dev/null").none).toBeNull()
+      expect(behind("", `${gnu("cat")} /proc/cpuinfo /proc/self/mountinfo /proc/sys/kernel/ostype > /dev/null`).none).toBeNull()
       expect(behind("", "cat /proc/loadavg").none).toContain("reads how busy the machine is (/proc/loadavg)")
       expect(behind("--proc /data", "cat /data/loadavg").none).toContain("reads how busy the machine is (/proc/loadavg)")
       const listing = "lists the processes of the machine"
@@ -511,7 +521,7 @@ int main(int count, char **names) {
 
     it("a file that is mounted over one of a process: found under its number, and no key under `/proc/self`, where nobody can say it", () => {
       const over = `--as-pid-1 --ro-bind ${root}/a/one.txt /proc/1/comm`
-      expect(behind(over, "cat /proc/1/comm")).toMatchObject({ stdout: "1\n", none: null, looks: expect.arrayContaining(["a/one.txt"]) })
+      expect(behind(over, `${gnu("cat")} /proc/1/comm`)).toMatchObject({ stdout: "1\n", none: null, looks: expect.arrayContaining(["a/one.txt"]) })
       expect(behind(over, "read -r x < /proc/self/comm; echo $x")).toMatchObject({ stdout: "1\n", none: expect.stringContaining("(/proc/self/comm)") })
     })
 
@@ -522,7 +532,7 @@ int main(int count, char **names) {
       expect(none).toBe("moves a folder of the repository; removes a file it did not write")
     })
 
-    it("no key: a program that enters the mounts of another one, and one that got an open folder from behind other mounts", () => {
+    it.runIf(ownMounts)("no key: a program that enters the mounts of another one, and one that got an open folder from behind other mounts", () => {
       expect(trace("unshare -rm nsenter --mount=/proc/self/ns/mnt true").none).toContain("whose place here is not known (/)")
       writeFileSync(path.join(dir, "shared.c"), `#define _GNU_SOURCE
 #include <fcntl.h>
@@ -561,13 +571,13 @@ int main(void) {
       expect(none).toContain("whose place here is not known")
     })
 
-    it.each(["cat", "stat -L -c %s"])("no key: the same between two programs with mounts of their own: %s", (look) => {
+    it.runIf(ownMounts).each(["cat", "stat -L -c %s"])("no key: the same between two programs with mounts of their own: %s", (look) => {
       const { stderr, none } = trace(`unshare -rm sh -c 'unshare -m sh -c "mount --bind a b; exec 7<b/one.txt; echo \\$\\$ > $OWN/pid; exec sleep 1" & until grep -q . $OWN/pid 2>/dev/null; do sleep 0.01; done; ${look} /proc/$(cat $OWN/pid)/fd/7 > /dev/null; wait'`)
       expect(stderr).toBe("")
       expect(none).toContain("whose place here is not known")
     })
 
-    it("every link on the paths of a call that changes the mounts", () => {
+    it.runIf(ownMounts)("every link on the paths of a call that changes the mounts", () => {
       symlinkSync("../b", path.join(root, "a/link"))
       writeFileSync(path.join(dir, "links.c"), `#define _GNU_SOURCE
 #include <errno.h>
@@ -617,7 +627,7 @@ int main(int count, char **v) {
       }
     })
 
-    it("a path with `..` while another program renames a file: the kernel says that it has to be asked again", () => {
+    it.runIf(ownMounts)("a path with `..` while another program renames a file: the kernel says that it has to be asked again", () => {
       symlinkSync("../b", path.join(root, "a/link"))
       writeFileSync(path.join(dir, "busy.c"), `#include <stdio.h>
 #include <time.h>
@@ -650,7 +660,7 @@ int main(void) {
       expect(looks).toEqual(expect.arrayContaining(["a/link", "b/three.txt"]))
     }, 60_000)
 
-    it("no key: a call that mounts on a place that nobody can name, since it tells whether something is there", () => {
+    it.runIf(ownMounts)("no key: a call that mounts on a place that nobody can name, since it tells whether something is there", () => {
       put("a/deep/one.txt", "")
       writeFileSync(path.join(dir, "only.c"), `#include <stdio.h>
 #include <sys/mount.h>
@@ -691,13 +701,14 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
 
     it("paths from the current folder and from an open one, after a relative `chdir`", () => {
       put("a/deep/x", "deep\n")
-      const { looks, none, stdout } = behind(`--ro-bind ${root}/a /data --chdir /data`, "cd deep; cat x ../one.txt; cd /data; find deep -name x -size +0 | wc -l")
+      const { looks, none, stdout } = behind(`--ro-bind ${root}/a /data --chdir /data`, `cd deep; ${gnu("cat")} x ../one.txt; cd /data; find deep -name x -size +0 | ${gnu("wc")} -l`)
       expect(stdout).toBe("deep\n1\n1\n")
       expect(looks).toEqual(expect.arrayContaining(["a/deep", "a/deep/x", "a/one.txt"]))
-      expect(none).toBeNull()
+      // The `find` of Ubuntu asks for the kind of the file system. What counts here is that each place is known.
+      expect([null, "asks how full a disk is"]).toContain(none)
     })
 
-    it("a mount made later, by a program that is behind others already", () => {
+    it.runIf(nestedMounts)("a mount made later, by a program that is behind others already", () => {
       const { looks, none, stdout } = trace(`bwrap --dev-bind / / --ro-bind ${root}/a /tmp sh -c "cat /tmp/one.txt; bwrap --dev-bind / / --ro-bind ${root}/b /tmp cat /tmp/one.txt; cat /tmp/two.txt"`)
       expect(stdout).toBe("1\nthe other one\n2\n")
       expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "b/one.txt", "a/two.txt"]))
@@ -705,7 +716,7 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       expect(none).toBeNull()
     })
 
-    it("no key: a current folder that a mount has covered, and a mounted file that is gone", () => {
+    it.runIf(ownMounts)("no key: a current folder that a mount has covered, and a mounted file that is gone", () => {
       const covered = trace(`unshare -rm sh -c 'cd a; mount --bind ${root}/b ${root}/a; cat one.txt; cat ${root}/a/one.txt'`)
       expect(covered.stdout).toBe("1\nthe other one\n")
       expect(covered.none).toContain("looks behind mounts at a file whose place here is not known")
@@ -727,13 +738,13 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       }
     })
 
-    it("no key: a file system that is not known, as an overlay", () => {
+    it.runIf(ownMounts)("no key: a file system that is not known, as an overlay", () => {
       const { stdout, none } = trace(`unshare -rm sh -c 'mount -t tmpfs none /mnt; mkdir /mnt/up /mnt/work /mnt/all; mount -t overlay none -o lowerdir=${root}/a,upperdir=/mnt/up,workdir=/mnt/work /mnt/all && cat /mnt/all/one.txt'`)
       if (stdout !== "") expect([stdout, none]).toEqual(["1\n", expect.stringContaining("(/mnt/all/one.txt)")])
       else expect(none).not.toBeUndefined()
     })
 
-    it("of two names of one file, the one that was used, also where another mount shows the other one at its path", () => {
+    it.runIf(nestedMounts)("of two names of one file, the one that was used, also where another mount shows the other one at its path", () => {
       for (const twin of ["a/twin", "b/twin"]) runCommand("ln", ["a/one.txt", twin], { cwd: root })
       const log = path.join(dir, "log")
       // The tracer has mounts of its own here: `a` is at /mnt, and at its path is `b`. The tree is `/mnt/a` and more for the program.
@@ -745,14 +756,14 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       expect(inTree(looks)).toEqual([])
     })
 
-    it("of several places of one file, the one in the worktree", () => {
+    it.runIf(nestedMounts)("of several places of one file, the one in the worktree", () => {
       const log = path.join(dir, "log")
       const run = runCommand("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/dev/shm", "--bind", root, "/dev/shm/x", tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", path.join(root, "a"), "/tmp", "cat", "/tmp/one.txt"], { cwd: root, env: { PATH: "/usr/bin:/bin" } })
       expect(run.stdout).toBe("1\n")
       expect(readLog(readFileSync(log), { root }).looks).toContain("a/one.txt")
     })
 
-    it("a folder on the path where a tmpfs was before", () => {
+    it.runIf(ownMounts)("a folder on the path where a tmpfs was before", () => {
       // The kernel gives a mount the number of one that is gone, when no other mount of the machine took it first. So there are many tries.
       const files = Array.from({ length: 30 }, (_, i) => `a/${i}.txt`)
       put(files[0]!, "x\n")
@@ -800,7 +811,8 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
     it("a program that is killed while it looks: what it was not told is no input", () => {
       // Killed at 60 moments: at the entry and at the exit of a call, and while `bwrap` makes its mounts.
       // On a busy machine none of them may get as far as the first look, so there are longer ones, until one says that it has looked.
-      const killed = (after: string) => `timeout -s KILL ${after} bwrap --unshare-all ${SYSTEM} --ro-bind a /data sh -c 'while :; do test -e /data/none; echo looked; done'`
+      // (The `timeout` of uutils ends `bwrap` alone, and the loop behind it goes on.)
+      const killed = (after: string) => `${gnu("timeout")} -s KILL ${after} bwrap --unshare-all ${SYSTEM} --ro-bind a /data sh -c 'while :; do test -e /data/none; echo looked; done'`
       const { looks, none } = trace(`for i in 1 2 3 4 5 6; do for j in 0 1 2 3 4 5 6 7 8 9; do ${killed("0.0$i$j")} > /dev/null; done; done; for s in 0.1 0.4 2 10 30; do ${killed("$s")} | grep -q looked && break; done; test -e a/one.txt`, { limitMs: 55_000 })
       expect(none).toBeNull()
       // One by one, so that a red run names the one that is missing.
@@ -813,7 +825,7 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       chmodSync(path.join(root, "a/shell"), 0o755)
       put("a/near", "#!/data/shell\n", 0o755)
       for (const own of ["self", "thread-self"]) {
-        const { status, looks, none } = behind(`--ro-bind ${root}/a /data`, `exec 40</data/near; env /proc/${own}/fd/40`)
+        const { status, looks, none } = behind(`--ro-bind ${root}/a /data`, `exec 9</data/near; env /proc/${own}/fd/9`)
         expect([status, none], own).toEqual([0, null])
         expect(looks, own).toContain("a/shell")
       }

@@ -12,6 +12,7 @@ import { runCommand } from "../../../tests/support/run-command.mjs"
  * cannot refute an entry that says nobody writes them, and the report names the file. */
 
 const execPath = (process as unknown as { execPath: string }).execPath
+const IS_NODE_22 = (process as unknown as { versions: { node: string } }).versions.node.startsWith("22.")
 const FILES = {
   "package.json": "{}",
   // Node reads `export` in them and takes them for ES modules.
@@ -25,7 +26,10 @@ const FILES = {
   "late.ts": `export const f = async (): Promise<number> => (await import("./b.ts")).b + 1\n`,
   "unused.ts": "export const u: number = 1\n",
   // `require` of a file that states no form: the one that writes `export` runs as an ES module, the other as a CommonJS module.
-  "by-require.ts": `import { q } from "./asks.cts"\nimport { createRequire } from "node:module"\nexport const f = (): number => q + createRequire(import.meta.url)("./late-es.ts").y - 2\n`,
+  "by-require.ts": `import { createRequire } from "node:module"\nconst { q } = createRequire(import.meta.url)("./asks.cts")\nexport const f = (): number => q + createRequire(import.meta.url)("./late-es.ts").y - 2\n`,
+  // The same, where an ES module imports the file that asks.
+  "by-import.ts": `import { q } from "./asks-one.cts"\nexport const f = (): number => q + 1\n`,
+  "asks-one.cts": "exports.q = require('./es.ts').x\n",
   "asks.cts": "exports.q = require('./es.ts').x + require('./es-js.js').z + require('./typed-cjs.ts').v + require('./d.js').d - 2\nrequire('./own-require.js')\nrequire('./es/plain.js')\nrequire('./es/plain.ts')\ntry { require('./typed/no-es.js') } catch {}\n",
   "es.ts": "export const x: number = 1\n",
   "es-js.js": "#!/usr/bin/env node\nexport const z = 1\n",
@@ -77,6 +81,12 @@ describe("the files that Node runs as ES modules though TypeScript does not (T-P
     expect(report.verdict).toBe("pass")
     expect(report.ranAsEs).toEqual(["by-require.ts", "es-js.js", "es.ts", "es/plain.js", "es/plain.ts", "late-es.ts", "own-require.js"])
     expect(report).not.toHaveProperty("mayHaveRunAsEs")
+  })
+  it("one that is asked for in a file that an ES module imports is named, and Node 22 does not start such a program", async () => {
+    const report = await drt(["by-import.ts"], all())
+    // Node 22 fails in its own loader: `require` of an ES module in a CommonJS file of TypeScript, when `import` loaded that file.
+    if (IS_NODE_22) expect([report.verdict, report.divergences]).toEqual(["fail", []])
+    else expect([report.verdict, report.ranAsEs]).toEqual(["pass", ["by-import.ts", "es.ts"]])
   })
   it("on a Node that does not say the form, each file that the caller names may have run as an ES module", async () => {
     writeFileSync(join(dir, "no-hooks.cjs"), 'delete require("node:module").registerHooks\n')
