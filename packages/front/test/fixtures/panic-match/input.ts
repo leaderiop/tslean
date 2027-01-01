@@ -1,4 +1,4 @@
-import { Match } from "effect"
+import { Brand, Match } from "effect"
 
 // T-P6-825: each question that a `Match` asks the checker, for the panic sweep. A lost answer must refuse the function, and never give it another arm.
 type Tree = { readonly _tag: "Leaf"; readonly n: number } | { readonly _tag: "Node"; readonly left: Tree; readonly right: Tree }
@@ -48,3 +48,9 @@ changing = ["x", "z"]
 export const ofLoose = (one: Loose): number => Match.value(one).pipe(Match.tagsExhaustive({ Leaf: () => 1 }))
 export const ofChanging = (word: Word): number => Match.value(word).pipe(Match.whenOr(...changing, () => 1), Match.when("y", () => 2), Match.exhaustive)
 export const ofMore: (word: "x" | "y") => number = Match.type<Word>().pipe(Match.whenOr("x", "z", () => 1), Match.when("y", () => 2), Match.exhaustive)
+
+// T-P6-827: the function that gives a text its brand, as a constant, handed on and as the type of a parameter.
+type Role = string & Brand.Brand<"Role">
+export const makeRole = Brand.nominal<Role>()
+export const roles = (texts: readonly string[]): readonly Role[] => texts.map(makeRole)
+export const given = (make: Brand.Constructor<Role>, text: string): Role => make(text)

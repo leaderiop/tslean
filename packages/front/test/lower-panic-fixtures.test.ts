@@ -86,10 +86,12 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
   }, 300_000)
 
   // The sweep takes samples; here every read of each question is one run, and each question fails again and again in one more.
-  it.skipIf(NARROWED)("a panic at any question about a `Match` refuses the function, and gives it no other arm (T-P6-825)", async () => {
+  it.skipIf(NARROWED)("a panic at any question about a `Match` or the constructor of a brand refuses the function, and gives it no other body (T-P6-825, T-P6-827)", async () => {
     const target = { fixture: "panic-match" }
     const base = await run(target, undefined, true)
-    const ofMatch = (at: string): boolean => /^src\/adapters\/effect-match(?:-place)?\.ts:/.test(at)
+    const brands = sites().filter(({ id }) => id.startsWith("src/types/structural.ts|const [brand,")).map(({ at }) => at)
+    expect(brands).toHaveLength(1)
+    const ofMatch = (at: string): boolean => /^src\/adapters\/effect-match(?:-place)?\.ts:/.test(at) || brands.includes(at)
     const reads = base.keys.flatMap((key, at) => (ofMatch(consumerOf(key)) ? [{ at, line: consumerOf(key) }] : []))
     const lines = new Set(reads.map(({ line }) => line))
     expect(lines).toEqual(new Set(sites().map(({ at }) => at).filter(ofMatch)))
