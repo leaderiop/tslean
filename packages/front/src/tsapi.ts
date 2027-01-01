@@ -454,6 +454,12 @@ const lacksOne = (answer: readonly unknown[] | undefined): boolean => answer ===
 const isEmpty = (answer: readonly unknown[]): boolean => answer.length === 0 || lacksOne(answer)
 /** Of one that has nothing to say of some programs, and does not say when. */
 const MAY_BE_NONE = (): boolean => false
+/** One answer for each of `all`, in one request (`together`). Where the number is another, nobody can say which one has none, so then each is asked alone. */
+function oneForEach<Q, A>(all: readonly Q[], together: (all: readonly Q[]) => readonly A[], alone: (one: Q) => A): readonly A[] {
+  const answers = together(all)
+  return answers.length === all.length ? answers : all.map(alone)
+}
+
 /** What the checker answers when it has nothing: for the probe. */
 const noneOf = <A>(fallback: A): A => (Array.isArray(fallback) ? fallback.map(() => undefined) : undefined) as A
 
@@ -727,11 +733,6 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return undefined
   }
   const typeAtNode = (node: Node): Type | undefined => pastEmptyTuple(() => checker.getTypeAtLocation([node])[0], emptyTupleType)
-  /** One answer for each of `nodes`, in one request (`together`). Where the number is another, nobody can say which node has none, so then each is asked alone. */
-  const oneForEach = <A>(nodes: readonly Node[], together: (nodes: readonly Node[]) => readonly A[], alone: (node: Node) => A): readonly A[] => {
-    const answers = together(nodes)
-    return answers.length === nodes.length ? answers : nodes.map(alone)
-  }
   /** The parts of a type one of which may be the type of an empty tuple literal: those of the widened type, the type of a variable
    * the value initialises, whose empty tuple is no copy. */
   const partsOf = <A>(type: Type, read: (type: Type) => A): A =>
@@ -1346,11 +1347,11 @@ function openedProject(project: Project): OpenedProject {
     program: project.program,
     adapter: checkerAdapter(project.checker),
     rootFiles: project.rootFiles,
-    symbolsAtPlaces: (fileName, positions) => (positions.length === 0 ? [] : contain(() => project.checker.getSymbolAtPosition(fileName, positions), undefined, isNone))?.map((symbol) => wrapSymbol(symbol)),
+    symbolsAtPlaces: (fileName, positions) => (positions.length === 0 ? [] : contain(() => oneForEach(positions, (all) => project.checker.getSymbolAtPosition(fileName, all), (one) => project.checker.getSymbolAtPosition(fileName, [one])[0]), undefined, isNone))?.map((symbol) => wrapSymbol(symbol)),
     importTargets(fileName, file = project.program.getSourceFile(fileName)) {
       if (file === undefined) return undefined
       const imports = [...file.imports]
-      const symbols = imports.length === 0 ? [] : project.checker.getSymbolAtLocation(imports)
+      const symbols = imports.length === 0 ? [] : oneForEach(imports, (all) => project.checker.getSymbolAtLocation(all), (one) => project.checker.getSymbolAtLocation([one])[0])
       return imports.map((node, index): ImportTarget => {
         const written = writtenAs(node)
         // The checker gives a plain `require("./a.cjs")` no symbol. Its type does not name the file either: a.cjs can hand on another module.

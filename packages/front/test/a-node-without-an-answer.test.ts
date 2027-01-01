@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { startCheckersWith } from "../src/tsapi.ts"
+import { startCheckersWith, withApi } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -59,7 +59,12 @@ beforeAll(async () => {
   await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
   startCheckersWith(undefined)
   const own = METHODS.map((method) => [method, checkers![method]!] as const)
-  restore = () => own.forEach(([method, answer]) => (checkers![method] = answer))
+  const atPlaces = checkers!["getSymbolAtPosition"]!
+  restore = () => [...own, ["getSymbolAtPosition", atPlaces] as const].forEach(([method, answer]) => (checkers![method] = answer))
+  checkers!["getSymbolAtPosition"] = function (this: unknown, file, places) {
+    const given = atPlaces.call(this, file, places) as readonly unknown[]
+    return isShort && given.length > 1 ? given.slice(0, 1) : given
+  }
   for (const [method, answer] of own) {
     checkers![method] = function (this: unknown, at, ...rest) {
       const isSilent = (node: Node): boolean => {
@@ -119,4 +124,25 @@ it("an answer for fewer nodes than were asked hides no value of type `any` and n
   const whole = await found(false)
   expect(whole.filter((one) => one.startsWith("a:trust-"))).not.toEqual([])
   expect(await found(true)).toEqual(whole)
+}, 60_000)
+
+// What an import leads to decides whether Node loads the same file (T-P6-860); the symbols at places, whether a package means the same without the project.
+it("an answer for fewer imports or fewer places than were asked leaves none without its file", () => {
+  const text = 'import { a } from "./a.js"\nimport { b } from "./b.js"\nexport const c = a + b'
+  const dir = write("short imports", { "input.ts": text, "a.ts": "export const a = 1", "b.ts": "export const b = 2" })
+  const input = join(dir, "input.ts")
+  const found = (short: boolean) => {
+    isShort = short
+    try {
+      return withApi(dir, (session) => {
+        const { adapter, importTargets, symbolsAtPlaces } = session.openProject(join(dir, "tsconfig.json"))!
+        return [importTargets(input)!.map(({ target }) => target), symbolsAtPlaces(input, ['"./a', '"./b'].map((name) => text.indexOf(name)))!.map((symbol) => symbol && adapter.declarationPaths(symbol))]
+      })
+    } finally {
+      isShort = false
+    }
+  }
+  const files = [join(dir, "a.ts"), join(dir, "b.ts")]
+  expect(found(false)).toEqual([files, files.map((file) => [file])])
+  expect(found(true)).toEqual(found(false))
 }, 60_000)
