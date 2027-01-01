@@ -10,7 +10,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * that assigns (the T-P0-41 review's fifth shape). Each now elaborates with the real Lean compiler, and every function
  * the model can run is `#guard`-evaluated to what Node prints for the same fixture
  * (`node --experimental-strip-types`, recorded in the T-P0-36 handoff). `ones` calls an opaque external (no facade
- * form accepts a zero-parameter `map` callback), so it is type-checked only. */
+ * form accepts a zero-parameter `flatMap` callback), so it is type-checked only. */
 
 const REL = "packages/front/test/fixtures/loud-emission-failures/input.ts"
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -78,7 +78,7 @@ describe("constructs that once extracted and then failed to elaborate (T-P0-36)"
     // Item 2: the thrown string is wrapped as the universal value.
     expect(body).toContain('throwJs (TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "neg"))')
     // Item 3: the lambda is a function of Unit, and the external's parameter is too.
-    expect(body).toMatch(/let callback_(\d+) ← TsLean\.External\.called xs \(fun \(\) => do[\s\S]*?External\.ext_es_Array_prototype_map_[0-9a-f]{8} xs callback_\1\n/)
+    expect(body).toMatch(/let callback_(\d+) ← TsLean\.External\.called xs \(fun \(\) => do[\s\S]*?External\.ext_es_Array_prototype_flatMap_[0-9a-f]{8} xs callback_\1\n/)
     expect(externalsOf(mod)).toMatch(/\(p1 : \(Unit → TsLean\.JsResult ε TsLean\.JsNum\)\)/)
     // Item 4: the try's returns travel as loop control.
     expect(body).toContain("TsLean.Loop.Ctl.ret")

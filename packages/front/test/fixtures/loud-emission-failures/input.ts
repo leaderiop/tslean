@@ -23,7 +23,7 @@ export function neg(x: number): number {
 
 // Item 3: a zero-parameter callback passed to an opaque external (no facade form accepts it).
 export function ones(xs: number[]): number[] {
-  return xs.map(() => 1)
+  return xs.flatMap(() => 1)
 }
 
 // Item 4: a return inside a try body.

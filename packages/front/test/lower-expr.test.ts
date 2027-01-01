@@ -568,9 +568,9 @@ describe("lowerExpr refusals", () => {
       })
     })
 
-    it("a comparator declaring one parameter is not the `sort(cmp)` form: the opaque external, receiver kept (the old shape rule)", async () => {
+    it("a comparator declaring one parameter is the `sort(cmp)` form: it ignores the other element, as one of two parameters can (T-P6-261)", async () => {
       await exprFixture(({ lowerByName }) => {
-        expect(asExpr(lowerByName("sortOneParam"))).toMatchObject({ k: "extCall", ext: "x:es/Array#prototype.sort", receiver: { k: "var" } })
+        expect(asExpr(lowerByName("sortOneParam"))).toMatchObject({ k: "libCall", model: "lib:es/Array#prototype.sort", form: "Array.sort:cmp", receiver: { k: "var" } })
       })
     })
 

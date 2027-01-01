@@ -106,13 +106,15 @@ describe("T-P0-30 front-end", () => {
     })
 
     // An optional index is `number | undefined`, not the index the row passes.
-    it.each(["mapOptional", "mapNone"])(
-      "%s is the opaque external, never the one-argument form",
-      (name) => {
-        expect(status(name)?.status).toBe("extracted")
-        expect(calls(name)).toEqual(["x:es/Array#prototype.map"])
-      },
-    )
+    it("mapOptional is the opaque external, never the one-argument form", () => {
+      expect(status("mapOptional")?.status).toBe("extracted")
+      expect(calls("mapOptional")).toEqual(["x:es/Array#prototype.map"])
+    })
+
+    it("mapNone is the one-argument form: JavaScript drops the element that the function does not declare (T-P6-261)", () => {
+      expect(status("mapNone")?.status).toBe("extracted")
+      expect(calls("mapNone")).toEqual(["lib:es/Array#prototype.map"])
+    })
 
     // A function declared with a rest parameter is one flagged list parameter (`tsir/0.6`, T-CHK-25): `xs.map(restArgs)` extracts, with the
     // function type carrying the flag. `restArgs(...a: number[])` is ill-typed against `map`'s (value, index, array) callback (the array

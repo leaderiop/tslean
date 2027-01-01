@@ -61,7 +61,7 @@ describe("the constructs of T-P0-36 extract (none is refused)", () => {
       { k: "return", value: { k: "var", ref: "l:x" } },
     ])
     // Item 3: an opaque external call whose argument is a lambda of no parameter, typed as a function of none.
-    expect(mod.externals.map((e) => e.id)).toEqual(["x:es/Array#prototype.map"])
+    expect(mod.externals.map((e) => e.id)).toEqual(["x:es/Array#prototype.flatMap"])
     const ones = (mod.functions.find((f) => f.name === "ones") as TsirFunction).body[0] as unknown as { value: { k: string; args: { k: string; params: unknown[]; type: { k: string; params: unknown[] } }[] } }
     expect(ones.value.k).toBe("extCall")
     expect(ones.value.args.map((a) => [a.k, a.params.length, a.type.k, a.type.params.length])).toEqual([["lambda", 0, "fn", 0]])
