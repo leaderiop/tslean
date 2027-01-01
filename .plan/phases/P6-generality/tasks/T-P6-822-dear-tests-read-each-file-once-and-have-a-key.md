@@ -1,6 +1,6 @@
 ---
 id: T-P6-822
-title: "Dear tests read each file once, and have a key where the machine cannot change their result"
+title: "Dear tests look at each file once"
 phase: P6
 lane: process
 status: claimed
@@ -14,22 +14,19 @@ touches:
   - "stryker.config.vitest.mjs"
   - "tests/stryker-lean-skip.test.ts"
   - "tests/translate-front-free-guard.test.ts"
-  - "tests/recorded-tsir-faults.test.ts"
-  - "scripts/lib/declared-inputs.mjs"
-  - "tests/declared-inputs.test.ts"
 kpis: []
 adrs: []
 evidence: []
 ccr: null
 ---
 
-# T-P6-822 — Dear tests read each file once, and have a key where the machine cannot change their result
+# T-P6-822 — Dear tests look at each file once
 
-> **Filed 2027-01-01 under PROTOCOL §16** (O3) by a091-successor-2, on the order of the coordinator. Reviewer: a868d9042a7000864. Part 1 lands alone; part 2 follows.
+> **Filed 2027-01-01 under PROTOCOL §16** (O3) by a091-successor-2, on the order of the coordinator. Reviewer: a868d9042a7000864. The keys, its second part until 2027-01-01T11:30Z, are T-P6-823.
 
 ## Goal
 
-The dear tests without a key cost only what their rows need, and run again only when something changed that can change their result.
+The dear tests that walk over the imports of other tests cost only what their rows need.
 
 ## Why
 
@@ -38,22 +35,16 @@ In 24 hours 2,481 runs of test files without a key took about 178,000 s. `stryke
 ## Plan
 
 1. `stryker.config.vitest.mjs` walks the imports of the spawning tests only when asked, for one package, and looks at each file once. `translate-front-free-guard` does so too. The run that `stryker-lean-skip` starts has settings of its own.
-2. A key for `recorded-tsir-faults` and the `helper-ends` of the CLI, by a waiver only where the program that asks is named and a row shows that two different answers give the same result.
-3. `lean-wall` and `lean-wall-reach` are about safety. Their result depends on the machine: kernel, the program of the wall, limits. These belong in the key, or the file keeps running each time. If a fuller disk can turn a row red, there is no waiver. On the branch of T-P6-575, or after it has landed.
 
 No row is dropped, and no limit is raised.
 
 ## Acceptance
 
 - [ ] `stryker-lean-skip` and `translate-front-free-guard`: time under the tracer before and after; rows that count the looks and compare the sets with those of a walk for each test alone
-- [ ] Each waiver: the program that asks, and a row with two answers
-- [ ] The two tests of the wall: what of the machine is in their key, or why they keep running
-- [ ] Price a day before and after, in the handoff
-- [ ] A second count three days after the landing
 
 ## Handoff log
 
-### 2027-01-01T11:28Z · a091-successor-2 · part 1, to review
+### 2027-01-01T11:28Z · a091-successor-2 · to review
 - **Did:** the walk over the imports looks at each file once for a package, and only when asked. Before, each of the spawning tests walked alone when the settings were loaded, in this process and in each run that the test starts. The front-free guard has the same repair.
 - **Branch:** tsl/O3-stryker-lean-skip.
 - **Time under the tracer, at a load of 30 to 60:** `stryker-lean-skip` 165 s before, 14 s after, with one row more. The guard: 55 s, the median of the day, before; 2.5 to 5 s after.
