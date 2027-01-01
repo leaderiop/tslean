@@ -52,7 +52,8 @@ def claimOf (x : Expr) : MetaM Expr := do
 def never (axiomsOf : Name → CoreM (Array Name)) (x : Expr) : MetaM Bool := do
   let claim ← claimOf x
   let saved ← Meta.saveState
-  let found ← tryCatchRuntimeEx
+  -- Nothing of the statement is in reach: the claim has all that it speaks of, and the tactic looks at each variable around it.
+  let found ← withLCtx {} {} <| tryCatchRuntimeEx
     (do
       let proof ← mkFreshExprMVar claim
       let (given, goal) ← proof.mvarId!.intros

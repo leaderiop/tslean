@@ -11,7 +11,8 @@ import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
 await sharedLean("TsLean", "TsLeanJudge")
 
-/* T-P6-848: what `verify` says of the premises of a theorem. Every theorem below is true in Lean and PROVEN. One `verify --project` run answers all. */
+/* T-P6-848: what `verify` says of the premises of a theorem. Every theorem below is true in Lean and PROVEN; the
+ * only finding of the audits is `unproved`, a decision without a proof. One `verify --project` run answers all. */
 
 removeScratch()
 
@@ -45,13 +46,13 @@ type Row = { readonly lean: string; readonly never?: { readonly binder: string; 
 const ROWS: Readonly<Record<string, Row>> = {
   long_text: { lean: `(h : ${LONG}) : True := trivial` },
   long_definition: { lean: "(h : Long) : True := trivial" },
-  long_premise: { lean: "(a b c d e f : Nat) (h : a + b + c + d + e + f = 0 ∧ a + b + c + d + e = 0 ∧ a + b + c + d = 0 ∧ a + b + c = 0 ∧ a + b = 0) : True := trivial" },
+  long_premise: { lean: "(a b c d e f g : Nat) (h : a + b + c + d + e + f + g = 0 ∧ a + b + c + d + e + f = 0 ∧ a + b + c + d + e = 0 ∧ a + b + c + d = 0 ∧ a + b + c = 0 ∧ a + b = 0) : True := trivial" },
   two_spaces: { lean: '(s : String) (h : s = "a  b") : True := trivial' },
   five_premises: { lean: "(n : Nat) (a : n < 5) (b : n < 6) (c : n < 7) (d : n < 8) (e : n < 9) : n < 9 := e" },
   // Nobody can give the input or the premise.
   other_answer: { lean: "(h : three = pure (.int 4)) : three = pure (.int 5) := by cases h", never: { binder: "h", premise: true } },
   closed_and_false: { lean: "(n : Nat) (h : 2 + 2 = 5) : n = 0 := by contradiction", never: { binder: "h", premise: true } },
-  no_index: { lean: "(i : Fin 0) : i = i := rfl", never: { binder: "i", premise: false } },
+  index_of_none: { lean: "(i : Fin 0) : i = i := rfl", never: { binder: "i", premise: false } },
   index_behind_exists: { lean: "(h : ∃ i : Fin 0, i = i) : True := trivial", never: { binder: "h", premise: true } },
   empty_type: { lean: "(n : Nat) (x : Nobody) : n = n := rfl", never: { binder: "x", premise: false } },
   empty_field: { lean: "(x : Holder) : x = x := rfl", never: { binder: "x", premise: false } },
@@ -103,7 +104,7 @@ describe("a hypothesis that Lean prints over several lines", () => {
 
 describe("the row of a theorem", () => {
   it("writes short premises out, counts long ones, and says nothing where there is none", () => {
-    expect(rowOf("of_an_input")).toContain("Prm.of_an_input: PROVEN · under 1 premise: `n < 5` · rests on ")
+    expect(rowOf("of_an_input")).toContain("Prm.of_an_input: PROVEN (the run as a whole failed: the step audit failed for Prm.unproved) · under 1 premise: `n < 5` · rests on ")
     expect(rowOf("two_spaces")).toContain(' · under 1 premise: `s = "a  b"` · ')
     expect(of("long_premise").hypotheses[0]!.type).toContain("\n")
     expect(rowOf("long_premise")).toContain(" · under 1 premise: see the report · ")
@@ -131,7 +132,7 @@ describe("an input or a premise that never is there", () => {
   })
   it("is checked in a report that is read", () => {
     const broken = structuredClone(report)
-    broken.theorems.find((t) => t.name === "Prm.no_index")!.never = { binder: "i", type: "Fin 0", premise: "no" as unknown as boolean }
+    broken.theorems.find((t) => t.name === "Prm.index_of_none")!.never = { binder: "i", type: "Fin 0", premise: "no" as unknown as boolean }
     expect(validateReport(broken).join("\n")).toMatch(/never\.premise: not a boolean/)
   })
 })
