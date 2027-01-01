@@ -3,7 +3,7 @@ id: T-P6-346
 title: "A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: \"a\" } : { k: \"b\" }) }`) is refused TSL-E214"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T20:40Z
 size: M
@@ -71,9 +71,9 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 3. T-P6-274 changes the same function: order the two.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/tag-decided-in-order.test.ts packages/front/test/conditional-spread-of-literals.test.ts` → exit 0, red before the change, with Node-vs-Lean rows for the value and for which error is thrown
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/tag-decided-in-order.test.ts packages/front/test/conditional-spread-of-literals.test.ts` → exit 0, red before the change, with Node-vs-Lean rows for the value and for which error is thrown
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -102,3 +102,21 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 
 ### 2026-12-31T23:01Z · obj-O5 · touches: the seven refused literals of T-P6-462 that this task admits
 - `literal-at-a-union/refused.ts` held seven literals with a call in a source. The front end takes them now, so they move to `input.ts`, where the test compares them with Node.
+
+### 2027-01-01T02:17Z · obj-O5 · handoff
+- **Rule.** An object literal at a tagged union is one merge at the union where a source beside the conditional that decides the tag may fail. Each source is evaluated once, in the order of JavaScript, and each way through the conditionals makes the variant its tag names. Up to 64 ways.
+- **One place for the ways.** `packages/tsir/src/union-merge.ts`; the front end, the emission and the reference run ask it.
+- **Limits, all refused.** More than 64 ways; a side whose member the program does not fix; a written key at two types across the variants (TSL-E214, `twoTypes`); a value that may have another key of the variant (TSL-E305).
+- **Rows.** 36 functions at 8 arguments, equal to Node in Lean, with the first error where two may be thrown; a false claim of a tag is a model failure; one false module constant.
+- **Corrected by its own mutants.** The first run left 6 of 19 alive. Five needed rows: `tagFirst`, `twoValues`, `exact`, `claimedConstant`, and `hidden` in `refused.ts`. The sixth was a condition of mine in `held-types.ts` that refused true programs (`heldInside`, `heldMade`) and protected nothing; it is gone, and `claimedLater` holds what stays refused.
+- **Seven older rows changed, for you to judge.** `literal-at-a-union/refused.ts` (T-P6-462) held `callAfter`, `callBefore`, `testAfterRead`, `testOfAnother`, `armOfAnother`, `inItem` and `inField`, refused with TSL-E214 because a source calls. They are accepted now, so they moved to `input.ts`, where the test compares them with Node at four arguments. The recordings check found them; my earlier choice of tests had not.
+- **One recording of another fixture changed.** In `unsound-programs`, `h27s` has one of its two TSL-E305 less (T-P6-347). It stays refused.
+- **The check of the provenance files** (by the coordinator's word, in this slice). `scripts/check-fixture-provenance.mjs`, check-step `12-fixture-provenance`, among the quick checks of the gate. 331 older folders are in `scripts/fixtures-without-provenance.json`, which only gets shorter. `constants-of-a-type` named a source that is not there: repaired. T-P6-343's fixture has its file. No branch of today with a new fixture lacks one.
+- **Users.** 0 uses in qadi, the vendored libraries, `fixtures/apps` and `fixtures/corpus`.
+- **Mutants by hand:** 19 for both tasks. The first run left 6 alive: 5 are red with the new rows, the sixth was the needless condition. Two of the red ones ("one type", "slot constant") stop the front end with an internal error on a literal of `input.ts`, so the test finds no recording; I checked both directly.
+- **Whole suites.** `packages/front` on c5cb107ea: 384 files, 22691 tests. `packages/translate` on 91d68d94c: 453 files, 5837 tests. Both green. `packages/tsir` was green on 43fa165f4 (62 files, 2704 tests); its run on the joined source still waits for a slot, and its number follows in an entry of its own. `done` should wait for it.
+- **Between the two heads** the branch only took main in (T-P6-596, T-P6-356, T-P6-794, T-P6-797), so the front suite has not run whole with those. One conflict in `landing.ts`: main's text is taken whole. The recording of `unsound-programs` is made again.
+- **After 91d68d94c** one test commit, ab02a382e: the row `twoTypes`. Its test files are green again; the whole suites were not repeated for it.
+- **Checks on 91d68d94c, green:** types, test types, front hygiene, spec changes, goldens, corpus, guards (557 tests), gate readers, all recordings, the generality, translate and qadi censuses, Lean scenarios, panic and construct coverage (456 tests), and 170 tests in the changed test files with the four files of cli and drt that name a changed module.
+- **Left to the gate:** `packages/cli` and `packages/drt` whole, and `pnpm check`.
+- **Touches.** One stack for T-P6-346 and T-P6-347: each path is inside the touches of one of the two, so `--touches-diff` with one id names the files of the other.

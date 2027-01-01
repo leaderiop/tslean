@@ -3,7 +3,7 @@ id: T-P6-347
 title: "A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T20:40Z
 size: S
@@ -48,9 +48,9 @@ Refused `TSL-E305`: "the result field `ok` is neither declared by RecordN nor se
 2. Add to what overrides a source the fields that both sides of a later conditional give. A required field of a later spread is the same question: decide it here too, with its reason.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/field-of-both-sides.test.ts packages/translate/test/field-of-both-sides.test.ts` → exit 0, red before the change, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/field-of-both-sides.test.ts packages/translate/test/field-of-both-sides.test.ts` → exit 0, red before the change, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -58,3 +58,11 @@ Refused `TSL-E305`: "the result field `ok` is neither declared by RecordN nor se
 
 ### 2026-12-31T20:40Z · obj-O5 · claimed
 - One stack with T-P6-346. The program of "Why" is accepted since aea81cb17 (`alwaysWritten`), which no test of this task pins. Open is the second question: a required field of a later spread.
+
+### 2027-01-01T02:17Z · obj-O5 · handoff
+- **The example of the task was accepted already** (aea81cb17): a field that both sides of a conditional spread give counts as set.
+- **What was missing.** A required field of a later spread value counts as set too, except the fields of an `Error` that its spread does not copy (`message`, `cause`, `stack`).
+- **Stays refused (TSL-E305).** A field on one side only, behind a test, optional in the later value, or claimed.
+- **Rows.** 8 functions at 4 arguments, equal to Node in Lean; 8 refused.
+- **Users.** 0 uses in qadi, the vendored libraries, `fixtures/apps` and `fixtures/corpus`.
+- **Checks, whole suites, touches and what is left to the gate:** one stack with T-P6-346, one list for both; it is in the handoff of T-P6-346.
