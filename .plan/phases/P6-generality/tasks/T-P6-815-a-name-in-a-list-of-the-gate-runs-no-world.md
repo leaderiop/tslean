@@ -3,7 +3,7 @@ id: T-P6-815
 title: "A new name in a list of the gate runs only the tests that read the list"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T09:12Z
 size: S
@@ -60,3 +60,20 @@ The record of what a test read decides as before, with no exception.
 - [ ] The other files that change daily and that many tests read: changes a day times cost
 
 ## Handoff log
+
+### 2027-01-01T10:01Z · a091-successor-2 · handoff, to review
+- **Did:** `scripts/lib/gate-words.mjs` holds the functions and words of the gate that need none of its lists. `gate-rules.mjs` exports them as before, with the real lists as defaults. `gate-paths`, `gate-rebase`, `made-record` and the fake table of `tests/support/gate-world.ts` import the new file. Three rows about the real table moved to `tests/gate-table.test.ts`. Two rows about the worker counts of `vitest.config.ts` moved from `heavy-queue` to `vitest-projects`, for that file ran again at each new name in the lists of the config.
+- **Branch:** tsl/T-P6-815 at c7a8f97eb, on 0382def24 (the candidate of place 2, with T-P6-728). Before the join it stood on main; the traced runs below are from there.
+- **Each file that read the lists, by the list of its own record before and after.** Running time of its newest record before:
+  - Free: gate-together 1,062 s, gate-landed-before 866, gate-together-made 700, gate-main-moved 469, gate 189, gate-stages 132, gate-merge 63, run-check-known-failures 40, temporary-room 32, gate-again 12. made-record 100 s is free too.
+  - Free by its declaration, which was wrong at first: declared-inputs, 296 s. The run in the view was red, since one of its rows read the text of files that are only there. Repaired in 869893338; its run on the joined head is going on.
+  - Not free: gate-readers 27, run-generators 15, handed-over 32, long-run-options 11, ci-scope 10, check-dod-table 9, vitest-projects 9, required-tools 2, script-limits 0, and those that I did not run again: stryker-lean-skip 238, gates-on-the-repository 47, import-reader 46, gate-table 40, source-rows-guard 29, test-tree-purity 25, random-numbers 17, check-plan 16, affected-tests 12, check-step-10-adapter 10, test-variables 5, id-grammar-guard 1.
+  - Together: 4,582 s of running time before, 613 s after.
+- **gate-stages, gate-again and temporary-room run in every check all the same:** they read the disk or the load and have no declaration. This task changes nothing there.
+- **Trial:** one more name in `DATA_READERS`, and `test-record.mjs keys`: the records of gate, gate-landed-before, gate-main-moved, gate-merge, gate-together, gate-together-made, made-record and run-check-known-failures still count; those of gate-table, gate-readers and gates-on-the-repository do not.
+- **heavy-queue** under the tracer with the moved rows: `vitest.config.ts` is no input any more (353 inputs, 890 before).
+- **Mutations, each red in the new row of gate-table:** gate-rebase imports the lists; the fake table imports the lists; gate-words imports the lists.
+- **Not changed:** no row is lost, no check has another `when`, `reads` or command. `testsThatName` leaves the text of gate-words out as it does with the lists, since it names commands that it does not start; its imports count.
+- **Other such files** (commits a day from 12-28 to 12-31, tests that read it, their running time): `lower/module-init.ts` 22, 506, 27,300 s; `commands/verify.ts` 17, 99, 10,400 s; `scripts/lib/test-record.mjs` 15, 69, 9,600 s. All three are code that these tests run.
+- **Open:** on the joined head the types are green; the named tests, the static steps and gate-readers are running.
+- Evidence: c7a8f97eb
