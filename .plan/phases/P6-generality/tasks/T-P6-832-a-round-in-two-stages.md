@@ -29,6 +29,7 @@ touches:
   - "tests/heavy-guards.test.ts"
   - "tests/heavy-queue.test.ts"
   - ".plan/PROTOCOL.md"
+  - "scripts/lib/declared-inputs.mjs"
 kpis: []
 adrs: []
 evidence: []
