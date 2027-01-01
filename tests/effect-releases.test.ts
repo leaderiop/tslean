@@ -56,7 +56,15 @@ describe("effect-releases", () => {
 
   it("finds a row that both releases contradict", () => {
     const wrong = changed("Effect", { catch: (effect: unknown) => effect })
-    expect(names(compareReleases([wrong, wrong], { programs: 200 }).unknown)).toEqual(["a random effect"])
+    expect(names(compareReleases([wrong, wrong], { programs: 200 }).unknown)).toEqual(["Effect.catch hands on what it was given", "a random effect"])
+  })
+
+  it("finds a row that hands on another object than it was given, in one release and in both (T-P6-342)", () => {
+    const { Effect } = installed as { readonly Effect: any }
+    const copies = changed("Effect", { map: (effect: unknown, call: (value: unknown) => unknown) => Effect.map(effect, (value: any) => call(typeof value === "object" ? { ...value } : value)) })
+    for (const releases of [[installed, copies], [copies, copies]]) {
+      expect(names(compareReleases(releases, { programs: 0 }).unknown)).toContain("Effect.map hands on what it was given")
+    }
   })
 
   it("finds a schema that takes another value", () => {

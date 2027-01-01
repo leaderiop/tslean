@@ -402,6 +402,62 @@ export function causePrograms() {
   )
 }
 
+/** What a row hands to a function, or keeps as its result, is the object that it was given: a key that no type names is still there, which is
+ * what the front end judges at the flow sites of the rows (T-P6-342). `expected` is what each release has to say. */
+export function handedPrograms() {
+  const expected = "the same object, with what it had"
+  const values = {
+    "an object with a further key": () => ({ _tag: "A", n: 1, z: 60 }),
+    "a frozen object": () => Object.freeze({ _tag: "A", n: 1, z: 60 }),
+    "an instance": () => new (class {
+      _tag = "A"
+      n = 1
+      get z() {
+        return 60
+      }
+    })(),
+    "an object whose key is hidden": () => Object.defineProperty({ _tag: "A", n: 1 }, "z", { value: 60 }),
+    "a list with a further key": () => Object.assign([{ n: 1, z: 60 }], { _tag: "A", z: 60 }),
+  }
+  const rows = {
+    "succeed gives": (Effect, value) => Effect.succeed(value),
+    "fail gives": (Effect, value) => Effect.flip(Effect.fail(value)),
+    "sync gives": (Effect, value) => Effect.sync(() => value),
+    "gen gives": (Effect, value) => Effect.gen(function* () {
+      return yield* Effect.succeed(value)
+    }),
+    "map hands on": (Effect, value, see) => Effect.map(Effect.succeed(value), see),
+    "map gives": (Effect, value) => Effect.map(Effect.succeed(1), () => value),
+    "map fails with": (Effect, value) => Effect.flip(Effect.map(Effect.fail(value), () => 1)),
+    "flatMap hands on": (Effect, value, see) => Effect.flatMap(Effect.succeed(value), (given) => Effect.succeed(see(given))),
+    "flatMap gives": (Effect, value) => Effect.flatMap(Effect.succeed(1), () => Effect.succeed(value)),
+    "flatMap fails with": (Effect, value) => Effect.flip(Effect.flatMap(Effect.succeed(1), () => Effect.fail(value))),
+    "catch hands on": (Effect, value, see) => Effect.catch(Effect.fail(value), (given) => Effect.succeed(see(given))),
+    "catch lets through": (Effect, value) => Effect.catch(Effect.succeed(value), () => Effect.succeed(1)),
+    "catchTag hands on": (Effect, value, see) => Effect.catchTag(Effect.fail(value), "A", (given) => Effect.succeed(see(given))),
+    "catchTag lets through": (Effect, value) => Effect.flip(Effect.catchTag(Effect.fail(value), "B", () => Effect.succeed(1))),
+  }
+  const kept = (value) => shown([Reflect.ownKeys(value).map((key) => [String(key), value[key]]), value.z])
+  return Object.entries(rows).flatMap(([row, apply]) =>
+    Object.entries(values).map(([what, make]) => ({
+      name: `Effect.${row} what it was given`,
+      text: `Effect.${row} ${what}`,
+      expected,
+      isIn: () => true,
+      run: ({ Effect }) =>
+        tried(() => {
+          const [value, seen] = [make(), []]
+          const before = kept(value)
+          const end = Effect.runSync(apply(Effect, value, (given) => {
+            seen.push(given)
+            return given
+          }))
+          return [end, ...seen].every((each) => each === value) && kept(value) === before ? expected : `another value: ${shown(end)}`
+        }),
+    })),
+  )
+}
+
 // --- schemas ----------------------------------------------------------------
 
 const FIELD_NAMES = ["a", "b", "_tag", "0", "__proto__", "constructor"]

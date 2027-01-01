@@ -16,7 +16,7 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { below } from "../tests/support/random.ts"
-import { causePrograms, effectModel, effectProgram, effectRun, hardCalls, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
+import { causePrograms, effectModel, effectProgram, effectRun, handedPrograms, hardCalls, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
 
 const MODULES = ["Array", "Brand", "Cause", "Context", "Effect", "Function", "Option", "Record", "Result", "Schema", "SchemaGetter", "SchemaTransformation", "String", "Struct", "Tuple"]
 
@@ -52,7 +52,7 @@ export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
     if (isRight && answers[0] === answers[1]) return
     different.push({ name, text, answers })
   }
-  for (const call of [...hardCalls(), ...causePrograms()]) {
+  for (const call of [...hardCalls(), ...causePrograms(), ...handedPrograms()]) {
     names.add(call.name)
     if (!releases.every((release) => call.isIn(release))) {
       // The function of one release only: no program of ours may call it in the other.
@@ -61,8 +61,9 @@ export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
     }
     counts.calls++
     const answers = releases.map((release) => call.run(release))
+    if (call.expected !== undefined) compare(call.name, call.text, [...answers, call.expected], answers.every((answer) => answer === call.expected))
     // Why each of them throws is of no interest.
-    if (!answers.every((answer) => answer.startsWith("throws "))) compare(call.name, call.text, answers)
+    else if (!answers.every((answer) => answer.startsWith("throws "))) compare(call.name, call.text, answers)
   }
   const next = below(seed)
   for (let i = 0; i < programs; i++) {
