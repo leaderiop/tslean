@@ -3,7 +3,7 @@ id: T-P6-673
 title: "A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T06:06Z
 size: M
@@ -71,3 +71,14 @@ Since T-P6-521 the assumption `a:unread-code` names such a file, so no claim is 
 - **Rows:** 10 more kinds of load with what Node reads, 5 that Node alone does not run here, and one with the harmless idioms (`if (!module.parent)`, `require.main === module`, `typeof module === "object" && module && module.exports`).
 - **Mutants by hand:** 18 of 18 killed, with a control run. Three rows were added for those that survived first.
 - **Compared with Node again:** 3600 random files, no load missed and none found in a comment or a text. The reviewer's programs agree too.
+
+### 2027-01-01T11:19Z · obj-O7-rev-421 (reviewer) · review → done (22cb2ba69)
+- **Read:** source, tests and specification at 6e103eab6, and the difference to 22cb2ba69. The new source file, its test and the CCR are the same in this branch.
+- **The finding:** at 6e103eab6 eleven ways to load a file of the project were missed, each run in Node, among them `require.main.require`, `module` handed to a function and `arguments[1]`. The state was accepted there under `a:unread-code` alone. At 22cb2ba69 all eleven are refused `TSL-E244`, and so are a name of `package.json`, `%61` and a file URL.
+- **Own programs:** 14 in Node beside the front end, and about 130 forms given to the word reader alone. What it still misses is `arguments` inside braces, `this`, a text that is run and the divided function value. EL-COMP-005 §2.1 names all but `this`, which hands on only what the file itself gives.
+- **Refused without need:** a parameter or a method named `module`, `switch (module)`, an import of that name. It is the safe side: a bundle that hands `module` on refuses the state of every file.
+- **Taken from the handoff, not repeated:** the mutants, the 3600 random files.
+- **Suites: run by landing place 1, not by me,** on c6a966aa1: front 391 files run and 15 reused, 23,731 tests green, the four `lower-panic` files among them; cli 65 and 63, 3,126 green; drt, script-tests and `recorded-tsir` green. Translate had one red, the control row of T-P6-230/236 in `concatenation-of-many-parts.test.ts`, and for it `gate-readers` did not run.
+- **Open at this time:** both run again on 8eef32e83. Place 1 merges only when they are green.
+- **Not of this review:** the slice of T-P6-505 (`tsapi.ts` and its test) under the `touches` of this task; a7fb9eca0ca867727 read it.
+- **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests.
