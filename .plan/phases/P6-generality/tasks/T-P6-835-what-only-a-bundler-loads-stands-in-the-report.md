@@ -12,6 +12,7 @@ depends_on: [T-P6-826]
 human_gate: null
 touches:
   - "packages/front/src/imported-files.ts"
+  - "packages/front/src/lower/file-kind.ts"
   - "packages/front/src/project.ts"
   - "packages/front/test/imported-files.test.ts"
   - "packages/translate/test/recorded/**"
@@ -58,3 +59,10 @@ Accepted, with an entry in the report, as for `paths`; no refusal. `bundler` say
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T16:24Z · obj-O5 · one rule for every file in the wrong format, after the first review
+- **The rule:** the compiler writes a file in one format and Node reads it in the other. The reviewer found the neighbours of the first case: `module: commonjs` where package.json says `"type": "module"`, a `.cts` file under `preserve`, `import … = require(…)` in an ES module, and an import without an ending in a `.mts` file under `module: commonjs`. All stand in the entry now.
+- **Compared with Node:** 20 contents, three endings and three values of `type`, for each of five settings of `module`: none that Node does not load is silent, and none that it loads is named, but for one case: under `module: commonjs` the compiler leaves `export = k` and `export import x = require(…)` out of a `.mts` without a word, so Node loads a file whose export is not there.
+- **Kept and named in the specification:** an import that the compiler drops is named too, since Node's own type stripping keeps it (measured with 22 and 26).
+- **Open, not of this task:** JavaScript that is CommonJS by hand (`exports.a = 1`) in a folder of `"type": "module"`, for `nodenext` as well; `{"type": null}`, with which Node refuses the package.json; `fileKinds` calls a `.cts` under `preserve` CommonJS, which Node does too.
+- **Count:** of eleven projects (six of qadi, five from outside) only tempo has something new, its imports without an ending. Two recordings change, by the entry and the content hash alone.
