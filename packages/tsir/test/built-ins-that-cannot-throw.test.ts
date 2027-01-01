@@ -4,7 +4,7 @@ import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { typeTable } from "../src/decls.ts"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "../src/schema.ts"
 import { valueCodec } from "../src/value.ts"
-import { builtinCallThrows, builtinRow, catalogueRows, GLOBAL_OWNER, GREATEST_TEXT_LENGTH, type BuiltinRow, type TypeResolver } from "../src/builtins/index.ts"
+import { builtinCallThrows, builtinRow, catalogueRows, GLOBAL_OWNER, GREATEST_TEXT_LENGTH, NODE_22_LACKS, type BuiltinRow, type TypeResolver } from "../src/builtins/index.ts"
 
 /** T-P6-322: what each built-in can throw by itself is a fact of its catalogue row, read from ECMA-262. This file runs every
  * row that claims anything in Node: on the values the differential test generates at the types of the signature, and on
@@ -52,15 +52,11 @@ interface Outcome {
   /** The error says that a text is longer than the engine allows. */
   readonly tooLong?: true
 }
-/** The pinned Node is 22.22.0 (H-8). These members of the catalogue came later, so nothing can be run there. */
-const NODE = Number((process as unknown as { readonly versions: { readonly node: string } }).versions.node.split(".")[0])
-const NOT_IN_NODE_22: ReadonlySet<string> = new Set(["Math.f16round"])
 /** The user code of these tests throws this. */
 class Boom {}
 /** What Node does: the name of a built-in error, `user code` for anything else, or `null`. */
 function nodeOf(row: BuiltinRow, self: unknown, args: readonly unknown[]): Outcome {
   const { owner, member, placement } = row.ref
-  if (NODE < 24 && NOT_IN_NODE_22.has(`${owner}.${member}`)) return { thrown: null }
   const target = placement === "instance" ? self : owner === GLOBAL_OWNER ? globalThis : (globalThis as Record<string, unknown>)[owner]
   try {
     const found = (target as Record<string, unknown>)[member]
@@ -221,7 +217,7 @@ const rowsOf = (group: Group): BuiltinRow[] =>
 const keyOf = ({ ref }: Pick<BuiltinRow, "ref">): string => `${ref.owner} ${ref.placement} ${ref.member}`
 
 /** Every member of `Math` that has a row converts numbers, and the constants convert nothing. */
-const MATH: Group = { owner: "Math", placement: "static", members: [...new Set(["E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2 f16round".split(" "), catalogueRows().filter((row) => row.ref.owner === "Math").map((row) => row.ref.member)].flat())].join(" "), args: [[], [NUM], [NUM, NUM]] }
+const MATH: Group = { owner: "Math", placement: "static", members: [...new Set(["E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2".split(" "), catalogueRows().filter((row) => row.ref.owner === "Math" && row.facts.throws.k !== "always").map((row) => row.ref.member)].flat())].join(" "), args: [[], [NUM], [NUM, NUM]] }
 const ALL = [...GROUPS, MATH]
 
 describe("what a built-in can throw by itself (T-P6-322)", () => {
@@ -240,11 +236,10 @@ describe("what a built-in can throw by itself (T-P6-322)", () => {
     expect(claimed.filter((k) => !run.includes(k)), "claimed, not run").toEqual([])
   })
 
-  it("a member that the pinned Node does not have is missing in Node 22, and only there", () => {
-    for (const name of NOT_IN_NODE_22) {
-      const [owner, member] = name.split(".") as [string, string]
-      expect(member in ((globalThis as Record<string, unknown>)[owner] as object), name).toBe(NODE >= 24)
-    }
+  it("nothing is claimed of a built-in that Node 22 does not have (T-P6-830)", () => {
+    const claimed = catalogueRows().filter((row) => row.facts.throws.k !== "always").map(({ ref: { owner, member, placement } }) => (placement === "instance" ? `${owner}.prototype.${member}` : owner === GLOBAL_OWNER ? member : `${owner}.${member}`))
+    expect(claimed).toContain("Math.fround")
+    expect(claimed.filter((path) => NODE_22_LACKS.some((lacked) => path === lacked || path.startsWith(`${lacked}.`)))).toEqual([])
   })
 
   it.each(ALL.map((group) => [`${group.owner} ${group.placement} ${group.members}`, group] as const))("%s", (_name, group) => {

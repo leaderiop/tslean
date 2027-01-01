@@ -321,9 +321,9 @@ const THROWS: ReadonlyMap<string, ThrowRule> = (() => {
     ["BigInt", "instance", "valueOf", NEVER],
     ["BigInt", "static", "asIntN asUintN", digits(0, Number.MAX_SAFE_INTEGER)], // §7.1.22 ToIndex
     ["Boolean", "instance", "valueOf", NEVER],
-    // §21.3: these convert numbers. A member that is not named (`sumPrecise` runs an iterator) can throw anything.
+    // §21.3: these convert numbers. A member that is not named can throw anything: `sumPrecise` runs an iterator, and Node 22 has no `f16round` (`node-lacks.ts`).
     ["Math", "static", "E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2", NEVER],
-    ["Math", "static", "abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 f16round floor fround hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc", NEVER],
+    ["Math", "static", "abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 floor fround hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc", NEVER],
 
     // §23.1.3. A callback's throws are its own.
     ["Array", "instance", "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf keys lastIndexOf length map slice some toReversed toSpliced values", NEVER],

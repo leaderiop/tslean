@@ -354,6 +354,15 @@ Registered by T-P6-682 (CCR-EL-682). Emitted by `packages/front/src/lower/module
 Registered by T-P6-762 (CCR-EL-762). Emitted by `packages/front/src/silenced-errors.ts`, before every pass that believes the types. An error that ends the load of the file is `TSL-E013`, and it refuses the project. A file under `@ts-nocheck` is `TSL-E008`.
 Limit: an error in a member of a class refuses the whole file. Limit: a function without a `return` whose result type has `undefined`, `(n: number): number | undefined => {}`, is refused (TS2355) though Node gives a value of the type; `return undefined` is the way out. Each form is in `packages/front/test/silenced-type-errors.test.ts`, with what Node gives.
 
+## Built-in that Node 22 lacks (`TSL-E255`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E255` | module | The code of a declaration uses a built-in of the language that Node 22 does not have, which ts-lean supports, and Node 26 does: the call throws there, or a read gives `undefined`. It is refused in every project, whatever its `engines` say, as syntax is that Node 22 does not read (`TSL-E015`): one rule, and no project with two kinds of results. A use is a call, a read, `typeof`, a key that the source shows, `in`, or an element of a pattern; also through another name for the object, or through a constant that holds the built-in or a value made with it. The declaration of TypeScript decides, and not the name: a member `toHex` of an interface of the program is none. A type alone is no use. A declaration that is refused for another reason is told this one too. The list is `NODE_22_LACKS` (`packages/tsir/src/builtins/node-lacks.ts`), written by `scripts/node-lacks.mjs` from Node 22.12.0, 22.22.0 and 26.13.0. | `RegExp.escape(text)`; `const f = Math.f16round` | The message names what to write instead. |
+
+Registered by T-P6-830 (CCR-EL-843). Found by `Users.ofLacking` (`packages/front/src/lower/changed-built-in.ts`), before every pass that reads what a call can throw. Each entry that TypeScript declares, and each way to use one, has a row in `packages/front/test/node-lacks.test.ts`.
+Limit: `[Symbol.dispose]` of an iterator is declared for everything that can be disposed of, so it is not told apart; a key that is a symbol is refused anyway (`TSL-E102`).
+
 ## Nullish union block (`TSL-E123`)
 
 | Code | Block | Meaning | Example | Fix hint |

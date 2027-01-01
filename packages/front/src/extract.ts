@@ -16,7 +16,7 @@ import { refusedForLoaders } from "./lower/loads-the-project.ts"
 import { unreadCode, unreadCodeAssumptions } from "./lower/unread-code.ts"
 import { spanOf } from "./span.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
-import { builtInAssumptions, builtInWrites, runsOneOf, usersOf } from "./lower/changed-built-in.ts"
+import { builtInAssumptions, builtInWrites, runsOneOf, usersOf, usersOfLacking } from "./lower/changed-built-in.ts"
 import type { Writes } from "./lower/built-in-writes.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
 import { filesAssumption } from "./imported-files.ts"
@@ -184,6 +184,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const builtIns = builtInWrites(inputs)
       const placesOf = ({ changes, receiving: at, loading }: Pick<Writes, "changes" | "receiving" | "loading">): StatePlaces => ({ foreign: at.length === 0 ? undefined : { at, isRunBy: runsOneOf(inputs, changes) }, loading })
       refuseAfterLowering(program, outcomes, usersOf(program, inputs, builtIns.changes).map((use) => ({ ...use, code: "TSL-E244" as const })))
+      // And who uses one that Node 22 does not have (T-P6-830).
+      refuseAfterLowering(program, outcomes, usersOfLacking(program, inputs, outcomes.flatMap(({ decl, status, span }) => (status === "refused" && span !== undefined ? [{ decl, span }] : []))).map((use) => ({ ...use, code: "TSL-E255" as const })))
       // Before any pass that believes the types: what is said of a call, and of a function that is handed on, rests on them (T-P6-762).
       refuseAfterLowering(program, outcomes, silencedErrorRefusals(project, program, outcomes, options.repoRoot))
       refineThrowEffects(program)

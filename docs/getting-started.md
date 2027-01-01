@@ -10,6 +10,15 @@ You need:
 
 - [Node](https://nodejs.org) 22.12 or later. CI uses the version in
   [`.node-version`](../.node-version).
+  We compared Node 22.22.0 and 26.13.0 by running them. Of 22.12 we compared
+  the list of its built-ins, which is that of 22.22.0. What a report says is
+  about all of them, so a built-in that Node 22 does not have
+  (`Math.f16round`, `RegExp.escape`) is refused. We found one computation with
+  another value: the last digit of `**` and `Math.pow` can differ
+  (`10 ** -5` is `0.000009999999999999999` in Node 22). There Lean gives no
+  value; it has one only for whole powers that are exact. What depends on the
+  Unicode tables can differ too, such as `toUpperCase` of a few letters; Lean
+  gives no value for those either.
 - [pnpm](https://pnpm.io) 10.
 - [elan](https://github.com/leanprover/elan), the Lean version manager. You
   don't install Lean yourself: elan reads [`lean-toolchain`](../lean-toolchain)

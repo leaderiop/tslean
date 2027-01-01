@@ -34,6 +34,7 @@ export const REFUSAL_PROJECTS: Readonly<Record<string, RefusalProject>> = {
   "TSL-E015": { files: { "a.ts": "class Price {\n  accessor net = 1\n}\nexport const f = (): number => new Price().net\n" }, options: { target: "esnext" } },
   "TSL-E234": { files: { "a.ts": "export function f(o: { readonly a: number }): number { with (o) { return 1 } }\n" }, untyped: true },
   "TSL-E246": { files: { "a.ts": "export function f(xs: readonly number[]): number { return xs[0] }\n" }, options: { noUncheckedIndexedAccess: false } },
+  "TSL-E255": { files: { "a.ts": "export function f(text: string): string { return RegExp.escape(text) }\n" }, options: { lib: ["esnext"] } },
   "TSL-E248": { files: { "a.ts": `import { Session } from "node:inspector"\n${F}export const open = Session\n`, "n.d.ts": 'declare module "node:inspector" { export const Session: number }\n' }, also: ["TSL-E213"] },
   "TSL-E249": { files: { "a.ts": 'import { b } from "./b.ts"\nexport const a: number = b + 1\n', "b.ts": 'import { a } from "./a.ts"\nexport const b: number = a + 1\n' } },
   "TSL-E309": { files: { "a.ts": 'import { take } from "pkg"\nexport function f(xs: number[]): number { take(xs); return xs.length }\n', "node_modules/pkg/package.json": '{ "name": "pkg", "version": "1.0.0", "type": "module", "types": "i.d.ts", "main": "i.js" }', "node_modules/pkg/i.d.ts": "export declare function take(xs: number[]): number\n", "node_modules/pkg/i.js": "export const take = (xs) => xs.push(1)\n" } },

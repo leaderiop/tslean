@@ -311,6 +311,11 @@ export const CODES = {
     title: "A comment silences an error of TypeScript that says the types are wrong",
     hint: "Repair what TypeScript reports without the comment. What is said of the program rests on its types.",
   },
+  "TSL-E255": {
+    block: "module",
+    title: "A built-in that Node 22 does not have",
+    hint: "The message names what to write instead. ts-lean supports Node from 22.12 on, and refuses it whatever the project's `engines` say.",
+  },
   // The one ownership-block code the lowering itself produces (T-P0-30,
   // R-Capture): the rest of the block is produced by the ownership analyses,
   // which build their diagnostics from spec 008 directly (T-P3-08 wires them).

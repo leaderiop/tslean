@@ -176,7 +176,9 @@ uses `Int.tmod`, not Lean's Euclidean `%`/`Int.emod`; for example,
 Every special-value step of Number::exponentiate is exact and modeled exactly;
 only the last, implementation-approximated step is narrowed: exact safe-integer
 powers are an engine assumption, checked against Node rather than introduced as
-a Lean axiom. Unlike the planning draft, the
+a Lean axiom. What is not exact differs between engines: `10 ** -5` is
+`0.000009999999999999999` in Node 22.22.0 and `0.00001` in 26.13.0, and the model
+fails on both. Unlike the planning draft, the
 power row explicitly requires safe operands as well as a safe result, matching
 ADR-EL-008's checked-arithmetic boundary.
 

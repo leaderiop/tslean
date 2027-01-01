@@ -51,6 +51,9 @@ const ROWS: readonly Row[] = [
   { fn: "power", args: [2, NaN], node: NaN },
   { fn: "power", args: [1, NaN], node: NaN },
   { fn: "power", args: [NaN, 2], node: NaN },
+  // The last digit is the engine's: Node 22 answers 0.000009999999999999999 and Node 26 0.00001 (T-P6-830). The model gives neither.
+  { fn: "power", args: [10, -5], node: 10 ** -5, model: "nonIntegral" },
+  { fn: "power", args: [1e21, 6], node: 1e21 ** 6, model: "unsupported" },
   // an infinite base (steps 4-5) or exponent (steps 6-9)
   { fn: "power", args: [Infinity, -1], node: 0 },
   { fn: "power", args: [-Infinity, 3], node: -Infinity },

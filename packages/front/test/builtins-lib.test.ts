@@ -512,6 +512,7 @@ const PINNED_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fr
     BigInt: "toLocaleString toString",
     BigIntConstructor: "asIntN asUintN",
     JSON: "parse stringify",
+    Math: "f16round", // Node 22 does not have it (T-P6-830)
     Array: "reduce reduceRight toLocaleString with",
     ReadonlyArray: "reduce reduceRight toLocaleString with",
     ArrayConstructor: "from fromAsync new",

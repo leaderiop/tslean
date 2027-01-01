@@ -788,6 +788,16 @@ export function e254(width: bigint): string {
 }
 ```
 
+### TSL-E255: A built-in that Node 22 does not have
+
+Instead: The message names what to write instead. ts-lean supports Node from 22.12 on, and refuses it whatever the project's `engines` say.
+
+```ts
+// tsconfig.json: {"lib":["esnext"]}
+// a.ts
+export function f(text: string): string { return RegExp.escape(text) }
+```
+
 ### TSL-E260: A contract cannot be read
 
 Instead: Write `//@ requires <condition>`, `//@ ensures <condition on __result and the parameters>` or `//@ exact <parameter>`.
