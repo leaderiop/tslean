@@ -65,3 +65,6 @@ another-program.test.ts took 1,182 s in the gate of place 2 and 472 s at place 1
 - **Green on c59712de0:** the nine quick checks, `outcomes` (653 s), and 783 tests, lower-panic-fixtures among them.
 - **Still running:** the three pairs of measurements and the list of the ten files with the most writes. They are added here. The load was above 40 in every run so far.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T20:35Z · obj-O1 · the head on main
+4d2a9231f. Green on it: the nine quick checks, outcomes, and the lower-panic files with the other changed tests (1,127 rows).
