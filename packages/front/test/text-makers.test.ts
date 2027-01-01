@@ -299,7 +299,8 @@ async function find(programs: Readonly<Record<string, string>>, folder: string, 
 /** Runs the finder and Node over each program: its places, and the texts that it made. */
 async function both(programs: Readonly<Record<string, string>>, folder: string): Promise<{ readonly found: Found; readonly made: ReadonlyMap<string, readonly string[]> }> {
   const { at, names, found } = await find(programs, folder)
-  const script = `const out = []; for (let i = 0; i < ${names.length}; i++) out.push((await import(${JSON.stringify(pathToFileURL(at).href)} + "/p" + i + ".ts")).all.map(String)); console.log(JSON.stringify(out))`
+  // Node 22 has no `Promise.try`: there the rows run what the standard says of it (ECMA-262 §27.2.4.8).
+  const script = `Promise.try ??= function (f, ...args) { return new this((resolve, reject) => { try { resolve(f(...args)) } catch (e) { reject(e) } }) }; const out = []; for (let i = 0; i < ${names.length}; i++) out.push((await import(${JSON.stringify(pathToFileURL(at).href)} + "/p" + i + ".ts")).all.map(String)); console.log(JSON.stringify(out))`
   const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", script], { maxBuffer: 1 << 28 })
   if (stdout === "") throw new Error(stderr)
   const texts = JSON.parse(stdout) as readonly (readonly string[])[]
