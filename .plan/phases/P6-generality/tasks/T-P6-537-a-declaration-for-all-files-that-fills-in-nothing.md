@@ -3,7 +3,7 @@ id: T-P6-537
 title: "A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: "2026-12-31T11:32Z"
 size: S
@@ -74,12 +74,12 @@ T-P6-779 opens the packages a second time without the project. So nothing has to
 3. Look at the price: the rule reads the declaration files of packages. Measure the extraction of qadi before and after, and ask only where a member of a package was looked for.
 
 ## Acceptance criteria
-- [ ] The 12 programs of a868d9042a7000864 that fill something in stay refused (the rows of `packages/front/test/values-of-a-package.test.ts`)
-- [ ] Extracted, as without the declaration: `declare global { var x }` with a name of its own, a `global.d.ts` that only adds a type of its own, and the `routes.d.ts` that Next generates
-- [ ] New rows that stay refused: a package that asks for the declared `var` by `typeof globalThis extends { x: … }`, and one that asks by `keyof typeof globalThis`
-- [ ] The 15 calls of nextjs-newsroom are won back (153 to 138), with both counts in the handoff; ../qadi is only read
-- [ ] Where a declaration of the project decides which type of a package stands there, the method counts only if both programs have the same declaration with the same type; the report of each such row has the entry `a:unread-code`, whose words cover the case, and the row checks them (order of the coordinator)
-- [ ] The recordings with the new words are made by `scripts/gen-tsir-goldens.mjs`, `scripts/record-tsir.mjs --all` and `verify --gate --report`; check-step 72 and `record-tsir --check` are green
+- [x] The 12 programs of a868d9042a7000864 that fill something in stay refused (the rows of `packages/front/test/values-of-a-package.test.ts`)
+- [x] Extracted, as without the declaration: `declare global { var x }` with a name of its own, a `global.d.ts` that only adds a type of its own, and the `routes.d.ts` that Next generates
+- [x] New rows that stay refused: a package that asks for the declared `var` by `typeof globalThis extends { x: … }`, and one that asks by `keyof typeof globalThis`
+- [x] The 15 calls of nextjs-newsroom are won back (153 to 138), with both counts in the handoff; ../qadi is only read
+- [x] Where a declaration of the project decides which type of a package stands there, the method counts only if both programs have the same declaration with the same type; the report of each such row has the entry `a:unread-code`, whose words cover the case, and the row checks them (order of the coordinator)
+- [x] The recordings with the new words are made by `scripts/gen-tsir-goldens.mjs`, `scripts/record-tsir.mjs --all` and `verify --gate --report`; check-step 72 and `record-tsir --check` are green
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Observation, not part of this task
@@ -87,3 +87,20 @@ nextjs-newsroom as it stands is refused whole with `TSL-E007`, on main too: `all
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T01:09Z · obj-O6 · claimed → review
+- **Did**: a declaration of the project for all files no longer makes the methods of its packages unknown. Their types are read in the second program of T-P6-779, where the project declares nothing (`packages-alone.ts`). A member counts only if both programs find it at the same declarations and, if it is a method, with the same type (`typeInWords`). A type is written out by the places of its declarations, its type arguments and its signatures, never by a name. The rule is in EL-COMP-005 §2.1. In `module-init.ts` only `visibleCalls()` changed.
+- **What refuses, because it cannot be compared**: a conditional type, an indexed access, a substitution, a template or a string mapping that waits for a type parameter, every mapped type, `keyof T`, a default that has a type parameter in it, a type deeper than 100 or with more than 5,000 parts. The coordinator agreed that every mapped type stays refused: it costs no function.
+- **Limit**: a named type is compared by its declaration and its type arguments, not by its members (spec, §2.1).
+- **The case asked by name** (order of the coordinator): a declaration of the project decides which type of a package stands there, and both programs have the same declaration with the same type. The method counts, and the entry `a:unread-code` has a new sentence on it. The reviewer was asked about this case by name and agrees; the rows `WORD_OF_THE_PACKAGE` check the words.
+- **nextjs-newsroom** (a copy with `allowJs` false; ../qadi was only read): distinct lines on which such a call ends, counted as in the task, **153 before, 138 after**. As calls: 158 and 143. 27 extracted and 244 refused, before and after. One method is unknown because its type is not compared (`vi.mock`); no declaration falls by it. Measured before the last rebase and before the last repair.
+- **The price**: the comparison costs about 0.5 to 0.9 s in the core package of qadi (115 extracted, 509 refused and 246 calls, before and after). Only methods are compared by type, and an answer is kept. Same moment of measuring as above.
+- **Settings**: the second program takes over `target`, `lib`, `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`, found by the reviewer or after his finding; without them programs without any declaration were refused. He checked that these stay extracted: `target` ES2020, ES2021, ES2023, ES2024, ES2025 and ESNext without `lib`; `lib` with DOM.Iterable, ESNext.Array, ESNext.Disposable; `module` NodeNext, `moduleDetection: force`, `isolatedModules` with `verbatimModuleSyntax`, `resolveJsonModule`, `experimentalDecorators`, `erasableSyntaxOnly`, `stableTypeOrdering`. `strictBuiltinIteratorReturn: false` and `libReplacement` are refused for the project itself.
+- **Changed after the first approval (9ffa92ff0)**: how a named type is written, one condition in `writeAt`. An interface with a namespace or a function of its name was written like `typeof` that name, so a project could choose between the two and the program was `extracted`. I saw it while reading the surviving mutant `w-typeof`. My first repair (3a837abc1) was too wide; the reviewer found a class and a function inside a generic function wrongly accepted, and `Math` and `JSON` wrongly refused. Now a type stands for its declaration only if it is the declared type of its symbol, asked by the new query `declaredTypeOfSymbol` in `tsapi.ts`. He approved source and tests of 047723ac0. Rows for each of these cases. After it, tests only: `Loose`, a type with a member that cannot be compared. `package-types.ts` has one line in the form that T-P6-327 gave it, in place of my own form of the same repair.
+- **Hand mutants**: 46. The run of 45 on e1b1fa0fa killed 36. Of the 9 that survived, 6 are killed now, each by a row of its own or by the changed line: `w-makes`, `w-kind`, `w-keyof`, `w-seen`, `w-typeof`, `a-lib`. The new one, `w-declared` (`typeOfSymbol` in place of the new query), is killed by `Loose`. Three change no answer, by reading, and the reviewer agrees: `a-found` (the later comparison of declarations and types covers it), `p-asked` and `p-lost-second` (only the price: the packages are opened when nobody asks, or again for each look). The 36 were not run again on the last source.
+- **Generated files**: 8 goldens and 29 recordings differ from main only by the new sentence and the hash of the content. `drt --profile pr`: 8 hashes, no count; 44,407 cases, 0 divergences. `verify --gate`: verdict pass; the digest of the report has 285 bytes more. Made again on 2a0a92d80 (T-P6-356): 603 recordings are what the front end gives, and only 32a5cfbf… moved against the head before it. bf1192b49 has them.
+- **Whole suite of the changed package**: `front`, **22,834 of 22,834 tests, 384 files**, on 8182aa95d (base 50ae97391; record 9dd1a08fe7d09311, tree bb2578458d48d0ca). Source, tests and spec have the same patch on bf1192b49, by a comparison of the two diffs.
+- **On 91093cdb7, same patch**: eight related front test files, 1,212 of 1,212; `vitest-projects` and `gates-on-the-repository`. **On bf1192b49**: the quick checks documents, static-steps, guards, source-readers, source-rows and test-lists.
+- **Two reds of my own on the way**, found by the quick checks and repaired: a word in a comment that the hygiene check takes for code, and `global-declarations.test.ts` missing from `SPAWNING_TESTS`.
+- **Left to the gate of landing place 1**, started before the `done` by agreement with it and with the reviewer: whole `translate`, `cli` and `drt`, and the long generators 71-census-freshness, 88-census-generality-fresh, 88-qadi-e2e-fresh and 81-lean-scenarios. On this source I have not run them. **Not run**: `compare-outputs` and `pnpm check`.
+- **Baseline-only**: no.
