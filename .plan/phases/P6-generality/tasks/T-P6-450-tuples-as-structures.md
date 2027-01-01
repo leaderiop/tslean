@@ -46,6 +46,8 @@ touches:
   - "packages/translate/src/expr/lib-call.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/translate/test/tuple-structures.test.ts"
+  - "packages/translate/test/support/core-heads.ts"
+  - "packages/translate/test/core-name-guard.test.ts"
   - "packages/translate/test/fixtures/tuple-structures/**"
   - "packages/translate/test/mutation-convert-codec.test.ts"
   - "packages/tsir/test/value.codec.test.ts"
