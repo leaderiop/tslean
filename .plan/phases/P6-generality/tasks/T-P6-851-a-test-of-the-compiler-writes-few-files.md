@@ -11,12 +11,11 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/src/imported-files.ts"
+  - "packages/front/src/project.ts"
   - "packages/front/test/another-program.test.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
-  - "packages/front/test/support/programs-in-memory.ts"
-  - "packages/front/test/support/kept-checker.ts"
-  - "packages/front/test/programs-in-memory.test.ts"
-  - "vitest.config.ts"
+  - "packages/front/test/support/written-files.ts"
 kpis: []
 adrs: []
 evidence: []
