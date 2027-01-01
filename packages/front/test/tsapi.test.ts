@@ -1,7 +1,7 @@
 import { Checker, Signature } from "typescript/unstable/sync"
 import { describe, expect, it } from "vitest"
 
-import { SyntaxKind, bindingKind, certain, isEsLibraryPath } from "../src/tsapi.ts"
+import { InfiniteLiteralTypeError, SyntaxKind, bindingKind, certain, isEsLibraryPath } from "../src/tsapi.ts"
 import type { CheckerAdapter, Node, SignatureRef, SourceFile, SymbolRef, TypeRef } from "../src/tsapi.ts"
 import { withProject } from "../src/project.ts"
 
@@ -542,6 +542,57 @@ describe("the members of a union (T-P6-484)", () => {
       } finally {
         checker.getTypeAtLocation = original
       }
+    })
+  })
+})
+
+/** T-P6-505: what TypeScript 7.1 answers in another way than 7.0, so that the adapter says the same of both. */
+describe("one meaning for TypeScript 7.0 and 7.1 (T-P6-505)", () => {
+  /** `run` while each type of a node is what `change` makes of it. */
+  function withTypes<A>(change: (type: Record<string, unknown>) => unknown, run: () => A): A {
+    const checker = Checker.prototype as unknown as { getTypeAtLocation: (...args: unknown[]) => unknown }
+    const original = checker.getTypeAtLocation
+    checker.getTypeAtLocation = function (...args) {
+      const answer = original.apply(this, args)
+      return Array.isArray(answer) ? answer.map((type) => (type === undefined ? type : change(type as Record<string, unknown>))) : answer === undefined ? answer : change(answer as Record<string, unknown>)
+    }
+    try {
+      return run()
+    } finally {
+      checker.getTypeAtLocation = original
+    }
+  }
+
+  it.each(["baseTypes", "conditionalCheckType", "substitutionBase"] as const)("a type that has no target, checked type or base is not asked for it: %s", (question) => {
+    withFixture(({ adapter, typeOf }) => {
+      const throws = (): never => {
+        throw new Error("the type has none")
+      }
+      const type = withTypes((type) => Object.defineProperties(type, { getTarget: { value: throws }, getCheckType: { value: throws }, getBaseType: { value: throws } }), () => typeOf("unionValue"))
+      const answer = certain(() => adapter[question](type))
+      expect(answer ?? []).toEqual([])
+    })
+  })
+
+  it.each<[string, unknown, boolean]>([
+    ["the type of 1e999", { value: Infinity }, true],
+    ["the type of -1e999", { value: -Infinity }, true],
+    ["a finite literal", { value: 5 }, false],
+    ["a text that says so", { value: "Infinity" }, false],
+  ])("a literal without a finite value is no answer, by the cause that 7.0 gives: %s", (_what, answer, refused) => {
+    withFixture(({ adapter, nameOf }) => {
+      const node = nameOf("unionValue")
+      const ask = () => withTypes(() => answer, () => certain(() => adapter.typeAt(node)))
+      if (refused) expect(ask).toThrow(InfiniteLiteralTypeError)
+      else expect(ask()).toBeDefined()
+    })
+  })
+
+  it("nor is a list of types with one", () => {
+    withFixture(({ adapter, nameOf }) => {
+      const nodes = [nameOf("unionValue"), nameOf("constBinding")]
+      let given = 0
+      expect(() => withTypes((type) => (++given === 2 ? { value: Infinity } : type), () => certain(() => adapter.typesAt(nodes)))).toThrow(InfiniteLiteralTypeError)
     })
   })
 })

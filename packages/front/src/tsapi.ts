@@ -435,11 +435,12 @@ function contain<A>(read: () => A, fallback: A, missing: (answer: A) => boolean)
   try {
     const answer = nativeReadProbe?.() === "none" ? noneOf(fallback) : read()
     if (missing(answer)) throw new MissingAnswerError()
+    if (Array.isArray(answer) ? answer.some(isInfiniteLiteral) : isInfiniteLiteral(answer)) throw new InfiniteValueError()
     return answer
   } catch (error) {
     panics++
     lastPanicQuery = { query: queryOfPanic(), missing: error instanceof MissingAnswerError }
-    if (isInfiniteValuePanic(error)) infinitePanics++
+    if (error instanceof InfiniteValueError || isInfiniteValuePanic(error)) infinitePanics++
     return fallback
   }
 }
@@ -465,6 +466,14 @@ function queryOfPanic(): string {
 }
 /** How many of `panics` were the native checker failing to write a type whose literal value is infinite. */
 let infinitePanics = 0
+
+/** The type of a numeric literal whose value is not a finite double, or that value. TypeScript 7.1 answers it, and the TSIR cannot hold it (JSON has no
+ * infinity): a query that gives it counts as the panic of 7.0 on the same query, below, so who asks refuses by that cause. */
+const isInfiniteLiteral = (answer: unknown): boolean => {
+  const value: unknown = typeof answer === "object" && answer !== null ? (answer as { readonly value?: unknown }).value : answer
+  return value === Infinity || value === -Infinity
+}
+class InfiniteValueError extends Error {}
 
 /** The native checker cannot answer ANY query that returns the type of a numeric literal whose value is not a finite
  * double (`1e999`, `2e308`; also a `const`, alias, parameter or member typed by one): its JSON response cannot carry
@@ -876,7 +885,8 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     baseTypes: (ref) =>
       contain(() => {
         // An instantiation (`G<number>`) answers no base types: its target, the declared type, does.
-        const targetOf = (type: Type): TypeView => view(type).getTarget?.() ?? view(type)
+        // Only a reference has one: of any other type TypeScript 7.1 throws for the question, where 7.0 has no answer.
+        const targetOf = (type: Type): TypeView => (isReference(type) ? view(type).getTarget?.() : undefined) ?? view(type)
         const bases = targetOf(unwrapType(ref)).getBaseTypes?.() ?? []
         if (bases.length === 0) return []
         const written = symView(unwrapType(ref).getSymbol()!).declarations.flatMap((handle) => {
@@ -939,9 +949,9 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       return wrapTypes(args as readonly Type[])
     },
     // Only a conditional type carries a check-type handle; any other type answers `undefined` without a native round trip.
-    conditionalCheckType: (ref) => wrapType(contain(() => view(unwrapType(ref)).getCheckType?.(), undefined, (type) => type === undefined && has(view(unwrapType(ref)).flags, TypeFlags.Conditional))),
+    conditionalCheckType: (ref) => wrapType(contain(() => (has(view(unwrapType(ref)).flags, TypeFlags.Conditional) ? view(unwrapType(ref)).getCheckType?.() : undefined), undefined, (type) => type === undefined && has(view(unwrapType(ref)).flags, TypeFlags.Conditional))),
     // Only a substitution type carries a base-type handle (a class instance type's bases are another read, `getBaseTypes`).
-    substitutionBase: (ref) => wrapType(contain(() => view(unwrapType(ref)).getBaseType?.(), undefined, (type) => type === undefined && has(view(unwrapType(ref)).flags, TypeFlags.Substitution))),
+    substitutionBase: (ref) => wrapType(contain(() => (has(view(unwrapType(ref)).flags, TypeFlags.Substitution) ? view(unwrapType(ref)).getBaseType?.() : undefined), undefined, (type) => type === undefined && has(view(unwrapType(ref)).flags, TypeFlags.Substitution))),
     stringLiteralText: (ref) => {
       const type = unwrapType(ref)
       if (!contain(() => view(type).isLiteralType(), false, isNone)) return undefined
