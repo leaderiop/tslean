@@ -21,6 +21,9 @@
  * A round has two stages (T-P6-832, PROTOCOL §9.2): the dear checks, `second stage` in the output, begin when all the others are green. One that is red ends the round when the first
  * stage has run to its end. Between two landing places the second stage is refused for a task that the other one judges already.
  *
+ * A gate that begins when `main` has gained files outside the plan rebases first, as `--merge` does, and keeps what these files cannot affect (T-P6-833). What stops that rebase there stops it here.
+ * `--stacked` is how scripts/gate-together.mjs asks: it stacks the branches again itself, so the gate refuses.
+ *
  * `--merge` refuses when a check is missing, red or out of date, and when the task is not `done`. When `main` has gained commits it
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
  * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A rebase that loses a change stops
@@ -80,7 +83,7 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, prepare: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, suite: { type: "string", multiple: true }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stacked: flag, prepare: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, suite: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
     if (values.prepare && ["list", "merge", "wait", "stress", "only", "suite", "whole-front"].some((name) => values[name])) throw new Error("--prepare stands alone")
     // The merge would leave `--only` aside and land the change.
@@ -101,10 +104,8 @@ process.chdir(root) // the table names files from here
 const records = recordsOf(root)
 const treeNow = () => git(root, "rev-parse", "HEAD^{tree}")
 
-function refuseBehind(main) {
-  const gained = codeOnMain(root, main)
-  if (gained.length > 0) refuse(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}…): rebase onto main, then run the gate again; it repeats only what they can affect`)
-}
+/** `main has gained …`, for a message. */
+const hasGained = (gained) => `main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}${gained.length > 3 ? "…" : ""})`
 
 // --- the results -----------------------------------------------------------
 
@@ -713,7 +714,14 @@ async function gate(values) {
   if (!values.list) {
     requireCommitted(root)
     keepSuites(tasksOf(values), values)
-    refuseBehind(git(root, "rev-parse", "main"))
+    const main = git(root, "rev-parse", "main")
+    const gained = codeOnMain(root, main)
+    if (gained.length > 0) {
+      if (values.stacked) refuse(`${hasGained(gained)}: the branches have to be stacked on it again`)
+      if (path.resolve(primaryCheckout(root)) === path.resolve(root)) refuse(`${hasGained(gained)}, and this is the primary checkout: it is not rebased`)
+      process.exitCode = await followMain(main, gained, tasksOf(values), values, 1)
+      return
+    }
   }
   const ok = await judge(values)
   process.exitCode = ok ? 0 : 1
@@ -848,7 +856,7 @@ async function requireGreen(base, tasks, values) {
 const MAX_ROUNDS = 5
 
 /**
- * `main` has gained code (T-P6-437): rebases, and lets the gate of the rebased tree, which may be another one, judge and merge it. Resolves to its exit
+ * `main` has gained code, before a gate (T-P6-833) or at the merge (T-P6-437): rebases, and lets the gate of the rebased tree, which may be another one, judge it, and merge it at the merge. Resolves to its exit
  * code. The branch stays as it was when this refuses.
  */
 async function followMain(main, gained, tasks, values, round) {
@@ -865,11 +873,11 @@ async function followMain(main, gained, tasks, values, round) {
     say("the stress part of the front suite reads this worktree: the rebase waits for its end")
     while (known(STRESS, treeNow()).state === "running") await setTimeout(2000)
   }
-  await requireGreen(base, tasks, values)
+  if (values.merge) await requireGreen(base, tasks, values)
   follow(main)
-  say(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}${gained.length > 3 ? "…" : ""}): rebased, and the gate runs again on what they can affect`)
+  say(`${hasGained(gained)}: rebased, and the gate runs again on what they can affect`)
   const args = [...tasks.flatMap((task) => ["--task", task]), ...(values.without ?? []).flatMap((id) => ["--without", id]), ...(values["whole-front"] ? ["--whole-front"] : [])]
-  const child = spawn(process.execPath, [import.meta.filename, "--merge", "--round", String(round + 1), "--for", values.for ?? `${process.pid}:${processStart(process.pid)}`, ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], detached: true })
+  const child = spawn(process.execPath, [import.meta.filename, ...(values.merge ? ["--merge", "--round", String(round + 1), "--for", values.for ?? `${process.pid}:${processStart(process.pid)}`] : []), ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], detached: true })
   second = child
   return new Promise((resolve, reject) => child.on("error", reject).on("exit", (code) => resolve(code ?? 1)))
 }

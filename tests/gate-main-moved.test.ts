@@ -28,6 +28,31 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(other.gate("--merge").status).toBe(0)
     expect(checks(other.ran())).toEqual(["a", "plan", "slow-quick"])
   })
+  it("a gate that begins behind main rebases first, keeps what the code of main cannot affect, and runs again what it can (T-P6-833)", () => {
+    for (const [file, runs] of [["b/x", ["plan", "slow-quick"]], ["shared/x", ["a", "plan", "slow-quick"]]] as const) {
+      const { gate, ran, work, primary, theirs } = behind({ [file]: "1" })
+      expect(gate()).toEqual({ status: 0, out: expect.stringContaining(`main has gained 1 file(s) outside the plan (${file}): rebased, and the gate runs again on what they can affect`) })
+      expect(checks(ran())).toEqual(runs)
+      expect(git(work, "merge-base", "HEAD", "main")).toBe(theirs)
+      expect(git(primary, "rev-parse", "main"), "nothing is merged").toBe(theirs)
+    }
+  })
+  it("a gate that begins behind main judges a branch that was never judged or was red, and rebases none with an edit in it", () => {
+    const { dir, primary, work, gate, ran, commit } = world({ "a/x": "1" })
+    writeFileSync(path.join(dir, "red-a"), "")
+    expect(gate().status).toBe(1)
+    const theirs = commit(primary, { "b/x": "1" })
+    writeFileSync(path.join(work, "a/x"), "edited")
+    ran()
+    const head = git(work, "rev-parse", "HEAD")
+    expect(gate()).toEqual({ status: 3, out: expect.stringContaining("commit first") })
+    expect([git(work, "rev-parse", "HEAD"), ran()]).toEqual([head, []])
+    git(work, "checkout", "-q", "--", "a/x")
+    expect(gate().status, "red still").toBe(1)
+    expect(git(work, "merge-base", "HEAD", "main")).toBe(theirs)
+    rmSync(path.join(dir, "red-a"))
+    expect(gate().status).toBe(0)
+  })
   it("red on the merged tree: exit 1, nothing reaches main, and the next --merge does not forget it", () => {
     const { dir, primary, gate, ran, theirs } = behind({ "shared/x": "1" })
     writeFileSync(path.join(dir, "red-a"), "")
@@ -44,7 +69,7 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     ["main changed the packages to install", { "a/package.json": "{}" }, { "a/x": "1" }, /main changed a\/package\.json: rebase, run node scripts\/new-worktree\.mjs --packages/],
   ])("leaves the branch as it was and main alone when %s", (_title, theirs, mine, message) => {
     const made = behind(theirs, mine)
-    expect(made.gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
+    for (const args of [["--merge"], []]) expect(made.gate(...args)).toEqual({ status: 3, out: expect.stringMatching(message) })
     expect(git(made.work, "rev-parse", "HEAD")).toBe(made.head)
     expect(git(made.work, "status", "--porcelain")).toBe("")
     expect(git(made.primary, "rev-parse", "main")).toBe(made.theirs)

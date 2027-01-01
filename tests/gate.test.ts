@@ -253,9 +253,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate().status).toBe(0)
     expect(started(ran()).sort()).toEqual(["b", "plan", "slow-quick"])
     commit(primary, { "shared/x": "1" })
-    const behind = gate()
-    expect(behind.status).toBe(3)
-    expect(behind.out).toContain("main has gained 1 file(s) outside the plan (shared/x")
+    expect(gate("--stacked")).toEqual({ status: 3, out: expect.stringContaining("main has gained 1 file(s) outside the plan (shared/x): the branches have to be stacked on it again") })
     git(work, "rebase", "-q", "main")
     expect(gate().status).toBe(0)
     // `shared` itself is no check of this change: main has it.

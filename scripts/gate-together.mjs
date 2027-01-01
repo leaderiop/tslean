@@ -758,7 +758,7 @@ async function together(values) {
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
     await requirePackages()
     if (isFirst) await requireMade()
-    const code = await gate(...taskFlags(layers), ...passedOn(values))
+    const code = await gate("--stacked", ...taskFlags(layers), ...passedOn(values))
     // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
     if (code === 1 || (code === 0 && redChecks().length > 0)) {
       // Behind the branches is another commit now, though no branch has changed.

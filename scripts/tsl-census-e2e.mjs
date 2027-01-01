@@ -320,7 +320,8 @@ export function e2eCensus({ outcomes, report, tsirModules, leanModules, header }
       },
       verify: {
         verdict: report.verdict,
-        steps: report.steps.map((s) => ({ step: s.step, status: s.status, detail: s.detail })),
+        // How many old files the run found and removed is about the folder it began with, not about qadi.
+        steps: report.steps.map((s) => ({ step: s.step, status: s.status, detail: s.detail.replace(/, \d+ no longer generated removed$/, "") })),
       },
       summary: {
         declarations: declarations.length,

@@ -110,6 +110,17 @@ describe("e2eCensus: Lean status per declaration (T-P2-12)", () => {
     expect(census.summary.leanModules).toEqual({ total: 3, built: 1, failed: 1, blocked: 1 })
   })
 
+  it("how many old files a run removed does not reach the census, and every other number does (T-P6-833)", () => {
+    const told = (detail: string): string => {
+      const made = report(rows, [])
+      return e2eCensus({ outcomes, report: { ...made, steps: made.steps.map((s: { step: string }) => (s.step === "translate" ? { ...s, detail } : s)) }, tsirModules, leanModules, header: {} }).census.verify.steps[1].detail
+    }
+    const counts = "73 modules, 821 declarations translated, 0 refused by the translator; 185 files written under R"
+    expect(told(`${counts}, 1 no longer generated removed`)).toBe(counts)
+    expect(told(counts)).toBe(counts)
+    expect(told(counts.replace("185", "184"))).not.toBe(counts)
+  })
+
   it("an error the source map gives no declaration fails the whole module; a module failing with no located error fails all of it", () => {
     const header = failure("R/A.lean", 2, [], "unknown module prefix")
     const a = e2eCensus({ outcomes, report: report(rows, [header]), tsirModules, leanModules, header: {} }).census
