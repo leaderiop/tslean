@@ -88,3 +88,30 @@ What is claimed is the effect. When a container around `verify` refuses these ca
   - AArch64 had a wall before this change and has none now: `verify` fails there in the build step with this reason, unless it gets `--trust-proof-build`. Who has such a machine runs `lean-wall.test.ts` with `arm64` added to `SHOWN_ON`. The calls of a 32-bit ARM program are not tried there.
   - On a processor that is neither of the two there is no wall, as the filter knows no numbers for it.
 - Next: review, then the gate.
+
+### 2027-01-01T11:44Z · obj-O9 · review → review, the wall under the recorder of the tests
+- Did: the gate of place 2 found no wall in tests that run under `scripts/lib/test-record-trace.c`, because its filter killed every x32 and 32-bit call (exit 159), and of two filters a kill wins. Now it answers **only `add_key`, `request_key` and `keyctl`** by those two tables with ENOSYS. **Every other x32 or 32-bit call still ends the program.** Of two filters that both answer with an error the later one counts (seccomp(2)), which is the EPERM of the wall. `wall.ts` is the same and knows of no recorder.
+- Why not every such call: a 32-bit program gets ENOSYS for its `exit` too. One with a loop after it never ended, one with `hlt` there crashed.
+- Acceptance:
+  - A new row in `tests/test-record.test.ts` asks the three numbers, both neighbours, an open and an exit of each table.
+  - Under the recorder the wall holds, a `bwrap` that allows everything gives none, and without a wall all nine programs say "answered".
+  - Under the recorder (`node scripts/test-record.mjs measure`), on 0ea052555: the tests of the wall 41, `lean-wall.test.ts` 8, `walled-build.test.ts` 19, `kept-library.test.ts` 13, none red at the end. **`kept-library.test.ts` was red at its first try, and the cause is not known: see below.** The first and the second have no reusable record: the disk is asked how full it is, as before, and two rows run `bwrap` in `bwrap`.
+- Found by that run: the trial copied its programs to the fixed name `/tmp/call`. Where `bwrap` makes no wall, that is the `/tmp` of the machine, and the file stayed there. Now it has the random name of the wall and is taken away (0ea052555, with a row).
+- **The red first try of `kept-library.test.ts`, not explained.** It ran from 11:42:04 to about 11:55:16, with the date moved ahead, beside `lean-wall.test.ts` and then `walled-build.test.ts`, at a load of about 100 to 120. `measure` threw its output away because the second try was green, so nobody knows which row was red. Tried after that on the same commit, with the date moved ahead, 13 rows green each time:
+
+  | Condition | Time |
+  |---|---|
+  | alone | 526 s and 257 s |
+  | beside `lean-wall` and `walled-build` | 365 s |
+  | beside 63 small Lean builds in the same folder | 282 s |
+  | three corpus modules marked as not built, then built during the run | 243 s |
+
+  Excluded besides: a kill for memory in the scope of the run (journal), a change of the marks in the store of the user, a record of an older recorder (own folder, own tracer). That a row met its time limit is possible and not shown; a rare fault of this change is not excluded.
+- So that the next one explains itself (0dc4a4086): the output of a red first try goes to `red-outputs`, with the file, the commit, the load and how it ran, within the same bounds as the others (200 files). The record says "red first, with the date moved ahead, and green at a second try with the right date: it may depend on the date", and no longer that the date is the cause. Such a file has no key, as before, and one that is red twice is red. If it goes red again, its output is read before anybody repeats it.
+- Every test record ends once with this change: the text of the recorder is in the key of every test file.
+- Tree: code of 4b52822b3, 0ea052555 and 0dc4a4086 (the five older commits are the same patches, on 039dde16b).
+- Reviews: a92d7a85af4dcdf1b read the filter, no finding; ab8aa09ce4c03d8c2 followed the jumps, ran a program of its own, no finding. Nobody but the author has read 0dc4a4086 yet.
+- Tests of 0dc4a4086: `tests/declared-inputs.test.ts`, `tests/test-reuse.test.ts` and `tests/test-record.test.ts` whole, 419 passed.
+- Regenerated artifacts: none
+- Not run: the whole suites and `pnpm check`; they come from the gate.
+- Next: the review of 0dc4a4086, then the gate.

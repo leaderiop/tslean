@@ -57,3 +57,16 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T11:44Z · obj-O9 · note, the first part: the file of the tests and the job
+- Did: the 23 rows of the wall itself moved from `lean-wall.test.ts` to `packages/cli/test/lean-wall-trial.test.ts`, which needs no Lean; 8 rows stay. `.github/workflows/wall-arm.yml` runs that file on `ubuntu-26.04-arm`. `tests/wall-arm-workflow.test.ts` reads from the file that the job may only read, names no secret, keeps no token and runs nothing else.
+- When the job runs: by hand, and **by itself when a push to main changes one of its files. So the first push that carries it runs it.**
+- A green job leaves one row out by its name, `the programs of the trial were never run`: it says that AArch64 is not on the list, and the job puts it there, in its own checkout only.
+- The name of the runner is from the page of GitHub on its hosted runners (read 2027-01-01), not from a run.
+- Acceptance: `lean-wall-trial.test.ts` 41 of 41, by hand and under the recorder; `tests/wall-arm-workflow.test.ts` 3 of 3, `gate-table`, `gate-readers` and `source-rows-guard` green, `check-lean-seam` and `check-gate-readers --any` ok; type check of packages and of tests green.
+- After the first review: the file got a name that `check-lean-seam` knows, the test reads the workflow alone, and the row `.github/` of `DOCUMENT_READERS` names it. That the line of the job still meets the list in `wall.ts` is checked by the job itself, which runs on every change of `wall.ts`.
+- Tree: code of 73ed6e684, on T-P6-575.
+- Review: ab8aa09ce4c03d8c2 compared the two files line by line, no row lost; no finding.
+- Regenerated artifacts: none
+- Open: the run on ARM. AArch64 has no wall until it is green, and the documents say so. The task stays `claimed` until then.
+- Next: the gate; then the run, `SHOWN_ON` and the documents.
