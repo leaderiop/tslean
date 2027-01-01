@@ -36,6 +36,7 @@ import { caughtOverflows } from "./caught-overflow.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
 import { noPrototypeRefusals, prototypeAssumptions } from "./no-prototype.ts"
 import { ownKeyAssumptions, ownKeyRefusals } from "./own-keys.ts"
+import { thenAssumptions, thenRefusals } from "./hidden-then.ts"
 import { EFFECT_APPLICATIONS, effectAssumptions, schemaInputDomains, type SchemaInputDomain } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -222,6 +223,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       refuseAfterLowering(program, outcomes, noPrototypeRefusals(program))
       // A list with further own keys that the program makes and could ask for its keys (T-P6-839).
       refuseAfterLowering(program, outcomes, ownKeyRefusals(program))
+      // A member `then` that the program makes, and Node calls when an async function gives the object back (T-P6-844).
+      refuseAfterLowering(program, outcomes, thenRefusals(program, outcomes.filter(({ decl }) => decl.endsWith(".then"))))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const files = new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file]))
@@ -344,6 +347,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const prototypes = prototypeAssumptions(program)
       // And every one whose own keys are asked (T-P6-839).
       const ownKeys = ownKeyAssumptions(program)
+      // And every one that an async function can give back (T-P6-844).
+      const hiddenThen = thenAssumptions(program)
       // Every use of a constructor that a package of the project was given, and of what a write changes whose target the source does not show (T-P6-490).
       const { unshown } = builtIns
       const stateful = unshown.receiving.length === 0 && unshown.loading.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, placesOf(unshown))
@@ -389,6 +394,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         pushAll(assumptions, foreignWrites.get(module.path) ?? [])
         pushAll(assumptions, prototypes.get(module.path) ?? [])
         pushAll(assumptions, ownKeys.get(module.path) ?? [])
+        pushAll(assumptions, hiddenThen.get(module.path) ?? [])
         pushAll(assumptions, early.get(module.path) ?? [])
         pushAll(assumptions, keyedReadAssumptions(module, keyedReads))
         pushAll(assumptions, ofBuiltIns.filter((assumption) => assumption.span.file === module.path))
