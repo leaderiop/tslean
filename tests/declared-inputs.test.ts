@@ -556,6 +556,19 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
     expect(shape(await branch(short)).vitest, "and not half proved the next time").toEqual([DATA])
   })
 
+  it("has as many tests in the proof as in the run of the worktree: one that only a file outside the list brings is missed", async () => {
+    const second = `if (fs.existsSync("${FIXTURES}in.json") && fs.readFileSync("${FIXTURES}in.json", "utf8").startsWith("7")) it("second", () => {})`
+    test(DATA, "  expect(1).toBe(1)", second)
+    put(`${FIXTURES}in.json`, "7\n")
+    commit("2")
+    expect(shape(await branch(short)).alone).toEqual([DATA])
+    const reuse = await branch(short)
+    expect(shape(reuse), "both views are green with one test").toEqual({ vitest: [DATA], reused: [], alone: [] })
+    expect([filesOf(PROVED), filesOf(WAITS)]).toEqual([[], []])
+    await reuse.settle(new Map([[DATA, { green: true, counts: { passed: 2, failed: 0, skipped: 0 } }]]))
+    expect(out.join("\n")).toContain(`A LIST BY HAND IS WRONG: ${DATA} is green in vitest`)
+  })
+
   it("does not make a red test green: what a spoiled file hides is seen in the worktree (the review of T-P6-849)", async () => {
     test(DATA, `  expect(fs.readFileSync("${FIXTURES}in.json", "utf8")).not.toMatch(/^[0-9]/)`)
     commit("red, and the list does not have the file")
