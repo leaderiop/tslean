@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { PLAN_READERS } from "./lib/gate-rules.mjs"
 
-/** The commands; `tasks` are those of a branch, null on `main`.
+/** The commands; `tasks` are those of a branch, null on `main`. With `--above <commit>` behind them the touches are held against the commits above that one (T-P6-841).
  * @param {readonly string[] | null} [tasks] */
 export const planChecks = (tasks = null) => [
   ["node", "scripts/check-plan.mjs", ...(tasks === null ? ["--check-trackers"] : ["--touches-diff", ...tasks])],
@@ -32,7 +32,7 @@ export function runChecks(checks, root) {
 if (import.meta.main) {
   const [mode, ...tasks] = process.argv.slice(2)
   if (mode !== undefined && mode !== "--branch") {
-    console.error("usage: node scripts/plan-checks.mjs [--branch <task>…]")
+    console.error("usage: node scripts/plan-checks.mjs [--branch <task>… [--above <commit>]]")
     process.exitCode = 2
   } else process.exitCode = runChecks(planChecks(mode === undefined ? null : tasks), path.resolve(import.meta.dirname, ".."))
 }

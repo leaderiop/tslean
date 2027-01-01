@@ -1964,6 +1964,14 @@ describe("D-19 (T-TRK-42): --touches-diff <id> against the task file on main", (
     expect(cli).toEqual({ code: 0, out: ["log check-plan: touches-diff: T-TRK-01, T-TRK-02: 4 changed path(s), all inside its touches on main"] })
   })
 
+  it("counts the change from the commit of `--above`, and the touches stay those on main (T-P6-841)", () => {
+    const { root, git } = setup(["src/a.ts"], ["src/a.ts"], ["src/a.ts", "src/other.ts"], { "diff --name-only --no-renames base1...HEAD": "src/a.ts\n" })
+    expect(touchesDiff("T-TRK-01", { root, git, above: "base1" })).toMatchObject({ code: 0, changed: ["src/a.ts"] })
+    const run = (...argv: string[]) => capture(() => checkPlanMain(["--touches-diff", ...argv], root, { git })).code
+    expect([run("T-TRK-01", "--above", "base1"), run("T-TRK-01")]).toEqual([0, 1])
+    for (const wrong of [["T-TRK-01", "--above"], ["--above", "base1"], ["T-TRK-01", "--above", "--write"], ["T-TRK-01", "--above", "base1", "T-TRK-02"]]) expect(run(...wrong), wrong.join(" ")).toBe(1)
+  })
+
   it("ignores a branch-side touches edit: only the task file on main counts", () => {
     const { root, git, calls } = setup(["src/a.ts", "src/b.ts"], ["src/a.ts"], ["src/a.ts", "src/b.ts"])
     expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 1, outside: ["src/b.ts"] })

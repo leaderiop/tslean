@@ -24,6 +24,9 @@
  * A gate that begins when `main` has gained files outside the plan rebases first, as `--merge` does, and keeps what these files cannot affect (T-P6-833). What stops that rebase there stops it here.
  * `--stacked` is how scripts/gate-together.mjs asks: it stacks the branches again itself, so the gate refuses.
  *
+ * `--above <commit>`: this round begins on the head of the other landing place, before that one has merged (T-P6-841). The touches of its tasks are then held against the commits above it, and every other check
+ * judges the whole change to `main`. The commit has to be one that another place judges now or has found green, or one on `main`. The merge knows no such word: it counts from `main`, so the plan is asked once more before it.
+ *
  * `--merge` refuses when a check is missing, red or out of date, and when the task is not `done`. When `main` has gained commits it
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
  * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A rebase that loses a change stops
@@ -68,7 +71,7 @@ import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { idleMeter, noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
-import { judgedElsewhere, noteRound } from "./lib/gate-places.mjs"
+import { judgedElsewhere, notABase, noteRound } from "./lib/gate-places.mjs"
 import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
@@ -83,8 +86,9 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stacked: flag, prepare: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, suite: { type: "string", multiple: true }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stacked: flag, above: { type: "string" }, prepare: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, suite: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
+    if (values.above !== undefined && ["merge", "wait", "stress", "only", "prepare", "stacked"].some((name) => values[name])) throw new Error("--above is for a round that begins on the head of another one, and the merge counts from main")
     if (values.prepare && ["list", "merge", "wait", "stress", "only", "suite", "whole-front"].some((name) => values[name])) throw new Error("--prepare stands alone")
     // The merge would leave `--only` aside and land the change.
     if (values.only !== undefined && (values.list || values.merge || values.wait || values.stress)) throw new Error("--only runs one check and lands nothing: not with --merge, --list, --wait or --stress")
@@ -273,7 +277,7 @@ function keepSuites(tasks, values) {
 function checksOf(base, tasks, values, to = treeNow()) {
   const paths = changedPaths(root, base, to)
   const suites = suitesOf(tasks, values)
-  const jobs = pick(paths, CHECKS, undefined, suites).map(({ check, paths: own, everything }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, tasks, everything }) : check.run }))
+  const jobs = pick(paths, CHECKS, undefined, suites).map(({ check, paths: own, everything }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, tasks, everything, above: values.above }) : check.run }))
   const front = jobs.find(({ name }) => name === "front-suite")
   if (front !== undefined && !values["whole-front"] && !suites.includes("front")) {
     const whole = known(front, treeNow()).state === "green"
@@ -723,7 +727,20 @@ function describe(jobs, now, suites) {
   }
 }
 
+/** The commit of `--above` by its whole name. Refuses for one that is no base of a round. */
+function baseOf(above) {
+  let commit
+  try {
+    commit = git(root, "rev-parse", "--verify", "--quiet", `${above}^{commit}`)
+  } catch {
+    refuse(`--above ${above}: there is no such commit`)
+  }
+  const reason = notABase(root, commit)
+  return reason === null ? commit : refuse(`--above ${above}: ${reason}`)
+}
+
 async function gate(values) {
+  if (values.above !== undefined) values.above = baseOf(values.above)
   if (!values.list) {
     requireCommitted(root)
     keepSuites(tasksOf(values), values)
@@ -731,6 +748,7 @@ async function gate(values) {
     const gained = codeOnMain(root, main)
     if (gained.length > 0) {
       if (values.stacked) refuse(`${hasGained(gained)}: the branches have to be stacked on it again`)
+      if (values.above !== undefined) refuse(`${hasGained(gained)}: put the round on the head that the other place has now, or on main`)
       if (path.resolve(primaryCheckout(root)) === path.resolve(root)) refuse(`${hasGained(gained)}, and this is the primary checkout: it is not rebased`)
       const busy = busyHere()
       if (busy !== null) refuse(`${hasGained(gained)}, and this worktree is in use (${busy}): nothing is rebased under it`)
@@ -843,6 +861,8 @@ async function judge(values) {
   }
   noteRound(root, tasksOf(values))
   const ok = await runAll(open.filter(({ later }) => !later))
+  noteRound(root, tasksOf(values), ok)
+  if (ok && values.above !== undefined) say(`the touches were counted above ${values.above.slice(0, 9)}: once that is on main, give the gate once more without --above, and then --merge`)
   say(ok ? `GREEN: ${jobs.length} checks on tree ${treeNow().slice(0, 9)}` : "RED: a check above is red, and the later ones did not run")
   if (ok) [...leftToTheSentinel(paths, jobs), ...jobs.flatMap(leftIn)].forEach(say)
   return ok

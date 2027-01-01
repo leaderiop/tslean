@@ -370,7 +370,7 @@ export const CHECKS = [
   },
   {
     name: "plan-state", first: true, seconds: 15, when: ALWAYS,
-    run: ({ tasks }) => [["node", "scripts/plan-checks.mjs", "--branch", ...tasks]],
+    run: ({ tasks, above }) => [["node", "scripts/plan-checks.mjs", "--branch", ...tasks, ...(above === undefined ? [] : ["--above", above])]],
     why: "The diff stays inside the touches of its tasks; no list of open false results, and no canary, names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
   },
   {

@@ -8,11 +8,11 @@ import { git, readJson, recordsOf, runs } from "./gate-paths.mjs"
 const isPlace = (branch) => /^refs\/heads\/tsl\/together-/.test(branch)
 const fileOf = (root) => path.join(recordsOf(root), "round.json")
 
-/** Writes down that this process judges `tasks` in the worktree `root`. It holds as long as the process lives. */
-export function noteRound(root, tasks) {
+/** Writes down that this process judges `tasks` in the worktree `root`, with the commit it stands at. It holds as long as the process lives; `ok` is what came out, for who stands on that commit. */
+export function noteRound(root, tasks, ok = null) {
   const file = fileOf(root)
   mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(`${file}.${process.pid}`, JSON.stringify({ tasks, pid: process.pid, started: processStart(process.pid), since: Date.now() }))
+  writeFileSync(`${file}.${process.pid}`, JSON.stringify({ tasks, commit: git(root, "rev-parse", "HEAD"), ok, pid: process.pid, started: processStart(process.pid), since: ok === null ? Date.now() : (readJson(file)?.since ?? Date.now()) }))
   renameSync(`${file}.${process.pid}`, file)
 }
 
@@ -39,4 +39,19 @@ export function judgedElsewhere(root) {
     if (tasks.length > 0) return { root: other.root, tasks }
   }
   return null
+}
+
+/**
+ * May the round of `root` count its own changes from `base` on, and not from `main` (T-P6-841)? Null, or why not. A round that begins before the other place has merged stands on the head of that
+ * one, and its files are not of these tasks. Any other commit is refused: below one of their own choice nobody would see what a branch changes outside its touches.
+ */
+export function notABase(root, base) {
+  const holds = (commit, head) => git(root, "merge-base", commit, head) === commit
+  if (!holds(base, git(root, "rev-parse", "HEAD"))) return "this round does not stand on it"
+  if (holds(base, git(root, "rev-parse", "main"))) return null
+  const isJudged = (other) => {
+    const round = readJson(fileOf(other.root))
+    return round?.commit === base && (round.ok === true || (round.ok === null && runs(round)))
+  }
+  return worktrees(root).some((other) => other.root !== root && isPlace(other.branch) && isJudged(other)) ? null : "no other landing place judges it now or has found it green, and it is not on main"
 }

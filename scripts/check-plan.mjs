@@ -1285,9 +1285,9 @@ function withoutSpawningTests(source) {
 
 /** PROTOCOL §8: a `vitest.config.ts` change that only adds or removes `SPAWNING_TESTS` entries counts as inside. The
  * file is compared at the merge base and at HEAD with that array's body removed; a side git cannot show is a change. */
-function spawningTestsOnly(git) {
+function spawningTestsOnly(git, from) {
   try {
-    const base = git(["merge-base", "main", "HEAD"]).trim()
+    const base = git(["merge-base", from, "HEAD"]).trim()
     const before = git(["show", `${base}:${VITEST_CONFIG}`])
     const after = git(["show", `HEAD:${VITEST_CONFIG}`])
     return /export const SPAWNING_TESTS\b/.test(after) && withoutSpawningTests(before) === withoutSpawningTests(after)
@@ -1299,10 +1299,11 @@ function spawningTestsOnly(git) {
 /** `--touches-diff <id>` (PROTOCOL §7, D-19): every path of `git diff --name-only main...HEAD` must match a `touches`
  * entry of the task file **as it is on `main`** (`git show main:<task-file>`): a branch-side `touches` edit is void
  * (§6 step 3). The TRACKERs, the task's own file and a `SPAWNING_TESTS`-only `vitest.config.ts` change are ignored.
+ * `--above <commit>` behind the ids counts the change from that commit: scripts/gate.mjs gives it for a round that stands on that of the other landing place (T-P6-841), and the merge never does.
  * The cases of a slice (PROTOCOL §16) are given together, `ids`: a path has to be inside the touches of one of them.
  * `git` is injectable (`gitRunner(root)` by default). Returns `{ code, outside, changed, message }`: code 0 when every
  * path is inside, 1 when one is not, 2 for an unknown id or a task file `main` does not have. */
-export function touchesDiff(ids, { root = process.cwd(), git = gitRunner(root) } = {}) {
+export function touchesDiff(ids, { root = process.cwd(), git = gitRunner(root), above = "main" } = {}) {
   const { tasks } = loadPlan(root)
   const touches = []
   const ignored = new Set(TOUCHES_DIFF_IGNORED)
@@ -1318,10 +1319,10 @@ export function touchesDiff(ids, { root = process.cwd(), git = gitRunner(root) }
     }
   }
   const named = [ids].flat().join(", ")
-  const changed = git(["diff", "--name-only", "--no-renames", "main...HEAD"]).split("\n").filter((line) => line.length > 0)
+  const changed = git(["diff", "--name-only", "--no-renames", `${above}...HEAD`]).split("\n").filter((line) => line.length > 0)
   const matchers = touches.map((entry) => (/[*?]/.test(entry) ? (file) => globRegex(entry).test(file) : (file) => file === entry))
   const inside = (file) => matchers.some((matches) => matches(file))
-  const outside = changed.filter((file) => !ignored.has(file) && !inside(file) && !(file === VITEST_CONFIG && spawningTestsOnly(git)))
+  const outside = changed.filter((file) => !ignored.has(file) && !inside(file) && !(file === VITEST_CONFIG && spawningTestsOnly(git, above)))
   const message = outside.length === 0 ? `${named}: ${changed.length} changed path(s), all inside its touches on main` : `${named}: ${outside.length} path(s) outside its touches on main`
   return { code: outside.length === 0 ? 0 : 1, outside, changed, message }
 }
@@ -1329,12 +1330,14 @@ export function touchesDiff(ids, { root = process.cwd(), git = gitRunner(root) }
 export function main(argv = process.argv.slice(2), root = process.cwd(), { git } = {}) {
   const diffAt = argv.indexOf("--touches-diff")
   if (diffAt !== -1) {
-    const ids = argv.slice(diffAt + 1)
-    if (diffAt !== 0 || ids.length === 0 || ids.some((id) => id.startsWith("--"))) {
-      console.error("check-plan: usage: node scripts/check-plan.mjs --touches-diff <task-id>... (no other argument)")
+    const at = argv.indexOf("--above")
+    const above = at === -1 ? "main" : argv[at + 1]
+    const ids = at === -1 ? argv.slice(diffAt + 1) : argv.slice(diffAt + 1, at)
+    if (diffAt !== 0 || (at !== -1 && (at !== argv.length - 2 || above.startsWith("-"))) || ids.length === 0 || ids.some((id) => id.startsWith("--"))) {
+      console.error("check-plan: usage: node scripts/check-plan.mjs --touches-diff <task-id>... [--above <commit>] (no other argument)")
       return 1
     }
-    const result = touchesDiff(ids, { root, git: git ?? gitRunner(root) })
+    const result = touchesDiff(ids, { root, git: git ?? gitRunner(root), above })
     if (result.code === 2) {
       console.error(`check-plan: touches-diff: ${result.message}`)
       return 2

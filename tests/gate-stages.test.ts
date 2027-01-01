@@ -160,6 +160,87 @@ describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
   })
 })
 
+describe("a round on the head of the other landing place (T-P6-841)", { timeout: 200_000 }, () => {
+  const standing = () => {
+    const made = world({ "a/x": "1", ...DONE })
+    const { dir, primary, work, commit, gate } = made
+    const other = path.join(dir, "other")
+    git(primary, "worktree", "add", "-q", "-b", "tsl/together-2", other)
+    const base = commit(other, { "b/x": "1" })
+    git(work, "branch", "-m", "tsl/together-1")
+    git(work, "rebase", "-q", "tsl/together-2")
+    const recordsOf = (root: string) => path.join(git(root, "rev-parse", "--absolute-git-dir"), "tsl-gate")
+    mkdirSync(recordsOf(other), { recursive: true })
+    const note = (values: object) => writeFileSync(path.join(recordsOf(other), "round.json"), JSON.stringify({ tasks: ["T-P0-07"], commit: base, ok: null, pid: process.pid, started: processStart(process.pid), since: 1, ...values }))
+    const read = (name: string) => JSON.parse(readFileSync(path.join(recordsOf(work), `${name}.json`), "utf8"))
+    return { ...made, other, base, note, read, above: (commit: string) => gate("--task", "T-P0-01", "--above", commit) }
+  }
+
+  it("the touches count from that commit, every other check judges the whole change, and the round says what came out of it", () => {
+    const { work, base, note, read, above, ran } = standing()
+    note({})
+    const { status, out } = above(base.slice(0, 9))
+    expect(status, out).toBe(0)
+    expect(out).toContain("give the gate once more without --above")
+    expect(read("plan").commands).toEqual([["node", "fake.mjs", "plan", "0", "T-P0-01", "--above", base]])
+    expect(started(ran()), "the files of the other place are judged too").toEqual(expect.arrayContaining(["a", "b"]))
+    expect(read("round")).toMatchObject({ tasks: ["T-P0-01"], commit: git(work, "rev-parse", "HEAD"), ok: true })
+  })
+
+  it("a round that is green and has ended is a base; a red one, one that was broken off, one on another commit and a worktree that is no place are none", () => {
+    const { dir, other, work, base, note, above, ran, read } = standing()
+    const no = { status: 3, out: expect.stringContaining("no other landing place judges it now or has found it green, and it is not on main") }
+    for (const values of [{ ok: false }, { started: "another process" }, { commit: git(work, "rev-parse", "main") }]) {
+      note(values)
+      expect(above(base), JSON.stringify(values)).toMatchObject(no)
+    }
+    note({})
+    git(other, "branch", "-m", "tsl/T-P0-07-x")
+    expect(above(base), "the worktree of an author").toMatchObject(no)
+    git(other, "branch", "-m", "tsl/together-2")
+    expect(above(git(work, "rev-parse", "HEAD")), "a commit of its own, which would hide what it changes").toMatchObject(no)
+    expect(above("no-commit")).toMatchObject({ status: 3, out: expect.stringContaining("there is no such commit") })
+    const beside = git(other, "commit-tree", "-p", base, "-m", "beside", "HEAD^{tree}")
+    note({ commit: beside })
+    expect(above(beside)).toMatchObject({ status: 3, out: expect.stringContaining("this round does not stand on it") })
+    expect(ran(), "nothing ran").toEqual([])
+    note({ ok: true, started: "another process" })
+    writeFileSync(path.join(dir, "red-a"), "")
+    expect(above(base).status).toBe(1)
+    expect(read("round")).toMatchObject({ ok: false })
+  })
+
+  it("the merge counts from main: the plan is asked once more when the other round has landed, and nothing else", () => {
+    const { primary, base, note, above, gate, ran } = standing()
+    note({ ok: true })
+    expect(above(base).status).toBe(0)
+    git(primary, "merge", "-q", "--ff-only", "tsl/together-2")
+    expect(gate("--task", "T-P0-01", "--merge", "--above", base).status, "the merge knows no base").toBe(2)
+    expect(gate("--task", "T-P0-01", "--merge")).toMatchObject({ status: 3, out: expect.stringContaining("missing plan: its command is another one now") })
+    ran()
+    const again = gate("--task", "T-P0-01")
+    expect(again.status, again.out).toBe(0)
+    expect(started(ran())).toEqual(["plan"])
+    const merged = gate("--task", "T-P0-01", "--merge")
+    expect(merged.status, merged.out).toBe(0)
+  })
+
+  it("the other round was changed before the merge: main has gained its files, so nobody counts above the old head, and what they can affect runs again", () => {
+    const { primary, base, note, above, gate, commit, ran, other, work } = standing()
+    note({ ok: true })
+    expect(above(base).status).toBe(0)
+    git(other, "reset", "-q", "--hard", "main")
+    commit(other, { "b/x": "2" })
+    git(primary, "merge", "-q", "--ff-only", "tsl/together-2")
+    ran()
+    expect(above(base)).toMatchObject({ status: 3, out: expect.stringContaining("put the round on the head that the other place has now, or on main") })
+    git(work, "rebase", "-q", "--onto", "main", base)
+    const again = gate("--task", "T-P0-01")
+    expect(again.status, again.out).toBe(0)
+    expect(started(ran())).toContain("plan")
+  })
+})
+
 describe("the check that leads (T-P6-794)", { timeout: 200_000 }, () => {
   const files = { "leads/x": "1", "a/x": "1" }
 

@@ -100,7 +100,7 @@ export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], str
 export const AHEAD = { ms: 200, idle: existsSync(process.env.GATE_NOTES + "/ahead") ? 0 : 2 }
 export const CHECKS = [
   { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
-  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks }) => [["node", "fake.mjs", "plan", "0", ...tasks]], why: "w" },
+  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks, above }) => [["node", "fake.mjs", "plan", "0", ...tasks, ...(above === undefined ? [] : ["--above", above])]], why: "w" },
   ...[2, 3, 4].map((seconds) => ({ name: "quick-of-" + seconds, first: true, seconds, when: ["quick/"], run: [fake("quick-of-" + seconds)], why: "w" })),
   { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
   { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },

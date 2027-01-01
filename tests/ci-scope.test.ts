@@ -209,6 +209,7 @@ describe("the checks of the plan", () => {
   it("are the lint and every test that reads the task files; on a branch the trackers may be old", () => {
     const readers = ["npx", "vitest", "run", ...PLAN_READERS]
     expect(planChecks()).toEqual([["node", "scripts/check-plan.mjs", "--check-trackers"], readers])
+    expect(planChecks(["T-1", "--above", "abc"])[0]).toEqual(["node", "scripts/check-plan.mjs", "--touches-diff", "T-1", "--above", "abc"])
     expect(planChecks(["T-1", "T-2"])).toEqual([["node", "scripts/check-plan.mjs", "--touches-diff", "T-1", "T-2"], readers])
     for (const file of PLAN_READERS) expect(existsSync(path.join(REPO, file)), file).toBe(true)
   })
