@@ -21,6 +21,12 @@ touches:
   - "docs/getting-started.md"
   - "scripts/lib/test-record-trace.c"
   - "tests/test-record.test.ts"
+  - "scripts/lib/test-record.mjs"
+  - "scripts/lib/declared-inputs.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "scripts/test-record.mjs"
+  - "tests/declared-inputs.test.ts"
+  - "tests/test-reuse.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
