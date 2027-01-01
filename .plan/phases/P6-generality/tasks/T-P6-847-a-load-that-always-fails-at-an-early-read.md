@@ -11,15 +11,17 @@ priority: critical-path
 depends_on: [T-P6-842]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
+  - "packages/front/src/lower/failing-load.ts"
   - "packages/front/src/lower/load-order.ts"
   - "packages/front/src/lower/module-init.ts"
-  - "packages/front/test/held-early.test.ts"
-  - "packages/front/test/import-cycles.test.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/failing-load.test.ts"
   - "spec/changes/CCR-EL-853.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
-  - "spec/components/008-tsl-diagnostics.md"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -59,7 +61,7 @@ This fails in one file. The front end accepts all four, the translator refuses `
 
 ## Instructions
 1. A read is sure when it stands in code that the loading always runs: a statement at module level or in a bare block, and no operand that is skipped sometimes (`&&`, `||`, `??`, `?.`, `?:`, a loop, a `try`, a function that is only made). A call of a function of the program that is known by its declaration counts, with the same rule for its body.
-2. Too early is, as ES modules: a `const`, `let`, `class` or `enum` of the same file that stands below, or a value of a file that has not run. `var` and CommonJS give `undefined` and do not fail by the read alone.
+2. Too early is, as ES modules: a `const`, `let` or `class` of the same file that stands below, or a value of a file that has not run. `var` and CommonJS give `undefined` and do not fail by the read alone.
 3. In a cycle: refuse only when the load fails from **every** entry. Where it depends on the entry or on a branch, the rule stays as it is.
 4. Ask no more of the checker than the rule needs; a panic refuses nothing less than before.
 
@@ -76,3 +78,12 @@ This fails in one file. The front end accepts all four, the translator refuses `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T17:40Z · obj-O5 · the rule stands, its checks run
+- **Did:** `lower/failing-load.ts` walks the code that surely runs, and each function that it calls by name. The first `throw` or early read there ends the loading. Branch tsl/T-P6-847 = fd0da3190, one commit on b0633e87c (T-P6-826, 835 and 842 on the joined head).
+- **Wider than the finding:** a `throw` in a function that module level surely calls counts too. It is the same walk.
+- **Changed from the plan:** an `enum` is none of these. The compiler writes it as `var`, as it does every `const` and class below a `using` at module level. Under CommonJS an `export const` is a member of `exports`, and its read is no error.
+- **Against Node:** 52 files that end and 44 that are spared, each loaded; nine cycles with three settings of `module`; 300 generated programs of two or three files, loaded from each file. No module that loads was refused, and none that fails from every file was missed.
+- **Limits, in EL-COMP-007 §9:** a loading that fails by the value of a call; a cycle that waits or loads code that nobody read.
+- **Count:** no such module in the six packages of qadi and the five outside projects; the rule takes 3 to 250 ms there.
+- **Not run yet:** the gate checks on this head, the whole `lower-panic-fixtures`, 50 mutants, the review.
