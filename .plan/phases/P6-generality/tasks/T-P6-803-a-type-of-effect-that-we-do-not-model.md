@@ -12,14 +12,16 @@ depends_on: [T-P6-288, T-P6-801]
 human_gate: null
 touches:
   - "packages/front/src/predicate-uses.ts"
-  - "packages/front/src/type-predicates.ts"
   - "packages/front/src/adapters/effect-types.ts"
   - "packages/front/test/type-predicates-named.test.ts"
   - "packages/front/test/type-predicates-effect.test.ts"
   - "tests/import-layers.test.ts"
-  - "tests/mutation-scope.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
   - "packages/translate/test/recorded/**"
   - "spec/components/013-tsl-report.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
   - "spec/CHANGES.md"
   - "spec/changes/CCR-EL-813.md"
 kpis: []
