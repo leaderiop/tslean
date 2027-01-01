@@ -64,3 +64,10 @@ Since T-P6-521 the assumption `a:unread-code` names such a file, so no claim is 
 - **Rows:** 12 more kinds of load, each compared with Node, and one that keeps the condition. 17 of 17 new mutants by hand are killed, with a control run.
 - **Compared with Node again**, with 14 more kinds: 3600 random files, half of them with one load each, no load missed and none found in a comment or a text.
 - The file stands in the layer of the source (`tests/import-layers.test.ts`) and in the mutation scope.
+
+### 2027-01-01T15:10Z · obj-O7 · review, after the first answer
+- **Eleven ways to load that were missed** (found by the reviewer) count now. The rule for `module` is turned round: a short list of uses hands nothing on (`module.exports`, `id`, `filename`, `loaded`, `paths`, `path`, a comparison, a test, `typeof`), and every other use counts as a computed name. The same holds for the module that was started: `require.main`, `module.parent`, `process.mainModule`. So do `arguments` outside all braces, and `getBuiltinModule` under another name or of a joined name. `import.defer(…)` and `import.source(…)` are read like `import(…)`.
+- **Known limits, new in EL-COMP-005 §2.1:** `arguments` inside braces, and a load on the line after a function that is written as a value and divided.
+- **Rows:** 10 more kinds of load with what Node reads, 5 that Node alone does not run here, and one with the harmless idioms (`if (!module.parent)`, `require.main === module`, `typeof module === "object" && module && module.exports`).
+- **Mutants by hand:** 18 of 18 killed, with a control run. Three rows were added for those that survived first.
+- **Compared with Node again:** 3600 random files, no load missed and none found in a comment or a text. The reviewer's programs agree too.

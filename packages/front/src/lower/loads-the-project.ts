@@ -15,7 +15,7 @@ import { isModule } from "./syntax-shape.ts"
  *
  * The assumption `a:unread-code` names such code, and a claim rests on it. Where that code visibly loads the file that holds the state, there is no doubt
  * to state: it has the object in its hands, and no type stops a write. So the state of each file that it gets at is refused. What it does not visibly get at
- * keeps the assumption: a file is read as words here, and `eval` or a loader under another name does not show.
+ * keeps the assumption: a file is read as words here, and a text that `eval` runs does not show.
  *
  * A package is not looked into: its author knows nothing of the project. */
 interface Loader {
@@ -30,7 +30,8 @@ interface Loader {
   readonly reaches: ReadonlySet<string>
 }
 
-type Word = { readonly kind: SyntaxKind; readonly text: string; readonly start: number }
+/** `isOutside`: it stands in no braces. */
+type Word = { readonly kind: SyntaxKind; readonly text: string; readonly start: number; readonly isOutside: boolean }
 /** What a file loads: a name, or `undefined` for one that is computed. */
 interface Load {
   readonly name: string | undefined
@@ -58,6 +59,7 @@ function wordsOf(text: string): readonly Word[] {
   const scanner = createScanner(true, undefined, text.replace(/^#!.*/, (line) => " ".repeat(line.length)))
   const words: Word[] = []
   const open: ("template" | "block" | "value")[] = []
+  let braces = 0
   /** Whether a statement comes after the last word, a `)` or a `}`. */
   let ends = false
   const opened = (kind: SyntaxKind): "block" | "value" => {
@@ -82,10 +84,12 @@ function wordsOf(text: string): readonly Word[] {
     if (kind === SyntaxKind.OpenBraceToken || kind === SyntaxKind.OpenParenToken) open.push(opened(kind))
     if (kind === SyntaxKind.TemplateHead) open.push("template")
     if (kind === SyntaxKind.CloseBraceToken && open.at(-1) === "template") kind = scanner.reScanTemplateToken(false)
+    if (kind === SyntaxKind.OpenBraceToken) braces += 1
+    if (kind === SyntaxKind.CloseBraceToken) braces -= 1
     if (kind === SyntaxKind.CloseBraceToken || kind === SyntaxKind.CloseParenToken || kind === SyntaxKind.TemplateTail) ends = open.pop() === "block"
     // At a sign the scanner still has the text of the word before it.
     const isSign = kind >= SyntaxKind.OpenBraceToken && kind < SyntaxKind.Identifier
-    words.push({ kind, text: isSign ? "" : scanner.getTokenValue(), start: scanner.getTokenStart() })
+    words.push({ kind, text: isSign ? "" : scanner.getTokenValue(), start: scanner.getTokenStart(), isOutside: braces === 0 })
   }
   return words
 }
@@ -94,9 +98,44 @@ function wordsOf(text: string): readonly Word[] {
 const NO_LOADER: ReadonlySet<string> = new Set(["builtinModules", "isBuiltin", "constants", "SourceMap", "findSourceMap", "getSourceMapsSupport", "setSourceMapsSupport", "stripTypeScriptTypes", "syncBuiltinESMExports", "enableCompileCache", "flushCompileCache", "getCompileCacheDir"])
 const NODE_MODULE: ReadonlySet<string> = new Set(["module", "node:module"])
 const GIVES_A_MODULE: ReadonlySet<string> = new Set(["require", "import", "getBuiltinModule"])
-/** Members of `require` that load nothing: who was started, and a path. Its `cache` has every module. */
-const ASKS: ReadonlySet<string> = new Set(["main", "resolve"])
-const LOADER: ReadonlySet<string> = new Set(["require"])
+/** Keys under which an object of Node has a loader, or the module that was started. */
+const LOADER: ReadonlySet<string> = new Set(["require", "mainModule", "getBuiltinModule"])
+/** What a module object tells of itself. Each other member leads to a loader or to what another module gives: `parent`, `children`, `constructor`, …. */
+const TELLS: ReadonlySet<string> = new Set(["id", "filename", "loaded", "paths", "path", "isPreloading"])
+const MAIN: ReadonlySet<string> = new Set(["main", "parent"])
+const MAIN_OF_PROCESS: ReadonlySet<string> = new Set(["mainModule"])
+const EXPORTS: ReadonlySet<string> = new Set(["exports"])
+const RESOLVE: ReadonlySet<string> = new Set(["resolve"])
+const META: ReadonlySet<string> = new Set(["meta"])
+const BUILT_IN: ReadonlySet<string> = new Set(["getBuiltinModule"])
+const ARGUMENTS: ReadonlySet<string> = new Set(["arguments"])
+/** Where a value stands beside one of these it is looked at, and nobody gets it. Before it: */
+const ASKED_BEFORE: ReadonlySet<SyntaxKind | undefined> = new Set([
+  SyntaxKind.TypeOfKeyword, SyntaxKind.ExclamationToken, SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken,
+])
+/** After it. A module is no falsy value, so `module && x` is `x`. */
+const ASKED_AFTER: ReadonlySet<SyntaxKind | undefined> = new Set([
+  SyntaxKind.AmpersandAmpersandToken, SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken,
+])
+const GOES_ON: ReadonlySet<SyntaxKind | undefined> = new Set([SyntaxKind.DotToken, SyntaxKind.QuestionDotToken, SyntaxKind.OpenBracketToken, SyntaxKind.OpenParenToken, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateHead])
+
+const isDot = (word: Word | undefined): boolean => word?.kind === SyntaxKind.DotToken || word?.kind === SyntaxKind.QuestionDotToken
+
+/** Is a module object, the words from `at` to before `end`, only looked at? It is compared or tested, or it tells something of itself. */
+function isAsked(words: readonly Word[], at: number, end: number): boolean {
+  if (isDot(words[end])) return TELLS.has(words[end + 1]?.text ?? "")
+  return !GOES_ON.has(words[end]?.kind) && (ASKED_BEFORE.has(words[at - 1]?.kind) || ASKED_AFTER.has(words[end]?.kind))
+}
+
+/** Does `module`, the word at `i`, lead to a loader? It does in every use but these: it is asked something, its own `exports`, its `require`, which is read as the
+ * one without `module`, whether it has a `parent`, a key of this name, and another value that gets the name. */
+function givesModule(words: readonly Word[], i: number): boolean {
+  const [before, next, member] = [words[i - 1]?.kind, words[i + 1]?.kind, words[i + 2]]
+  if (isDot(words[i + 1]) && (EXPORTS.has(member?.text ?? "") || member?.kind === SyntaxKind.RequireKeyword)) return false
+  if (isDot(words[i + 1]) && MAIN.has(member?.text ?? "")) return !isAsked(words, i, i + 3)
+  const isKey = next === SyntaxKind.ColonToken && (before === SyntaxKind.OpenBraceToken || before === SyntaxKind.CommaToken)
+  return !isKey && next !== SyntaxKind.EqualsToken && !isAsked(words, i, i + 1)
+}
 
 /** The names that `{ a, b as c }`, `{ a, b: c }`, `M` or `* as M` gives to the module or to a member of it, without those that give no loader. */
 function namesGiven(clause: readonly Word[]): readonly string[] {
@@ -162,26 +201,34 @@ function loadersMade(words: readonly Word[]): readonly Load[] {
 export function loadsOf(text: string): readonly Load[] {
   const words = wordsOf(text)
   const shown = words.flatMap((word, i): readonly Load[] => {
-    const [before, next, given, after] = [words[i - 1], words[i + 1], words[i + 2], words[i + 3]]
-    const called = (): readonly Load[] => {
-      const isShown = isText(given) && (after?.kind === SyntaxKind.CloseParenToken || after?.kind === SyntaxKind.CommaToken)
-      return [{ name: isShown ? given!.text : undefined, start: word.start }]
+    const [before, next, given] = [words[i - 1], words[i + 1], words[i + 2]]
+    const hidden: readonly Load[] = [{ name: undefined, start: word.start }]
+    /** The load of a call whose `(` stands at `open`. */
+    const called = (open: number): readonly Load[] => {
+      const [name, end] = [words[open + 1], words[open + 2]?.kind]
+      return [{ name: isText(name) && (end === SyntaxKind.CloseParenToken || end === SyntaxKind.CommaToken) ? name!.text : undefined, start: word.start }]
     }
     const isMember = isMemberName(words, i)
     if (word.kind === SyntaxKind.FromKeyword) return isText(next) && !isMember ? [{ name: next!.text, start: word.start }] : []
     if (word.kind === SyntaxKind.ImportKeyword) {
       if (isMember) return []
       if (isText(next)) return [{ name: next!.text, start: word.start }]
-      return next?.kind === SyntaxKind.OpenParenToken ? called() : []
+      // `import.meta`, and `import.defer(…)` beside it.
+      if (isDot(next)) return META.has(given?.text ?? "") ? [] : called(i + 3)
+      return next?.kind === SyntaxKind.OpenParenToken ? called(i + 1) : []
     }
     // `module["require"](…)`, and the word alone in a place where it can be a key of `module`.
-    if (isText(word) && LOADER.has(word.text) && before?.kind === SyntaxKind.OpenBracketToken && next?.kind === SyntaxKind.CloseBracketToken) return [{ name: undefined, start: word.start }]
-    // `const { require: load } = module` and `const m = module`: it has the loader under a name that nobody follows.
-    if (word.kind === SyntaxKind.ModuleKeyword && before?.kind === SyntaxKind.EqualsToken && next?.kind !== SyntaxKind.DotToken) return [{ name: undefined, start: word.start }]
+    if (isText(word)) return LOADER.has(word.text) && before?.kind === SyntaxKind.OpenBracketToken && next?.kind === SyntaxKind.CloseBracketToken ? hidden : []
+    if (MAIN_OF_PROCESS.has(word.text)) return isAsked(words, isMember ? i - 2 : i, i + 1) ? [] : hidden
+    if (BUILT_IN.has(word.text)) return next?.kind === SyntaxKind.OpenParenToken && called(i + 1)[0]!.name !== undefined ? [] : hidden
+    // A CommonJS file is the body of a function, and `require` is its second argument.
+    if (ARGUMENTS.has(word.text)) return word.isOutside && !isMember ? hidden : []
+    if (word.kind === SyntaxKind.ModuleKeyword) return !isMember && givesModule(words, i) ? hidden : []
     if (word.kind !== SyntaxKind.RequireKeyword || (isMember && words[i - 2]?.kind !== SyntaxKind.ModuleKeyword)) return []
-    if (next?.kind === SyntaxKind.OpenParenToken) return called()
-    const loadsNothing = next?.kind === SyntaxKind.DotToken ? ASKS.has(given?.text ?? "") : next?.kind === SyntaxKind.EqualsToken || next?.kind === SyntaxKind.ColonToken || before?.kind === SyntaxKind.TypeOfKeyword
-    return loadsNothing ? [] : [{ name: undefined, start: word.start }]
+    if (next?.kind === SyntaxKind.OpenParenToken) return called(i + 1)
+    // Its `main` asks who was started, and its `resolve` gives a path. Its `cache` has every module.
+    if (next?.kind === SyntaxKind.DotToken) return RESOLVE.has(given?.text ?? "") || (MAIN.has(given?.text ?? "") && isAsked(words, i, i + 3)) ? [] : hidden
+    return next?.kind === SyntaxKind.EqualsToken || next?.kind === SyntaxKind.ColonToken || before?.kind === SyntaxKind.TypeOfKeyword ? [] : hidden
   })
   return [...shown, ...loadersMade(words)].toSorted((a, b) => a.start - b.start)
 }
