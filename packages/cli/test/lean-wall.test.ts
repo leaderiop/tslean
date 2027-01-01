@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { cpSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { closeSync, cpSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { parseVerifyArgs } from "../src/commands/verify.ts"
@@ -9,14 +9,14 @@ import { proofBuild } from "../src/lean/package-copy.ts"
 import { importsOf } from "../src/lean/proof-build.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CLI, ENV, REPO, removeScratch, verifyInProcess } from "./support/verify-run.ts"
-import { folder, project, put, shell } from "./support/walled-library.ts"
+import { GO, folder, project, put, shell } from "./support/walled-library.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
 await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-472: the code of a proof library runs behind a wall. Every attempt to do harm here is a mark in a folder that the test made. */
 
-const start = spawn as unknown as (path: string, args: readonly string[], options: { readonly env: Readonly<Record<string, string | undefined>>; readonly stdio: "ignore" }) => {
+const start = spawn as unknown as (path: string, args: readonly string[], options: { readonly env: Readonly<Record<string, string | undefined>>; readonly stdio: "ignore" | readonly (number | "ignore")[] }) => {
   kill(signal: "SIGINT" | "SIGTERM" | "SIGKILL"): void
   on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
 }
@@ -96,6 +96,27 @@ describe("a real verify", { timeout: 900_000 }, () => {
     expect(await ended).toEqual(signal === null ? [1, null] : [null, signal])
     for (let i = 0; i < 20 && sleeping() > 0; i += 1) await pause(100)
     expect(sleeping()).toBe(0)
+  })
+
+  it("gives the code of the library nothing that its caller has open: no file to read or to write, no folder, whatever its number", async () => {
+    const mine = folder()
+    put(mine, { secret: "s3cret", other: "0ther", kept: "as it was" })
+    // What it finds comes back in a message of Lean, which stays in the trace of the build. It touches only what leads into the folder of this test:
+    // where the wall does not hold, anything else could be anybody's.
+    const look = `ls -l /proc/[0-9]*/fd; echo then; for each in /proc/[0-9]*/fd/*; do case $(readlink "$each") in '${mine}'*) cat "$each"; cat "$each/other"; echo changed >> "$each";; esac; done 2>/dev/null; echo end`
+    const { dir, args } = project(`${GO}go do\n  let said ← IO.Process.output { cmd := "/bin/sh", args := #["-c", ${JSON.stringify(look)}] }\n  Lean.logInfo said.stdout\n`)
+    const fds = [openSync(join(mine, "secret"), "r"), openSync(join(mine, "kept"), "r+"), openSync(mine, "r")]
+    try {
+      const numbers = new Map([[20, fds[0]!], [21, fds[1]!], [22, fds[2]!], [1234, fds[0]!]])
+      const child = start(process.execPath, ["--experimental-strip-types", CLI, "verify", ...args], { env: { ...ENV, TSL_BUILD_STORE: "off" }, stdio: ["ignore", "ignore", "ignore", ...Array.from({ length: 1232 }, (_, i) => numbers.get(i + 3) ?? ("ignore" as const))] })
+      expect(await new Promise((done) => child.on("exit", done))).toBe(0)
+    } finally {
+      for (const fd of fds) closeSync(fd)
+    }
+    const [listed, read] = readFileSync(join(dir, "out/workspace/tsl-proofs/.lake/build/lib/lean/P.trace"), "utf8").replaceAll("\\n", "\n").split("\nthen\n")
+    const open = [...listed!.matchAll(/(\d+) -> (.*)/g)].map(([, number, what]) => `${number} ${what}`)
+    expect(open.filter((each) => each.startsWith("0 ")).length).toBeGreaterThan(0)
+    expect({ open: open.filter((each) => each.includes(mine)), read: read!.slice(0, read!.indexOf("end")), kept: readFileSync(join(mine, "kept"), "utf8") }).toEqual({ open: [], read: "", kept: "as it was" })
   })
 
   it("`--gate` takes no result that rests on trust", () => {
