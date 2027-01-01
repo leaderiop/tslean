@@ -34,6 +34,7 @@ touches:
   - "spec/changes/CCR-EL-817.md"
   - "spec/changes/CCR-EL-830.md"
   - "spec/changes/CCR-EL-831.md"
+  - "lean/TsLean/Tests/MinusZero.lean"
 kpis: []
 adrs: []
 evidence: []
