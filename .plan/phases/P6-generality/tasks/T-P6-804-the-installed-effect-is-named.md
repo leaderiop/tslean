@@ -3,7 +3,7 @@ id: T-P6-804
 title: "No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01T05:03Z
 size: M
@@ -104,12 +104,33 @@ The adapter knows Effect by the name and the version range of the package. `effe
 
 ## Acceptance criteria
 
-- [ ] `npx vitest run packages/front/test/effect-release.test.ts packages/cli/test/effect-release-report.test.ts` → exit 0: the fork, a patched file, a missing file, an extra file, another version, an alias and two copies have the second sentence, the installed release has the first, and a program without an Effect row has neither and reads none of the files
-- [ ] No program is refused or lost by it, and its TSIR is the same apart from the entry and the version field
-- [ ] Each entry about an effect that the program does not build says how it ends, a program breaks the sentence, and an entry about a function that answers no effect has its old text
-- [ ] The time of the comparison is measured in an `extract`, warm and cold
-- [ ] Hand-applied mutants of the comparison are killed
+- [x] `npx vitest run packages/front/test/effect-release.test.ts packages/cli/test/effect-release-report.test.ts` → exit 0: the fork, a patched file, a missing file, an extra file, another version, an alias and two copies have the second sentence, the installed release has the first, and a program without an Effect row has neither and reads none of the files
+- [x] No program is refused or lost by it, and its TSIR is the same apart from the entry and the version field
+- [x] Each entry about an effect that the program does not build says how it ends, a program breaks the sentence, and an entry about a function that answers no effect has its old text
+- [x] The time of the comparison is measured in an `extract`, warm and cold
+- [x] Hand-applied mutants of the comparison are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T06:58Z · obj-O6 · claimed → review
+- Did: `packages/front/src/adapters/effect-release.ts` (new) compares the installed copy with the files of 4.0.0-rc.117; `declared-types.ts` says which modules have a result that leads to Effect, and `extract.ts` gives those, and no others, the entry `a:installed-effect.1`. The version and what is known of the files stand in one field of the manifest (`installedEffect`), from which the report makes the sentence (`verify.ts`). `external-reads.ts` adds to the entry of each Effect that the program runs and does not build how it ends (duty `ends`). Spec: EL-COMP-001, 005, 011 §1 and §5, 013, BEH-EL-025, INV-EL-021 (CCR-EL-814).
+- Acceptance:
+  - `npx vitest run packages/cli/test/assumption-texts.test.ts packages/cli/test/effect-release-report.test.ts packages/front/test/effect-release.test.ts` exit 0
+  - `drt --profile pr` exit 0: 229 of 229 functions agree; `verify --gate` exit 0, 58 proved as before
+  - quick checks at 43cee0bb7: type check of packages and tests, documents, static-steps, guards, source-readers, source-rows, test-lists green. NOT RUN: the whole front, translate, drt and cli suites; they come from the gate. Before the rebase 27 neighbouring Effect test files were green (1,615 tests, e1d469bbd).
+- Tree: 8aea31ea01e8052ef2da6b63a30e25743c8e659f; base aef9c58f4 (T-P6-802, with T-P6-803 under it)
+- Baseline-only: no
+- Probes: 42 mutants by hand in two rounds, before the rebase. First round 22: two survive, which change only speed. Second round 20, on the narrowing and the second sentence: 15 killed; two more killed by new rows; three stood in code that nothing needed, which is gone.
+- Regenerated artifacts: 15 goldens and the manifest, 44 recordings changed and 6 new, `drt/pr.json` (hashes only), report and digest. The claims part of the digest gains `a:installed-effect.1` and nothing else. In goldens and recordings only assumptions, the field and the hash of the content change. One exception is not of this task: the constant `MA` of `schema-tagged-struct` is `typeOnly` since T-P6-802.
+- Flakes: none
+- Evidence: 43cee0bb7
+- Deviations:
+  1. The entry is on the modules that lead to Effect, not once for the program: the format has no place for that (order of the coordinator: narrow it).
+  2. A callback that the program does not show has no emission (TSL-E500), so the row for callbacks has one that is written in the program and answers a given Effect.
+- Open:
+  - T-P6-805 adds 4.1.2: one entry in `COMPARED_RELEASES`, with its own words.
+  - A package that brings a second copy of the same version under another name than `effect` is not seen (EL-COMP-011 §1).
+  - Each stored comparison with Node is tied to the whole TSIR, its assumptions included: a change of a note makes `drt/pr.json` old, and the digest then counts fewer proved ones until it is made again.
+- Next: it lands last in its round. Time of the new step on a loaded machine: a small program 15 ms the first time and 1 to 2 ms after; the corpus (53 modules) 6 to 48 ms of 11 to 15 s. Place 2 carries another copy of the recording 63933a53… (5fc37ba42): on a joined tree run `node scripts/run-generators.mjs <base>`, and `drt --profile pr` before the digest when the TSIR moved.
