@@ -26,6 +26,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/CHANGES.md"
   - "spec/changes/CCR-EL-826.md"
+  - "tests/random-numbers.test.ts"
 kpis: []
 adrs: []
 evidence: []
