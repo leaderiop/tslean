@@ -34,6 +34,19 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-843.md"
   - "vitest.config.ts"
+  - ".plan/mutation-scope.json"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/changed-built-in.ts"
+  - "packages/front/src/lower/text-harmless.ts"
+  - "packages/front/test/builtins-lib.test.ts"
+  - "packages/front/test/support/lib-members.ts"
+  - "packages/front/test/support/refusal-projects.ts"
+  - "packages/front/test/text-makers.test.ts"
+  - "packages/translate/test/exponentiation.test.ts"
+  - "packages/tsir/src/builtins/index.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
 kpis: []
 adrs: []
 evidence: []
