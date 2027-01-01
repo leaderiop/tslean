@@ -122,26 +122,43 @@ function ungovernedTypeSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undef
  * `effect` package (T-P5-15), resolved through import aliases like {@link effectNameAt}; `undefined` otherwise. */
 export function ungovernedEffectAt(adapter: CheckerAdapter, node: Node): string | undefined {
   const target = node.kind === SyntaxKind.PropertyAccessExpression ? (node as unknown as { name: Node }).name : node
-  const symbol = certain(() => adapter.symbolAt(target))
-  return symbol === undefined ? undefined : ungovernedEffectOfSymbol(adapter, certain(() => adapter.canonicalSymbol(symbol)))
+  return ungovernedEffectBehind(adapter, certain(() => adapter.symbolAt(target)))
 }
+
+/** {@link ungovernedEffectAt} of a symbol that the program reads. */
+export const ungovernedEffectBehind = (adapter: CheckerAdapter, symbol: SymbolRef | undefined): string | undefined =>
+  symbol === undefined ? undefined : ungovernedEffectOfSymbol(adapter, certain(() => adapter.canonicalSymbol(symbol)))
 
 /** The TSL-E408 detail: the declaration, the version found and the governed range. */
 export const ungovernedDetail = (what: string, found: string): string =>
   `${what} is declared in ${found}, outside the governed Effect range ${EFFECT_RANGE} (EL-COMP-001): only that range is recognised`
 
-/** The Effect export a name node (an identifier, or the name of a property
- * access) refers to, through import aliases. The NAME is the export's (the
- * symbol before unaliasing): `Effect.catch` is declared `catch_` and exported
- * `as catch`, `Effect.void` likewise (§1: origin plus EXPORT name). */
+/** The Effect export a name node (an identifier, or the name of a property access) refers to, through every import and re-export. The NAME is the one
+ * the module of Effect exports: `Effect.catch` is declared `catch_` and exported `as catch`, `Effect.void` likewise (§1: origin plus EXPORT name). A name that the
+ * program gives on the way is none: `import { fail as succeed }` and `export { fail as succeed } from "effect/Effect"` are `fail` (T-P6-288). */
 export function effectNameAt(adapter: CheckerAdapter, node: Node): EffectName | undefined {
   const target = node.kind === SyntaxKind.PropertyAccessExpression ? (node as unknown as { name: Node }).name : node
-  const symbol = certain(() => adapter.symbolAt(target))
-  if (symbol === undefined) return undefined
-  const declared = effectNameOfSymbol(adapter, certain(() => adapter.canonicalSymbol(symbol)))
-  if (declared === undefined) return undefined
-  return adapter.symbolName(symbol).startsWith("__") ? declared : { module: declared.module, name: adapter.symbolName(symbol) }
+  return effectNameBehind(adapter, certain(() => adapter.symbolAt(target)))
 }
+
+/** {@link effectNameAt} of a symbol that the program reads. */
+export function effectNameBehind(adapter: CheckerAdapter, symbol: SymbolRef | undefined): EffectName | undefined {
+  if (symbol === undefined) return undefined
+  const canonical = certain(() => adapter.canonicalSymbol(symbol))
+  const declared = effectNameOfSymbol(adapter, canonical)
+  if (declared === undefined) return undefined
+  const last = adapter.symbolId(canonical)
+  const seen = new Set<number>()
+  // The first alias that stands in the file of the declaration is the module's own `export { catch_ as catch }`.
+  for (let at: SymbolRef | undefined = symbol; at !== undefined && adapter.symbolId(at) !== last && !seen.has(adapter.symbolId(at)); at = nextAlias(adapter, at)) {
+    seen.add(adapter.symbolId(at))
+    if (effectNameOfSymbol(adapter, at)?.module === declared.module) return { module: declared.module, name: adapter.symbolName(at) }
+  }
+  // The symbol of a module is named by its path in quotes: the module is `Effect`.
+  return { module: declared.module, name: declared.name.replace(/^".*\/|"$/g, "") }
+}
+
+const nextAlias = (adapter: CheckerAdapter, symbol: SymbolRef): SymbolRef | undefined => certain(() => adapter.aliasedSymbol(symbol))
 
 /** The Effect declaration a checker type names: its alias symbol first
  * (`Result`, `Option` are aliases of a union), then its own symbol. */
@@ -150,6 +167,20 @@ function effectTypeName(adapter: CheckerAdapter, type: CheckerType): (EffectName
   if (alias !== undefined) return { ...alias, alias: true }
   const own = effectNameOfSymbol(adapter, certain(() => adapter.typeSymbol(type)))
   return own === undefined ? undefined : { ...own, alias: false }
+}
+
+/** The property that makes an object a schema of Effect; `Schema.isSchema` asks for the same key. */
+const SCHEMA_KEY = "~effect/Schema/Schema"
+
+/** Whether the value of `node` is an Effect schema (T-P6-288): its type and the property {@link SCHEMA_KEY} are both declared in Effect's `Schema` module. No name
+ * of the program is read, so an import under another name, a file of the project that hands the module on, a chain of calls and a constant that holds a schema are
+ * all one case, and an object of the program named `Schema` is none. Nor is a function of that module (`Schema.is(S)`), a decoded value, or an object
+ * that only holds the members of a schema among its own. */
+export function isSchemaAt(adapter: CheckerAdapter, node: Node): boolean {
+  const type = certain(() => adapter.typeAt(node))
+  if (type === undefined) return false
+  const isOfSchema = (symbol: SymbolRef | undefined): boolean => effectNameOfSymbol(adapter, symbol)?.module === "schema"
+  return isOfSchema(certain(() => adapter.typeSymbol(type))) && isOfSchema(certain(() => adapter.propertyNamed(type, SCHEMA_KEY)))
 }
 
 /** A stable identity for the NAMED declaration a type names:

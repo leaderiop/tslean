@@ -1,6 +1,6 @@
 import { isUnknownType } from "@ts-lean/tsir"
 import { crossAwaitStateRefusal } from "../../adapters/async.ts"
-import { lowerTagReference } from "../../adapters/effect.ts"
+import { lowerTagReference, refuseEffectName } from "../../adapters/effect.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { typeDiagnostic } from "../../types/codes.ts"
@@ -80,7 +80,7 @@ export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   }
   const model = libConstOf(ctx, text, node)
   if (model !== undefined) return libConst(ctx, node, model)
-  return refuseExpr(ctx, "TSL-E213", node, unresolvedDetail(ctx, node, shorthand, `identifier ${text}`))
+  return refuseEffectName(ctx, node, shorthand) ?? refuseExpr(ctx, "TSL-E213", node, unresolvedDetail(ctx, node, shorthand, `identifier ${text}`))
 }
 
 /** Why a reference resolves to nothing the program holds: an ambient value

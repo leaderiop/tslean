@@ -31,7 +31,7 @@ import { dirname, join } from "node:path"
 import type { Assumption, Diagnostic, LibModelId, SourceSpan, TsirConst, TsirExpr, TsirField, TsirFunction, TsirModule, TsirType, TypeId } from "@ts-lean/tsir"
 import { allFields, isPrimitiveType, findNode, typeKey } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
-import type { Node, SourceFile } from "../tsapi.ts"
+import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { spanOf } from "../span.ts"
 import { declarations, mapType, recordClassOf, type TypeMapContext } from "../types/context.ts"
 import { typeArgumentsOf } from "../types/substitution.ts"
@@ -45,7 +45,7 @@ import { lowerOpaqueCall } from "../lower/call-flows.ts"
 import { EFFECT_ROWS, effectModelLabel, portContractNote } from "../registry/effect.ts"
 import { fileNodeLoads } from "./node-resolve.ts"
 import { hasModifier, n, stringLiteral, textOf } from "./effect-syntax.ts"
-import { dataClassRecords, EFFECT_TYPE, effectChannels, effectNameAt, factsOf, identityOfType, isNeverType, mapChannel, mapRequirements, NEVER, portOfTagReference, servicesRecord, serviceTable, ungovernedDetail, ungovernedEffectAt } from "./effect-types.ts"
+import { dataClassRecords, EFFECT_TYPE, effectChannels, effectNameAt, effectNameBehind, factsOf, identityOfType, isNeverType, mapChannel, mapRequirements, NEVER, portOfTagReference, servicesRecord, serviceTable, ungovernedDetail, ungovernedEffectAt, ungovernedEffectBehind } from "./effect-types.ts"
 import type { EffectName, ServicePort, ServiceTable } from "./effect-types.ts"
 export const PORT_READ: LibModelId = "pkg:effect/Context#Service"
 export const PORT_OP: LibModelId = "pkg:effect/Context#Service.op"
@@ -575,17 +575,27 @@ export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | 
     if (portOfTagReference(ctx.adapter, table, receiver) !== undefined) {
       return refuseExpr(ctx, "TSL-E403", node, `the member ${member} of a service tag is read as a value`)
     }
-    const ungoverned = ungovernedEffectAt(ctx.adapter, node)
-    if (ungoverned !== undefined) return refuseExpr(ctx, "TSL-E408", node, ungovernedDetail(qualifiedText(node) ?? `the Effect value ${member}`, ungoverned))
-    const name = effectNameAt(ctx.adapter, node)
-    if (name !== undefined && name.module !== "schema") {
-      return refuseExpr(ctx, "TSL-E401", node, `the Effect value ${effectLabel(name)} is not a row of EL-COMP-011 §4`)
-    }
-    if (name !== undefined) {
-      return refuseExpr(ctx, "TSL-E401", node, `the Effect Schema value ${effectLabel(name)} is read in code: a schema is a declaration the adapter reads (EL-COMP-011 §6), not a value the model runs`)
-    }
+    return refuseEffectValue(ctx, node, qualifiedText(node) ?? `the Effect value ${member}`, certain(() => ctx.adapter.symbolAt(n(node)["name"] as Node)))
   }
   return undefined
+}
+
+/** A name of the program that stands for a value of an Effect module, imported under its own name or another (`import { void as unit } from "effect/Effect"`),
+ * is refused as the member of the module is (T-P6-288). `shorthand`: the property `{ unit }` that reads it. */
+export function refuseEffectName(ctx: LowerContext, node: Node, shorthand: Node | undefined): Diagnostic | undefined {
+  const symbol = certain(() => (shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)))
+  return refuseEffectValue(ctx, node, `the Effect value ${textOf(node)}`, symbol)
+}
+
+/** `symbol` is what the program reads at `node`, and `what` the words for it where its package is not governed. Undefined when it is no value of Effect. */
+function refuseEffectValue(ctx: LowerContext, node: Node, what: string, symbol: SymbolRef | undefined): Diagnostic | undefined {
+  const ungoverned = ungovernedEffectBehind(ctx.adapter, symbol)
+  if (ungoverned !== undefined) return refuseExpr(ctx, "TSL-E408", node, ungovernedDetail(what, ungoverned))
+  const name = effectNameBehind(ctx.adapter, symbol)
+  if (name === undefined) return undefined
+  return refuseExpr(ctx, "TSL-E401", node, name.module === "schema"
+    ? `the Effect Schema value ${effectLabel(name)} is read in code: a schema is a declaration the adapter reads (EL-COMP-011 §6), not a value the model runs`
+    : `the Effect value ${effectLabel(name)} is not a row of EL-COMP-011 §4`)
 }
 
 /** A member read on a class instance outside the fields its record holds, refused instead of naming a field the record
