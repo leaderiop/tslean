@@ -59,6 +59,8 @@ ccr: CCR-EL-851
 
 > **Filed 2027-01-01** by obj-O1 (agent obj-O1-rev-430, now as author) on the order of the coordinator: two false theorems on main, found by the fresh study for Gate 0 (branch `tsl/gate0-study`, 25b775c3e, `gate0/theorems/t01-kind-of-a-record`). An edge of T-P6-316.
 
+**Reviewer:** ab8aa09ce4c03d8c2, named by the coordinator.
+
 ## Goal
 No theorem that is false in Node for such a value stays PROVEN without a located entry that excludes the value. What the program builds itself is refused, what comes from outside is assumed at the theorem.
 
