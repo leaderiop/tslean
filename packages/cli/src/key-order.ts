@@ -1,4 +1,5 @@
 import { isUnknownType, placeExprs, stmtParts, exprParts, type Place, type SourceSpan, type TsirExpr, type TsirModule, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { formOfValue } from "@ts-lean/tsir/builtins"
 import type { SourceOperation } from "@ts-lean/translate"
 import { typesIn } from "./caller-inputs.ts"
 
@@ -10,8 +11,11 @@ import { typesIn } from "./caller-inputs.ts"
  * constants whose result it may hold, and the places are joined until nothing is added. It knows no fields: what is in a part is in the whole. Where a value
  * goes to a function that the source does not name, every function that could be called there is taken to have it. */
 
-/** The forms that give the keys of an object in their order. */
-const LISTS: ReadonlySet<string> = new Set(["Object.keys:record", "Object.values:record", "Object.entries:record", "Object.keys:unknown", "Object.values:unknown"])
+/** Does the form give the own keys of its operand, or their values, in their order? `hasOwn` of an `unknown` value asks for one key, which it is given. */
+function listsKeys(id: unknown): boolean {
+  const form = formOfValue(id)
+  return form?.reflectsCarrierKeys === true || (form?.site === "unknown-own-keys" && form.args.max === 1)
+}
 
 type Names = ReadonlySet<string>
 const NONE: Names = new Set()
@@ -227,7 +231,7 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
           // The operation of a service is its receiver: a function of the program can stand behind it.
           const behind = receiver === null ? NONE : union([value(receiver), ...(receiver.type.k === "fn" ? [held.get(GAVE) ?? NONE] : [])])
           const given = union([args, behind, new Set(e.k === "extCall" ? constants.get(decl)?.get(at(e.span)) : [])])
-          if (e.k === "libCall" && e.form !== null && LISTS.has(e.form)) add(listed, decl, given)
+          if (e.k === "libCall" && listsKeys(e.form)) add(listed, decl, given)
           for (const fn of operands) if (fn.type.k === "fn") calledWith(fn, given)
           // A member can put what it is given into what it is called on: `out.push(r)`.
           if (receiver !== null && holds(receiver.type)) write(roots(receiver), args)

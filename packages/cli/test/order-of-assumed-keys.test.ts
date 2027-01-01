@@ -37,17 +37,23 @@ const apply = (f: (r: Numbers) => number, r: Numbers): number => f(r)
 export const handedOn = (m: Source): number => apply((r) => Object.keys(r).length, Object.fromEntries(m))
 export const handedOnByName = (m: Source): number => apply(count, Object.fromEntries(m))
 export const asUnknown = (m: Source): number => { const u: unknown = Object.fromEntries(m); return typeof u === "object" && u !== null ? Object.keys(u).length : 0 }
+export const pushed = (m: Source): number => { const r: Numbers = Object.fromEntries(m); const out: Numbers[] = []; out.push(r); let n = 0; for (const x of out) n += Object.keys(x).length; return n }
+export const destructured = (m: Source): readonly string[] => { const { r } = boxed(m); return Object.keys(r) }
+const give = (f: () => Numbers): readonly string[] => Object.keys(f())
+export const byThunk = (m: Source): readonly string[] => give(() => Object.fromEntries(m))
 
 export const own = (n: number): readonly string[] => Object.keys(Object.fromEntries([["b", n], ["10", n]] as [string, number][]))
 export const readByKey = (m: Source): number => Object.fromEntries(m)["a"] ?? 0
+export const askedOne = (m: Source): boolean => { const u: unknown = Object.fromEntries(m); return typeof u === "object" && u !== null && Object.hasOwn(u, "a") }
 export const beside = (m: Source): number => { const mine: Record<string, number> = { b: 1, a: 2 }; return Object.keys(mine).length + (Object.fromEntries(m)["a"] ?? 0) }
 `
 /** The functions in which the keys of the assumed object are listed, and by whom where it is another one. */
 const LISTING: Readonly<Record<string, string>> = {
   byLocal: "byLocal", assigned: "assigned", byParameter: "list", byResult: "byResult", byField: "byField", looped: "looped", chosen: "chosen",
   byCallback: "byCallback", byName: "count", handedOn: "handedOn", handedOnByName: "count", asUnknown: "asUnknown",
+  pushed: "pushed", destructured: "destructured", byThunk: "give",
 }
-const NOT_LISTING = ["readByKey", "beside", "make"]
+const NOT_LISTING = ["readByKey", "askedOne", "beside", "make"]
 
 const constant = "ext_es_ObjectConstructor_fromEntries_c6d450fe"
 const LEAN = `import TsLeanProject
