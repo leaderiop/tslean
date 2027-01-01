@@ -121,3 +121,67 @@ Largest type of each module, in parts as TSIR has them, a record as one: 52 modu
 - name-capture.test.ts read `set_option maxHeartbeats 1000000 in` in front of a codec as names of the program. `support/core-heads.ts` takes out exactly that line now, in front of a codec or a `mutual` block. Tests only.
 - The translator is right where a source declares `maxHeartbeats` and `set_option`: a row of tuple-structures.test.ts shows it with Lean.
 - Green on 19023f860: name-capture, cross-module-ref, core-name-guard, tuple-structures, declaration-too-large (87 tests), the types of the tests. Read by a7fb9eca0ca867727: yes.
+### 2027-01-01T08:58Z · obj-O1 · claimed; the design note, no code yet
+**The table still holds.** Lean 4.34.0, processor time in seconds with the start of Lean (0.25), one run each on a busy machine. `-`: no end in 40 s. `x`: Lean's error of heartbeats. Lean 4.38.0-rc2 has the same fault: a list of pairs with 18 levels fails there too, and of today's text a function, a list and a record field with 30 levels did not end. So the upgrade does not help.
+
+| Form of a level, at 10 / 18 / 30 levels | a function that is compiled | a list and `map` | a field of a record | what a user writes about it |
+| --- | --- | --- | --- | --- |
+| a product, as today | 0.2 / 4.3 / not run | 0.3 / x / not run | 0.3 / 4.3 / not run | all of it |
+| a structure at each level | 0.3 / 0.3 / 0.4 | 0.3 / 0.4 / 0.4 | 0.3 / 0.4 / 0.4 | `.1`, `.2`, `⟨a, b⟩` |
+| a structure at each 8th level | 0.3 / 0.3 / 0.3 | 0.3 / 0.3 / 0.3 | 0.3 / 0.3 / 0.3 | the same |
+| (c) `@[irreducible] def` | 0.3 / 4.5 / not run | 0.3 / - / not run | 0.3 / 4.4 / not run | neither `.1` nor `⟨a, b⟩` |
+| (c) `opaque` with its equation | 0.2 / 0.3 / 0.3 | 0.3 / 0.3 / 0.3 | 0.3 / 0.3 / 0.3 | neither `.1` nor `⟨a, b⟩`: each use is a cast |
+| (d) a product, the functions `noncomputable` | 0.2 / 0.2 / 0.2 | 0.2 / 0.2 / 0.2 | 0.3 / 4.5 / - | all of it, but the oracle cannot run it |
+
+So a plain definition does not help, (c) works only as `opaque`, and (d) fails at a record.
+
+**On our own text.** One program with a swap, a deep read, a generic pair, a list, a destructuring and a record field, translated with the limit off. I made the structures from it by hand: each `Tuple_…` of `Shapes.lean` is one, with a codec of its own.
+
+| Levels | product | structures |
+| --- | --- | --- |
+| 10 | 0.7 | 0.6 |
+| 18 | the definitions do not end in 60 s | 0.7 |
+| 30 | not run | definitions 0.8, with codecs 1.0, with five theorems 0.9 |
+
+The theorems: what `swap` gives, by `rfl` and by `tsl_vcgen`; a read through all levels; equality from the two members; `rcases`. No function of the text needed a change, since these make their new tuples only above the named types.
+
+**Two facts for the question of instruction 2.**
+1. A generic function is emitted once for each type that it is called with. So a type has one form in a program, and no such call needs a conversion.
+2. No recording changes with any form: they hold TSIR, not Lean.
+
+**What a structure breaks for a user** (tried): `(a, b)` as a term and as a pattern, `Prod.ext`, `Prod.fst`, `map Prod.fst`, and a use where `A × B` is asked. What stays: `.1`, `.2`, `.2.1` when the second field is the product of the rest, `⟨a, b⟩` as a term and as a pattern, `cases`, `injection`, `simp`, `rfl`.
+
+**The three forms.** What is said of (a) and (c) beyond the times is from reading the translator.
+
+| | (a) each tuple type | (b) only what cannot be built today | (c) `opaque` for the types of (b) |
+| --- | --- | --- | --- |
+| Programs of the recordings whose Lean text can change | up to 181 of 616 | only those made for the limit | as (b) |
+| Goldens in Lean | 2 of 24 | 0 | 0 |
+| Proofs of users that can break | each that uses one of the five | none that holds today, but for the case below | as (b) |
+| Equality | `BEq` derived | derived where Lean finds it, as for a record | none without a cast |
+| JSON and codecs | every codec of a tuple changes | a named codec for each structure, a step in the JSON encoder | a cast in each |
+| Spreads, entries of a map | `Object.entries` gives products: a conversion at each | products as today: a pair that repeats no part is no structure | as (b) |
+| Narrowing, conversions | each pattern `(a, b)` is `⟨a, b⟩` | the same, at these types only | a cast before and after |
+
+**How late (b) can begin.** Products below, structures from one level on, 30 levels in all, with a swap, a list and two theorems:
+
+| First structure at level | 16 | 17 | 18 | 19 | 20 |
+| --- | --- | --- | --- | --- | --- |
+| seconds | 1.2 | 2.1 | 3.8 | 7.2 | 13.7 |
+
+Nearly all of it is the first structure, once in a program. The use of the levels above adds under 0.1 s.
+
+**How large types are** (instruction 1), in parts as the limit counts them: nine packages of qadi at most 21, the five outside projects at most 4. Of the recordings 597 could be read and 19 not; 17 have more than 100 parts, and those are tests of sizes. So no program that we know needs this today.
+
+**Recommended: (b), begun as late as possible.** A tuple type that repeats a part and that Lean would write out in more than 589,823 parts is a structure, and so is each `Tuple_…` above it. That is the largest size that built in every place where T-P6-448 measured pairs. Below it the text stays the same.
+- The case that can break: a program that builds today with a pair of 589,824 to about 2 million parts, which only a parameter, a list or an unused local allows. Its `.1` and `.2` still hold.
+- The refusal goes for tuples, also inside lists, options and records.
+- The price for a program with such a type is one declaration of about 7 s.
+- `drt` compares no more than today: a value of a chain of pairs alone has 2^n leaves, over its bound of 100,000 parts. What is won is that `verify` builds the function, and proofs about it hold.
+- Function types and library types stay refused. A function type needs a second field that means nothing, and every call of it changes: a task of its own, when a program asks for it.
+
+**The other choice is to leave it.** The refusal names a way out that works, an interface with two fields, and no known program meets it. (b) is worth its code only for the aim that no program is refused for the size of a tuple.
+
+**Files of (b):** `shapes.ts`, `large-types.ts` (not in `touches` yet), `codec.ts`, `convert.ts`, `expr/tuple.ts`, `expr/element-narrowing.ts`, `adapters/json.ts`, their tests, and EL-COMP-008 with a CCR. By reading, `stmt.ts`, `external-operands.ts`, `expr/spread-merge.ts` and `expr/iteration.ts` need no change. No claimed task holds one of these today.
+
+**Not tried:** the text of the oracle with structures; a tuple of three or more members at the limit; the mix of products and structures on our own text; the translator itself with (b).
