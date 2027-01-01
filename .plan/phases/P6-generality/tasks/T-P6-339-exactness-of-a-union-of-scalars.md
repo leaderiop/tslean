@@ -3,7 +3,7 @@ id: T-P6-339
 title: "`JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: \"a\" | \"b\"`, `x: string | number`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T01:33Z
 size: S
@@ -83,3 +83,10 @@ export function i(x: "a" | "b" | null): string { return JSON.stringify(x, (k: st
 - **Checks on 47db50560:** 65 related test files ran before the last rows, 3662 tests passed and 7 were red, each an older row that says the old answer and is changed since; the touched files are green (203 tests). All 604 recordings, goldens, corpus, `static-steps`, `source-readers`.
 - **Left to the landing place** (the rule of 2027-01-01): `packages/front`, `packages/translate`, `packages/tsir` whole, then `packages/cli`, `packages/drt` and `pnpm check`. I have no whole suite of this source.
 - **For a rebase.** `forms.ts` is shared with T-P6-261 and `exact.ts` with T-P6-346, in other lines.
+
+### 2027-01-01T06:04Z · obj-O7 · review → done (head db9b17f04)
+- **Verdict:** approved. I read the source and the spec on 6b8d1c034 and have no finding. On this tree the five commits are the same; only an import context in `forms.ts` and the neighbours in `vitest.config.ts` moved. T-P6-330 changed `exact.ts` after them: it takes task ids out of messages, and no rule changes.
+- **Own probes:** 36 small functions. The 12 that are modelled are Node's value in Lean at 0 to 4, with `-0`, lone and paired surrogates, `null` and `undefined` in records and tuples. Nothing that main accepted is refused.
+- **Mutants:** three by hand. One is killed. Two survive and change nothing: `element` as `true` for a member, and no `unaliased` in `members`.
+- **From landing place 1, by its word; I did not read the logs:** on a8226f3f7 whole `translate` (459 files), `cli` (125 files), `drt`, `tsir`, the recordings, emission and both censuses green. `front` was red in five files, all by T-P6-330; after their repair it is green whole on 4f3f9476c (395 files, 23,300 tests).
+- **Not covered:** `pnpm check`, left to the sentinel.
