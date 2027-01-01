@@ -46,11 +46,13 @@ describe("a table of numbers (T-P6-818)", () => {
         made(`JsMap.ofNumbersM (ε := Empty) (α := JsNum) ${pairsTerm(pairs)}`, pairsTerm([...new Map(pairs)], ".num ")),
       ]
     })
-    const axioms = ["#print axioms JsSet.ofNumbersM_eq", "#print axioms JsMap.ofNumbersM_eq"]
-    const outcome = await lean(["import TsLean", "open TsLean", ...guards, ...axioms].join("\n"), { name: "TablesOfNumbers" })
+    const axioms = ["#print axioms JsSet.ofNumbersM_eq", "#print axioms JsMap.ofNumbersM_eq", "#print axioms JsSet.addM_eq"]
+    // T-P6-820: by `rfl` alone, so only the step that decides first is it. An undecided set gives the same values, and takes the square of its length for them.
+    const decides = "example (s : JsSet) (k : JsKey) : s.addM (ε := Empty) k = (do let present ← s.hasM k; if present then pure s else pure ⟨s.entries ++ [k.canonical]⟩) := rfl"
+    const outcome = await lean(["import TsLean", "open TsLean", ...guards, decides, ...axioms].join("\n"), { name: "TablesOfNumbers" })
     expect(outcome.output.split("\n").filter((line) => line.includes("error")).slice(0, 5)).toEqual([])
     expect(outcome.status).toBe(0)
-    expect([...outcome.output.matchAll(/'TsLean\.(\w+\.\w+)' depends on axioms: \[([^\]]*)\]/g)].map(([, name, used]) => [name, used])).toEqual([["JsSet.ofNumbersM_eq", "propext, Quot.sound"], ["JsMap.ofNumbersM_eq", "propext, Quot.sound"]])
+    expect([...outcome.output.matchAll(/'TsLean\.(\w+\.\w+)' depends on axioms: \[([^\]]*)\]/g)].map(([, name, used]) => [name, used])).toEqual([["JsSet.ofNumbersM_eq", "propext, Quot.sound"], ["JsMap.ofNumbersM_eq", "propext, Quot.sound"], ["JsSet.addM_eq", "propext, Quot.sound"]])
   })
 
   it("of 1000 whole numbers is accepted by the budget and by Lean; with another number among 200, or one twice, it is as dear as before", { timeout: 600_000 }, async () => {
@@ -60,11 +62,13 @@ describe("a table of numbers (T-P6-818)", () => {
       constants: [
         constOf("SET", sizePlusOne(setOf(numbers))), constOf("SORTED", sizePlusOne(setOf(numbers.toSorted((a, b) => a - b)))), constOf("LAST", valueAt(numbers.slice(0, 500), numbers[499]!)),
         constOf("SMALL_TWICE", valueAt([...some.slice(0, 60), some[7]!], some[7]!)), constOf("SMALL_ZERO", sizePlusOne(setOf([0, ...some.slice(0, 60), -0]))),
+        // One number again and again: a set that is decided before the next number, or this takes the square of their count (T-P6-820).
+        constOf("SAME", sizePlusOne(setOf(Array.from({ length: 2000 }, () => 1000)))),
         ...[some[0]!, -0, NaN, Infinity, 0.5].map((k, i) => constOf(`OTHER${i}`, sizePlusOne(setOf([...some, k])))),
       ],
     })
     expect(refused(mod)).toEqual([0, 1, 2, 3, 4].map((i) => `OTHER${i} TSL-E502`))
-    const values: Readonly<Record<string, number>> = { SET: 1001, SORTED: 1001, LAST: 500, SMALL_TWICE: 61, SMALL_ZERO: new Set([0, ...some.slice(0, 60)]).size + 1 }
+    const values: Readonly<Record<string, number>> = { SET: 1001, SORTED: 1001, LAST: 500, SAME: 2, SMALL_TWICE: 61, SMALL_ZERO: new Set([0, ...some.slice(0, 60)]).size + 1 }
     const guards = Object.entries(values).map(([name, value]) => `#guard ${name} == ${scalarTerm(value)}`)
     const outcome = await lean([HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n"), { name: "TableOf1000", limit: true })
     expect(outcome.output.split("\n").filter((line) => line.includes("error")).slice(0, 5)).toEqual([])

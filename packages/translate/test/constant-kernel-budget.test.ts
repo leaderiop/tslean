@@ -312,7 +312,7 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
     const literals = (why: string): string => `TSL-E502: has an initialiser with literals too large for Lean to compile: ${why}; give a part of them a constant of its own`
     expect(refusals(await extracted("refused"))).toEqual({
       ...Object.fromEntries(FORMS.map((f) => [f.name, OVER[f.budget]])),
-      literalPairs: literals(`they weigh ${COMPUTED_WEIGHT + 1} (4 for a list or an object, 1 for any other value), over the limit of ${COMPUTED_WEIGHT}`),
+      literalPairs: literals(`they weigh ${COMPUTED_WEIGHT + 1} (4 for a list or an object, 1 for any other value, more for a long text), over the limit of ${COMPUTED_WEIGHT}`),
       chained: elaborates("its `do` block nests 419 elaboration steps deep, over the budget of 400 (Lean's `maxRecDepth`); split it into functions or constants"),
       unordered: `${MODEL}\`toSorted(compare)\` at ${LINE}:49, whose comparator is no consistent order of the elements leaves the verified model: an operation the model does not support`,
       ...Object.fromEntries(["mappedFar", "oneKeyFar"].map((name) => [name, OVER.steps])),

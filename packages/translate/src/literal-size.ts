@@ -1,5 +1,6 @@
 import { exprParts, stmtParts } from "@ts-lean/tsir"
 import type { TsirExpr, TsirPart, TsirStmt } from "@ts-lean/tsir"
+import { textWeight } from "./print.ts"
 
 /* How much of a declaration is list literals, and how much of that Lean takes (T-P6-227, T-P6-256).
  *
@@ -10,7 +11,7 @@ import type { TsirExpr, TsirPart, TsirStmt } from "@ts-lean/tsir"
  * time Lean gives to a declaration, 200000 thousand heartbeats, which are counted and do not depend on the machine. In pieces a unit of weight takes 2 to 14 thousand of them: 2 to 5 in records, tuples and lists, 9 to 11 for a number or a text, 14 for
  * a number at an optional type. */
 
-/** What a list or an object weighs beside its parts; any other value weighs 1. */
+/** What a list or an object weighs beside its parts; any other value weighs 1, and a long text more ({@link textWeight}). */
 export const CONTAINER_WEIGHT = 4
 /** The literals of a declaration are written whole up to this weight, all together: half of the least that Lean was seen to stop at, a record
  * of lists of 1200 fractions (T-P6-741). */
@@ -32,7 +33,8 @@ const inStatements = (block: readonly TsirStmt[], weigh: (part: TsirPart) => num
 
 /** What `e` weighs beside its parts. Each spread of a list literal is a term of its own, appended to the elements around it. */
 const own = (e: TsirExpr): number =>
-  e.k === "array" ? CONTAINER_WEIGHT * (1 + e.items.filter((item) => item.k === "spread").length) : e.k === "object" ? CONTAINER_WEIGHT : 1
+  e.k === "array" ? CONTAINER_WEIGHT * (1 + e.items.filter((item) => item.k === "spread").length) : e.k === "object" ? CONTAINER_WEIGHT : isText(e) ? textWeight(e.value) : 1
+const isText = (e: TsirExpr): e is Extract<TsirExpr, { readonly k: "lit" }> & { readonly value: string } => e.k === "lit" && typeof e.value === "string"
 
 /** Is `e` a list in Lean, or a library call whose arguments are one there (`push`, `splice`, `Math.max`)? A call of few arguments has no long one. */
 const writesList = (e: TsirExpr): boolean => e.k === "array" || ((e.k === "libCall" || e.k === "extCall") && e.args.length > CONTAINER_WEIGHT)
@@ -44,10 +46,10 @@ export function literalWeight(part: TsirPart): number {
   return isExpr(part) ? own(part) + sum(exprParts(part), literalWeight) : inStatements(part, literalWeight)
 }
 
-/** What the list literals in `part` weigh, all together. */
+/** What the list literals in `part` weigh, all together, and the texts beside them that are written as lists. */
 export function listsWeight(part: TsirPart): number {
   if (!isExpr(part)) return inStatements(part, listsWeight)
-  return writesList(part) ? literalWeight(part) : sum(exprParts(part), listsWeight)
+  return writesList(part) ? literalWeight(part) : isText(part) ? textWeight(part.value) - 1 : sum(exprParts(part), listsWeight)
 }
 
 /** What the literals in `part` weigh, all together: its lists, objects and tuples, with all that is in them. */
@@ -116,7 +118,7 @@ export const overweightArguments = (args: readonly TsirExpr[]): string | null =>
 
 /** Why Lean does not take list literals of the weight `weight`, or `null`. */
 export const overweight = (weight: number, most: number): string | null =>
-  weight <= most ? null : `they weigh ${weight} (${CONTAINER_WEIGHT} for a list or an object, 1 for any other value), over the limit of ${most}`
+  weight <= most ? null : `they weigh ${Math.ceil(weight)} (${CONTAINER_WEIGHT} for a list or an object, 1 for any other value, more for a long text), over the limit of ${most}`
 
 /** An element of a list literal, or a list that is spread there. */
 export interface ListItem {

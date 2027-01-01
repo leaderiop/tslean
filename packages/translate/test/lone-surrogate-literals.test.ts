@@ -120,6 +120,12 @@ describe("string literals keep their exact UTF-16 code units (T-P2-47)", () => {
     expect(jsStringTerm("\b\f\u0000")).toBe(`(TsLean.JsString.ofUtf16 "\\x08\\x0c\\x00")`)
     expect(jsStringTerm("\uD800x")).toBe("(TsLean.JsString.ofUnits #[55296, 120])")
     expect(jsStringTerm("\uDE00\uD83D")).toBe("(TsLean.JsString.ofUnits #[56832, 55357])")
+    // One list up to 1000 elements, and functions of 1024 past that (T-P6-820).
+    const ones = (n: number): string => Array.from({ length: n }, () => "97").join(", ")
+    expect(jsStringTerm(`${"a".repeat(999)}\uD800`)).toBe(`(TsLean.JsString.ofUnits #[${ones(999)}, 55296])`)
+    expect(jsStringTerm(`${"a".repeat(1024)}\uD800`)).toBe(`(TsLean.JsString.ofUnits (_root_.List.toArray (TsLean.List.ofPieces [fun _ => [${ones(1024)}], fun _ => [55296]])))`)
+    expect(jsStringTerm("a".repeat(8000))).toMatch(/^\(TsLean\.JsString\.ofUtf16 \["a{8}", /)
+    expect(jsStringTerm("a".repeat(8001))).toMatch(/^\(TsLean\.JsString\.ofUtf16 \(TsLean\.List\.ofPieces \[fun _ => \["a{8}", /)
     expect(() => leanStringLiteral("a\uDC00")).toThrow(/ts-lean internal error/)
     expect(docCommentText("a\uD800-/b/-")).toBe("a\\u{D800}- /b/ -")
   })

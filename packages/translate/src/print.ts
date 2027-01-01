@@ -139,13 +139,30 @@ export function isWellFormedUtf16(s: string): boolean {
 export function jsStringTerm(s: string, longest = TEXT_PIECE): string {
   if (isWellFormedUtf16(s)) {
     const pieces = textPieces(s, longest)
-    return `(TsLean.JsString.ofUtf16 ${pieces.length > 1 ? `[${pieces.map(escapeString).join(", ")}]` : escapeString(s)})`
+    return `(TsLean.JsString.ofUtf16 ${pieces.length > 1 ? inLists(pieces.map(escapeString)) ?? `[${pieces.map(escapeString).join(", ")}]` : escapeString(s)})`
   }
   // Decimal units: a numeral is one token for every reader of the text (the
   // name-capture validator reads `0xD800` as `0` and a name `xD800`).
   const units = Array.from({ length: s.length }, (_, i) => String(s.charCodeAt(i)))
-  return `(TsLean.JsString.ofUnits #[${units.join(", ")}])`
+  const lists = inLists(units)
+  return `(TsLean.JsString.ofUnits ${lists === undefined ? `#[${units.join(", ")}]` : `(_root_.List.toArray ${lists})`})`
 }
+
+/** The most elements that a text is written in as one list. Lean ends at some 7050 of them at the top of a declaration, and sooner inside a term. */
+const LIST_WHOLE = 1000
+const LIST_PIECE = 1024
+/** More than {@link LIST_WHOLE} `elements` as lists that are functions of their own, as a long list literal is written (`literal-size.ts#listTerm`, T-P6-820). */
+function inLists(elements: readonly string[]): string | undefined {
+  if (elements.length <= LIST_WHOLE) return undefined
+  const lists = Array.from({ length: Math.ceil(elements.length / LIST_PIECE) }, (_, i) => `fun _ => [${elements.slice(i * LIST_PIECE, (i + 1) * LIST_PIECE).join(", ")}]`)
+  return `(TsLean.List.ofPieces [${lists.join(", ")}])`
+}
+
+/** What a text weighs among the literals of a declaration (`literal-size.ts`), where 10000 is the most. One with a lone surrogate: 5 for 3 units, so that
+ * 6000 of them, the most in one declaration, take Lean no longer than the dearest run of a constant may. Any other: 1, and a half for each {@link TEXT_WHOLE}
+ * bytes past the first ones. Lean (4.34.0) takes 9 thousand heartbeats for a text in a list, 20 for one of two pieces and 5 for each piece more, so that no
+ * form of 10000 takes more than the 140000 of that limit. */
+export const textWeight = (s: string): number => Math.max(1, isWellFormedUtf16(s) ? (Math.ceil(utf8Length(s) / TEXT_WHOLE) + 1) / 2 : Math.ceil((5 * s.length) / 3))
 
 /** The bytes of the UTF-8 encoding of a text, which is what a Lean literal holds. */
 export function utf8Length(text: string): number {

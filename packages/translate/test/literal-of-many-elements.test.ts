@@ -100,7 +100,7 @@ describe("a list literal of many elements (T-P6-256)", () => {
   })
 
   it("more than Lean takes is refused at the declaration, with the limit", async () => {
-    const weighs = (n: number, most: number): string => `they weigh ${n} (4 for a list or an object, 1 for any other value), over the limit of ${most}; give a part of them a constant of its own`
+    const weighs = (n: number, most: number): string => `they weigh ${n} (4 for a list or an object, 1 for any other value, more for a long text), over the limit of ${most}; give a part of them a constant of its own`
     const body = "TSL-E500: has list literals too large for Lean to compile: "
     const constant = "TSL-E502: has an initialiser with literals too large for Lean to compile: "
     expect(refusals(await extracted("refused"))).toEqual({
@@ -112,7 +112,7 @@ describe("a list literal of many elements (T-P6-256)", () => {
       spreads: `${body}${weighs(10204, 10000)}`,
       pushed: `${body}${weighs(10005, 10000)}`,
       highest: `${body}${weighs(10001, 10000)}`,
-      joined: "TSL-E500: the library call `x:es/ReadonlyArray#prototype.concat` has arguments too large for Lean to compile: they weigh 1501 (4 for a list or an object, 1 for any other value), over the limit of 1500",
+      joined: "TSL-E500: the library call `x:es/ReadonlyArray#prototype.concat` has arguments too large for Lean to compile: they weigh 1501 (4 for a list or an object, 1 for any other value, more for a long text), over the limit of 1500",
     })
   })
 

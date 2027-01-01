@@ -49,10 +49,19 @@ reached before a hit fails `nonIntegral`. -/
 def hasM (s : JsSet) (k : JsKey) : JsResult ε Bool :=
   Array.someM (fun e => e.sameValueZeroM k) s.entries
 
-/-- `s.add(v)` with the `frac` fault (§3). -/
+/-- `s.add(v)` with the `frac` fault (§3). It decides before it goes on: a set handed on as an undecided `if`
+holds that of each element before it, and the kernel takes the square of their number. -/
 def addM (s : JsSet) (k : JsKey) : JsResult ε JsSet := do
   let present ← s.hasM k
-  pure (if present then s else ⟨s.entries ++ [k.canonical]⟩)
+  if present then pure s else pure ⟨s.entries ++ [k.canonical]⟩
+
+/-- `addM` is the same step written with one end: it only decides sooner. -/
+theorem addM_eq (s : JsSet) (k : JsKey) :
+    s.addM (ε := ε) k = (do let present ← s.hasM k; pure (if present then s else ⟨s.entries ++ [k.canonical]⟩)) := by
+  unfold addM
+  congr 1
+  funext present
+  cases present <;> rfl
 
 /-- `s.delete(v)` with the `frac` fault (§3). -/
 def deleteM (s : JsSet) (k : JsKey) : JsResult ε JsSet := do

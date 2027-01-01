@@ -7,6 +7,7 @@ import { BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, eq
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { scalarTerm } from "./support/scalar-terms.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { ENDS, endGuard } from "./support/value-printer.ts"
 
 /** T-P6-236: a long text is written in pieces of 8 bytes only where the run of a constant reads it. Lean's kernel computes such pieces faster, but Lean has to
  * read the list of them first: for a text of 32000 bytes that is `maximum recursion depth`, and a table of messages takes five times as long. */
@@ -76,5 +77,59 @@ describe("a long text that no run reads (T-P6-236)", () => {
     const written = Object.values(translate(modules).files).join("\n")
     const sizes = Object.fromEntries(["before", "unread", "first", "second", "called", "idle", "taken", "other", "left", "apart", "key"].map((name) => [name, new RegExp(`\\["(${name} ?[^"]*)"`).exec(written)?.[1]?.length]))
     expect(sizes).toEqual({ before: 8, unread: 64, first: 64, second: 8, called: 8, idle: 64, taken: 8, other: 64, left: 8, apart: 64, key: 8 })
+  })
+})
+
+/** The units of `s` in one number, in JavaScript and in Lean: `s` itself is too long to be written a second time. */
+const sumOf = (s: string): number => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).reduce((sum, unit) => (sum * 31 + unit) % 1_000_007, 7)
+const SHOWN = "def shown (s : TsLean.JsString) : Nat × Nat := (s.units.size, s.units.foldl (fun sum unit => (sum * 31 + unit.toNat) % 1000007) 7)"
+
+describe("a text of more elements than Lean takes in one list (T-P6-820)", () => {
+  /** `n` units: one lone surrogate at the end of a text, or one in each `every`. */
+  const lone = (n: number, every = n): string => Array.from({ length: n }, (_, i) => String.fromCharCode(i % every === every - 1 ? 0xd800 + random(2048) : 97 + random(26))).join("")
+
+  it("has the value of Node up to the limit: alone, in a function, in a list and beside a read of another element", { timeout: 1_200_000 }, async () => {
+    // One list of Lean ends at 7046 units, and between 260000 and 520000 bytes in pieces of 64.
+    const held = { units: lone(6000), pairs: lone(5900, 2), any: Array.from({ length: 5900 }, () => String.fromCharCode(random(65_536))).join(""), wide: "é€𐀀".repeat(60_000), most: text("most", 1_280_000) }
+    const lists = {
+      inList: ["a", held.wide, "b"], unitsInList: ["a", ...Array.from({ length: 3 }, (_, i) => held.units.slice(i, i + 1900))],
+      // Each list among the elements has its own price: the most texts of two pieces, and long ones that one definition could not hold together.
+      most128: Array.from({ length: 6664 }, (_, i) => text(`m${i}`, 128)), most4096: Array.from({ length: 300 }, (_, i) => text(`m${i}`, 4096)),
+    }
+    const mod = moduleOf(PATH, {
+      functions: [fnOf("givenUnits", [ret(lit(held.units))], {}, STR), fnOf("givenWide", [ret(lit(held.wide))], {}, STR)],
+      constants: [
+        ...Object.entries(held).map(([name, value]) => constOf(name, lit(value), STR)),
+        ...Object.entries(lists).map(([name, value]) => constOf(name, texts(...value))),
+        constOf("beside", length({ ...logic("nullish", index(global("inList", TEXTS), lit(2), option(STR)), lit("")), type: STR } as TsirExpr)),
+      ],
+    })
+    expect(refused([mod])).toEqual([])
+    const shown = (t: string): string => `(${t.length}, ${sumOf(t)})`
+    const guards = [
+      ...Object.entries(held).map(([name, value]) => `#guard shown ${name} == ${shown(value)}`),
+      ...Object.entries(lists).map(([name, value]) => `#guard (${name}.length, ${name}.foldl (fun sum t => (sum * 31 + (shown t).1 + (shown t).2) % 1000007) 7) == (${value.length}, ${value.reduce((sum, t) => (sum * 31 + t.length + sumOf(t)) % 1_000_007, 7)})`),
+      endGuard("givenUnits (ε := Empty)", ENDS.value(`shown v == ${shown(held.units)}`)), endGuard("givenWide (ε := Empty)", ENDS.value(`shown v == ${shown(held.wide)}`)),
+    ]
+    const source = [HEADER([mod]), SHOWN, moduleText(mod).join("\n"), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards, `#guard beside == ${scalarTerm(2)}`].join("\n")
+    const outcome = await lean(source, { name: "LongerThanOneList", limit: true, runTimeoutMs: 900_000 })
+    expect(outcome.output.split("\n").filter((line) => line.includes("error")).join("\n").slice(0, 2000)).toBe("")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("is refused past the limit, with the weight, at the declaration that holds it", () => {
+    const reasons = (mod: TsirModule): Readonly<Record<string, string>> =>
+      Object.fromEntries([...translate([mod]).declarations.values()].flatMap((o) => (o.status === "refused" ? [[o.id.split("#")[1]!, `${o.code} ${/they weigh \d+/.exec(o.detail)?.[0]}`]] : [])))
+    expect(reasons(moduleOf(PATH, {
+      functions: [fnOf("given", [ret(lit(lone(6001)))], {}, STR), fnOf("givenLong", [ret(lit("x".repeat(1_280_065)))], {}, STR)],
+      constants: [
+        constOf("units", lit(lone(6001)), STR), constOf("long", lit("x".repeat(1_280_065)), STR), constOf("inList", texts("a", lone(6000))),
+        constOf("messages", texts(...Array.from({ length: 9_996 }, () => "m".repeat(64)))), constOf("longer", texts(...Array.from({ length: 6_665 }, () => "m".repeat(65)))),
+        constOf("run", add(field(arrayOf(lit(1), lit(2)), "length"), cond(eqOf(lit("a"), lit(lone(2640))), lit(1), lit(2)))),
+      ],
+    }))).toEqual({
+      given: "TSL-E500 they weigh 10001", givenLong: "TSL-E500 they weigh 10001", units: "TSL-E502 they weigh 10001", long: "TSL-E502 they weigh 10001", inList: "TSL-E502 they weigh 10005", run: "TSL-E502 they weigh 4413",
+      longer: "TSL-E502 they weigh 10002",
+    })
   })
 })
