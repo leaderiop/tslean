@@ -250,7 +250,7 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  *   endsGreen?: () => void,
  * }>}
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null, before = new Map(), only = null }) {
   const beganAt = Date.now() // before the keys: an edit after them is an edit
   const harm = harmSince(kills)
   let whole = () => {}
@@ -448,6 +448,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   if (listed.length > 0) log(`test-reuse: ${listed.length} of these files are on the list of the net: they run in every check until a comparison held`)
   for (const [file, since] of listed) if (now - since > LONG_ON_THE_LIST_MS) log(`test-reuse: ON THE LIST FOR ${Math.floor((now - since) / 3_600_000)} h: ${file}: ${why.get(file)}`)
 
+  // What the first stage of this gate ran green on this tree (first-stage.mjs): it has a result, with a key or without.
+  const earlier = [...before].filter(([file]) => found.has(file))
+  for (const [file] of earlier) found.delete(file)
+
   const reused = new Map()
   const alone = new Map()
   const vitest = []
@@ -458,8 +462,16 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const unproven = new Set()
   const inView = (file) => Object.hasOwn(declared, file) && declared[file].reads !== undefined
   const spoils = [...files.keys()].some(inView) && canSpoil()
+  for (const [file, counts] of earlier) {
+    reused.set(file, counts)
+    line(file, counts, "reused from the first stage of this gate")
+  }
+  const later = []
   for (const [file, { record, none, known: newest }] of found) {
-    if (record !== undefined) {
+    if (record === undefined && only !== null && !only(file, newest?.aloneMs || newest?.ms || Infinity)) {
+      later.push(file)
+      why.delete(file)
+    } else if (record !== undefined) {
       reused.set(file, record.counts)
       noteTaken("test files")
       line(file, record.counts, `reused from ${record.commit}`)
@@ -477,6 +489,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
+  if (later.length > 0) log(`test-reuse: ${later.length} dear test file(s) are left to the second stage`)
   /** Was no run of `file` recorded with the text that it has now, and the list of recordings that it asks for? A red one says nothing. */
   const hasChanged = (file) => !readRecords(directory, file).some(({ none, self, asks }) => none !== RED_ALONE && self === tree.state(file) && (asks === undefined || asks === asksOf(tree, file)))
   const longestOf = (file) => readRecords(directory, file).filter(({ ms, none }) => ms > 0 && none !== RED_ALONE).map(({ ms }) => ms).sort((a, b) => b - a)[0]

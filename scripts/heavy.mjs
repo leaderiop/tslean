@@ -2,7 +2,7 @@
  * Runs one heavy command when the machine has room for it (T-P6-115, PROTOCOL §14).
  *
  *   node scripts/heavy.mjs --kind full [--train] -- <command> [args...]
- *   node scripts/heavy.mjs --kind suite [--train [--wide]] [--fresh] [--part first|stress] -- <command> [args...]
+ *   node scripts/heavy.mjs --kind suite [--train [--wide]] [--fresh] [--part first|stress] [--stage first|second] -- <command> [args...]
  *   node scripts/heavy.mjs --parts [<base>]
  *   node scripts/heavy.mjs --status
  *
@@ -35,6 +35,9 @@
  * `--part` runs one of the two parts of the front suite: `stress` its sweep, panic and scale files, `first` all the others. Each
  * part has its own result and record. A waiting stress part lets every other run pass for 15 min, because no merge waits for it.
  *
+ * `--stage` runs the suite of a package in two stages (T-P6-832, scripts/lib/first-stage.mjs): `first` its cheap files, `second` all that the first one did not run green on
+ * this tree. A green first stage leaves no record of the suite.
+ *
  * The exit code is the command's. A signal that ends the command ends this process too. SIGINT, SIGTERM and SIGHUP are
  * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group and the scope
  * of the command, and the slot stays taken until the group is gone. If that is killed too, the next run that waits ends the scope (T-P6-723). A late reader of the
@@ -57,12 +60,13 @@ import { newRun } from "./lib/marks.mjs"
 import { isReviewed } from "./lib/reviewed-tree.mjs"
 import { begunOf, STOP } from "./lib/run-marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
+import { STAGES } from "./lib/first-stage.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, markSuite, unmarkSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 import { recordDirectory as testRecords } from "./lib/test-record.mjs"
 import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
-const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--train [--wide]] [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
+const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--train [--wide]] [--fresh] [--part first|stress] [--stage first|second] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
 
 function fail(code, message) {
   console.error(`heavy: ${message}`)
@@ -78,19 +82,22 @@ function parse(argv) {
   let fresh = false
   let wide = false
   let part
+  let stage
   for (let index = 0; index < flags.length; index++) {
     if (flags[index] === "--kind") kind = flags[++index]
     else if (flags[index] === "--train") train = true
     else if (flags[index] === "--fresh") fresh = true
     else if (flags[index] === "--wide") wide = true
     else if (flags[index] === "--part") part = flags[++index] ?? ""
+    else if (flags[index] === "--stage") stage = flags[++index] ?? ""
     else fail(2, `unknown argument "${flags[index]}"\n${USAGE}`)
   }
   if (!RUN_KINDS.includes(kind) || command.length === 0 || (fresh && kind !== "suite") || (wide && !(kind === "suite" && train))) fail(2, USAGE)
-  if (part === undefined) return { kind, train, fresh, wide, command, stress: false }
+  if (stage !== undefined && !(kind === "suite" && STAGES.includes(stage) && isPackageSuite(command))) fail(2, `--stage first|second is for the suite of a package\n${USAGE}`)
+  if (part === undefined) return { kind, train, fresh, wide, command, stage, stress: false }
   const partOfSuite = [...command, partArgument(part)]
   if (kind !== "suite" || !PARTS.includes(part) || !isPackageSuite(partOfSuite)) fail(2, `--part first|stress is for \`--kind suite -- npx vitest run ${SPLIT_PACKAGE}\` alone; every other suite runs whole, without --part\n${USAGE}`)
-  return { kind, train, fresh, wide, command: partOfSuite, stress: part === "stress" }
+  return { kind, train, fresh, wide, command: partOfSuite, stage, stress: part === "stress" }
 }
 
 /** A guard knob for the tests: read only with a private slot directory, so the shared queue always has the real guard. */
@@ -213,7 +220,7 @@ function whichParts(base) {
 }
 if (argv[0] === "--parts" && argv.length <= 2) await endWith(whichParts(argv[1] ?? "main"))
 
-const { kind, train: asksFirst, fresh, wide, command, stress } = parse(argv)
+const { kind, train: asksFirst, fresh, wide, command, stage, stress } = parse(argv)
 
 /** Does `who` (memory-scope.mjs) say so of this run? A private queue holds nobody up, so there it is asked only with a made-up /proc, and is null without. */
 function startedBy(who) {
@@ -256,7 +263,7 @@ try {
 function commandOfSuite() {
   const script = path.resolve("scripts/test-record.mjs")
   const own = path.join(import.meta.dirname, "test-record.mjs")
-  return records === null || !existsSync(script) || (!everyFile && realpathSync(script) !== realpathSync(own)) ? command : [process.execPath, script, "run", ...(everyFile ? ["--fresh"] : []), ...command.slice(3)]
+  return records === null || !existsSync(script) || (!everyFile && realpathSync(script) !== realpathSync(own)) ? command : [process.execPath, script, "run", ...(everyFile ? ["--fresh"] : []), ...(stage === undefined ? [] : ["--stage", stage]), ...command.slice(3)]
 }
 
 /** Has this suite a file that every check runs, since the net had no record of it to compare (T-P6-791)? The record of the suite would leave it out, those of the other files do not. */
@@ -281,6 +288,7 @@ const run = newRun()
 
 /** Keeps the result of the suite that has just ended. `suite` is its key at `startedAt`. */
 function keep(suite, startedAt, exitCode, output) {
+  if (stage === "first" && exitCode === 0) return // green of its cheap files alone
   const counts = greenCounts(output)
   let reason = suite.unknown
   if (reason === undefined && exitCode === 0 && counts === null) reason = "its output has no summary of a green run"
@@ -310,6 +318,10 @@ async function requireRoom(slot) {
 }
 
 const before = await lookUp()
+if (stage === "first" && (records === null || everyFile)) {
+  console.log("heavy: nothing ran: without the records of this machine, and with --fresh, the second stage runs every file")
+  await endWith(0)
+}
 if (before !== null && !everyFile) {
   console.error(`heavy: nothing to reuse: ${before.unknown ?? `no green record for key ${before.key.slice(0, 16)} (command, code, packages, tools, machine and environment)`}`)
 }

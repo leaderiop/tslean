@@ -18,6 +18,9 @@
  * it) and the processor time it took. A second call runs only the checks that are missing or red, or whose result a change since then can affect.
  * Of each that it runs again before the change has landed, the line `AGAIN` says what is different; the output of the run before stays in `tsl-gate/before/` for 7 days.
  *
+ * A round has two stages (T-P6-832, PROTOCOL §9.2): the dear checks, `second stage` in the output, begin when all the others are green. One that is red ends the round when the first
+ * stage has run to its end. Between two landing places the second stage is refused for a task that the other one judges already.
+ *
  * `--merge` refuses when a check is missing, red or out of date, and when the task is not `done`. When `main` has gained commits it
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
  * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A rebase that loses a change stops
@@ -31,8 +34,7 @@
  * every gate. An answer is for that landing and that loss: what comes later is asked again.
  *
  * `--prepare` runs the check that `leads` in the table, `throw-free`, on the tree of this worktree at a low weight, while the gate before it runs (T-P6-794). A gate in any worktree takes
- * the green result as its own when the command and the installed packages are the same and nothing that the check reads is different. Without one it runs that check first, and the other
- * long ones begin when it is green. `node scripts/run-generators.mjs --long` ends with this command.
+ * the green result as its own when the command and the installed packages are the same and nothing that the check reads is different. Without one it runs that check in the first stage. `node scripts/run-generators.mjs --long` ends with this command.
  *
  * The stress part of the front suite, when `heavy.mjs --parts` lets the merge go without it, is started and left running. Wait for it
  * (`--wait`) before the worktree is removed: a red one is a red main.
@@ -61,8 +63,9 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
-import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
-import { noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
+import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
+import { idleMeter, noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
+import { judgedElsewhere, noteRound } from "./lib/gate-places.mjs"
 import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
@@ -264,6 +267,8 @@ function checksOf(base, tasks, values, to = treeNow()) {
     if (parts !== null && parts.status !== 0 && parts.status !== 3) refuse(`heavy.mjs --parts failed: ${parts.stderr}`)
     if (parts?.status === 0) {
       front.commands = FRONT_SUITE.first
+      const cheap = jobs.find(({ name }) => name === "front-first")
+      if (cheap !== undefined) cheap.commands = FRONT_SUITE.cheap.first
       jobs.push({ ...STRESS, paths: front.paths })
     }
   }
@@ -435,7 +440,7 @@ async function runCheck(job, together = new Together()) {
   closeSync(log)
   if (ended) {
     rmSync(fileOf(name, "json"), { force: true })
-    say(`ENDED  ${name}  ${seconds(Date.now() - started)}: a quick check is not green`)
+    say(`ENDED  ${name}  ${seconds(Date.now() - started)}: a check of the first stage is not green`)
     return "ended"
   }
   const moved = movedSince(check, record.tree)
@@ -466,7 +471,7 @@ const TAKES = ["pop", "pop", "shift"]
  * and no short check waits behind them. The longest is the first.
  */
 const makesFiles = ({ commands }) => commands.some((command) => command.includes("--kept"))
-/** A check of so many seconds or more waits for the one that `leads`. */
+/** A check of so many seconds or more is of the second stage, but for those that the table puts in the first one. */
 const LONG_S = 100
 const isLong = ({ check }) => check.seconds >= LONG_S
 const waitsInQueue = ({ commands }) => commands.some((command) => command.includes("scripts/heavy.mjs"))
@@ -533,9 +538,75 @@ function earlyQuestion(job) {
 }
 
 /**
- * Runs the jobs: the quick ones, beside them the build of Lean and after it the others (T-P6-733), and then what judges their records (`last`), each in the order of `TAKES`.
- * Those that compile Lean go one after the other, the longest first, beside all the rest (T-P6-499). A quick one that is not green ends the build and the others, and the other
- * quick ones go on. A check that `leads`, for which nobody has prepared a result, goes before the other long ones: they begin when it is green (T-P6-794). True when all are green.
+ * The two stages of a round (T-P6-832, PROTOCOL §9.2): the checks `second`, which are dear, begin when all the other `jobs` are green. One that is not green lets the others of the
+ * first stage run to their end, so that one round shows all that it finds, and none of the second begins. When every check of the first stage has begun and the processor has room,
+ * the dear ones begin before its end, and a red one ends them (`dear`).
+ */
+class Stages {
+  dear = new Together()
+  /** Why the second stage does not begin though the first one is green. */
+  refused = null
+  #isOpen = false
+  #wake = () => {}
+  #next = new Promise((resolve) => (this.#wake = resolve))
+  constructor(jobs, second) {
+    this.second = second
+    this.open = new Set(jobs.filter((job) => !second.includes(job))) // the first stage: not green yet
+    this.waiting = new Set(this.open) // and not begun
+  }
+  isDear = (job) => this.second.includes(job)
+  /** The second stage of a suite takes what its first one ran green, so it waits for that one in any case. */
+  mayBegin(job) {
+    return !this.isDear(job) || (this.#isOpen && !this.dear.ended && ![...this.open].some(({ name }) => name === job.name.replace(/-suite$/, "-first")))
+  }
+  /** Resolves when another check may begin, or none will. */
+  changed = () => this.#next
+  #change() {
+    this.#wake()
+    this.#next = new Promise((resolve) => (this.#wake = resolve))
+  }
+  begins(job) {
+    this.waiting.delete(job)
+  }
+  ends(job, result) {
+    if (this.isDear(job)) return
+    if (result === true) this.open.delete(job)
+    else this.dear.end()
+    if (this.open.size === 0) this.#begin()
+    this.#change()
+  }
+  #begin() {
+    if (this.#isOpen || this.dear.ended || this.second.length === 0) return
+    const other = judgedElsewhere(root)
+    if (other === null) {
+      this.#isOpen = true
+      return
+    }
+    if (this.open.size > 0) return // asked again at the end of the first stage
+    this.refused = `the first stage is green, and the second one does not begin: ${other.tasks.join(", ")} is judged in ${other.root} too, which began before. A task belongs to one place (PROTOCOL §9.2): take it out of one of the two rounds`
+    this.dear.end()
+  }
+  async lookAhead() {
+    if (this.open.size === 0) this.#begin() // an earlier gate found all of the first stage green
+    const idle = idleMeter(AHEAD.ms)
+    while (this.second.length > 0 && !this.#isOpen && !this.dear.ended) {
+      const now = idle()
+      if (this.waiting.size === 0 && now !== null && now.share !== null && now.share + now.yielded >= AHEAD.idle) {
+        this.#begin()
+        if (this.#isOpen) {
+          say(`the second stage begins before the end of the first one: ${Math.round(100 * (now.share + now.yielded))} % of the processor has nothing to do, and only ${[...this.open].map(({ name }) => name).join(", ")} still run`)
+          this.#change()
+          return
+        }
+      }
+      await setTimeout(Math.min(2000, AHEAD.ms / 2), undefined, { ref: false })
+    }
+  }
+}
+
+/**
+ * Runs the jobs: the quick ones, beside them the build of Lean and after it the others (T-P6-733), in two stages (`Stages`), and then what judges their records (`last`), each in the order
+ * of `TAKES`. Those that compile Lean go one after the other, the longest first, beside all the rest (T-P6-499). Without the build of Lean none of the others begins. True when all are green.
  */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
@@ -544,44 +615,37 @@ async function runAll(jobs) {
   const last = byTime.filter(({ check }) => check.last)
   const early = earlyQuestion(last.find(({ check }) => check.early !== undefined))
   const suites = byTime.filter((job) => ![quick, build, last].some((stage) => stage.includes(job)))
-  const long = new Together()
   /** The suites that have not ended. */
   let left = suites.length
+  const stages = new Stages([...quick, ...build, ...suites], suites.filter((job) => job.check.stage === 2 || (isLong(job) && job.check.stage !== 1 && !job.check.leads)))
   /** Resolves to the result of each check of `stage` that ran. */
   const run = async (stage, together, isSuites = false) => {
     const results = []
     const queues = []
-    /** What leads and is not green yet. The long ones stay in their queues meanwhile, so that each queue goes on as one: two that compile never run side by side. */
-    const leading = new Set(stage.filter(({ check }) => check.leads))
-    const isHeld = (job) => leading.size > 0 && !leading.has(job) && isLong(job)
-    let release
-    const led = new Promise((resolve) => (release = resolve))
+    /** The long checks of the first stage go before the short ones. Those of the second stay in their queues meanwhile, so that each queue goes on as one: two that compile never run side by side. */
     const takeFrom = (queue, take) => {
-      const at = queue.findIndex((job) => leading.has(job))
-      const free = take === "pop" ? queue.findLastIndex((job) => !isHeld(job)) : queue.findIndex((job) => !isHeld(job))
-      return queue.splice(at === -1 ? free : at, at === -1 && free === -1 ? 0 : 1)[0]
+      const free = queue.filter((job) => stages.mayBegin(job))
+      const long = free.filter((job) => !stages.isDear(job) && isLong(job))
+      const job = (long.length > 0 ? long : free).at(take === "pop" ? -1 : 0)
+      if (job !== undefined) queue.splice(queue.indexOf(job), 1)
+      return job
     }
     const lane = async (queue, take) => {
-      while (!together?.ended) {
+      while (queue.length > 0) {
         const job = takeFrom(queue, take)
         if (job === undefined) {
-          if (queue.length === 0) return
-          await led
-          if (leading.size > 0) return // it was not green, or never began
+          if (stages.dear.ended) return
+          await stages.changed()
           continue
         }
-        const result = await runCheck(job, together)
+        stages.begins(job)
+        const result = await runCheck(job, stages.isDear(job) ? stages.dear : together)
         results.push(result)
-        if (job.check.leads) {
-          if (result === true) leading.delete(job)
-          if (leading.size === 0 || result !== true) release()
-        }
-        if (stage === quick && result !== true) long.end()
+        stages.ends(job, result)
         // After the last suite the run at the end comes at once.
         if (isSuites) left--
         if (isSuites && result === true && left > 0) await early.ask()
       }
-      release()
     }
     const compiling = stage.filter(({ check }) => check.compiles)
     const making = stage.filter((job) => makesFiles(job) && !compiling.includes(job))
@@ -597,12 +661,13 @@ async function runAll(jobs) {
     return true
   }
   const buildAndSuites = async () => {
-    const built = await run(build, long)
+    const built = await run(build)
     if (!built.every((result) => result === true)) return built
-    const leading = suites.filter(({ check }) => check.leads)
-    const waiting = leading.length === 0 ? [] : suites.filter((job) => !leading.includes(job) && isLong(job))
-    if (waiting.length > 0) say(`${leading.map(({ name }) => name).join(", ")} first, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare): ${waiting.map(({ name }) => name).join(", ")} wait for it`)
-    return [...built, ...(await run(suites, long, true))]
+    const unprepared = suites.filter(({ check }) => check.leads).map(({ name }) => name)
+    if (unprepared.length > 0) say(`${unprepared.join(", ")} runs in the first stage, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare)`)
+    if (stages.second.length > 0) say(`second stage, when all others are green: ${stages.second.map(({ name }) => name).join(", ")}`)
+    void stages.lookAhead()
+    return [...built, ...(await run(suites, undefined, true))]
   }
   // They stand in no slot, and the first suites begin in the same second: the queue has to know what they may still take.
   const runQuick = async () => {
@@ -618,6 +683,7 @@ async function runAll(jobs) {
   }
   const all = (await Promise.all([runQuick(), buildAndSuites()])).flat()
   if (!green(all)) return false
+  if (stages.refused !== null) refuse(stages.refused)
   if (!early.isRed()) return green(await run(last))
   await run(last)
   early.keepRed()
@@ -627,7 +693,7 @@ async function runAll(jobs) {
 function describe(jobs, now, suites) {
   for (const job of jobs) {
     const { name, check, paths, later } = job
-    const asked = check.when === ALWAYS ? "every change" : paths.length === 0 ? suites.some((suite) => name === `${suite}-suite`) ? "--suite" : "a path no rule knows, or a check that needs it" : `${paths[0]}${paths.length > 1 ? ` and ${paths.length - 1} more` : ""}`
+    const asked = check.when === ALWAYS ? "every change" : paths.length === 0 ? suites.some((suite) => [`${suite}-suite`, `${suite}-first`].includes(name)) ? "--suite" : "a path no rule knows, or a check that needs it" : `${paths[0]}${paths.length > 1 ? ` and ${paths.length - 1} more` : ""}`
     const { state, detail } = known(job, now)
     console.log(`${state.padEnd(8)} ${name}${later ? " (no merge waits for it)" : ""}: asked for by ${asked}\n           ${check.why}\n           ${detail}`)
   }
@@ -657,7 +723,8 @@ async function only(values) {
   requireCommitted(root)
   const { paths, jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
   const job = [...jobs, STRESS].find(({ name }) => name === values.only)
-  if (job?.name === "front-suite" && values.front === "first") job.commands = FRONT_SUITE.first
+  if (values.front === "first" && job?.name === "front-suite") job.commands = FRONT_SUITE.first
+  if (values.front === "first" && job?.name === "front-first") job.commands = FRONT_SUITE.cheap.first
   if (job === undefined) {
     const asks = pick(paths).some(({ check }) => check.name === values.only)
     say(`NOTHING RAN: ${asks ? `${values.only} has no command on this tree` : `none of the ${paths.length} changed path(s) asks for ${values.only}`}. This is no green result (exit code ${NOTHING_RAN})`)
@@ -741,6 +808,7 @@ async function judge(values) {
     await startStress()
     say("the stress part of the front suite runs on its own: `node scripts/gate.mjs --wait` before the worktree is removed")
   }
+  noteRound(root, tasksOf(values))
   const ok = await runAll(open.filter(({ later }) => !later))
   say(ok ? `GREEN: ${jobs.length} checks on tree ${treeNow().slice(0, 9)}` : "RED: a check above is red, and the later ones did not run")
   if (ok) [...leftToTheSentinel(paths, jobs), ...jobs.flatMap(leftIn)].forEach(say)

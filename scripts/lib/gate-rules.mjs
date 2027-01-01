@@ -13,6 +13,7 @@
  * - `last`: it judges what the others have written down, so it runs after them, when all are green (T-P6-494).
  * - `early`: the command that asks a `last` check of the records written since a time, after each suite (T-P6-595). Red there is red at the end, and ends no other check; green there is no result.
  * - `leads`: whoever prepares a round runs it ahead (`gate.mjs --prepare`), and the gate takes that. Without it, it goes before the other checks of minutes, for it is dear and red more often (T-P6-794).
+ * - `stage`: 1 for a check of the first stage of a round (`FIRST_STAGE`, T-P6-832): the long checks without it, and the suites that run in two stages (2), begin when the others are green.
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27; those of minutes 2026-12-30, with every
  *   test file run and 4 at a time). The order of the checks, nothing else.
  * - `within`: another check that contains this one, so it does not run beside it.
@@ -323,7 +324,37 @@ export function aboutTheReuse(paths) {
   return about.filter((file) => reached.has(file) || (fixtures.length > 0 && fixtures.some((name) => readFileSync(file, "utf8").includes(name))))
 }
 
-export const FRONT_SUITE = { whole: [suite("front", "--wide")], first: [suite("front", "--wide", "--part", "first")], stress: [suite("front", "--part", "stress")] }
+/** The suites of minutes run in two stages (./first-stage.mjs). `part` is the first part of the front suite, when the merge does not wait for its stress tests. */
+const inStage = (stage) => (name, ...flags) => suite(name, "--wide", ...flags, "--stage", stage)
+const [cheapOf, restOf] = ["first", "second"].map(inStage)
+export const FRONT_SUITE = { whole: [restOf("front")], first: [restOf("front", "--part", "first")], stress: [suite("front", "--part", "stress")], cheap: { whole: [cheapOf("front")], first: [cheapOf("front", "--part", "first")] } }
+
+/** The second stage begins before the end of the first one when all of the first has begun and this share of the processor had nothing to do for `ms`. */
+export const AHEAD = { ms: 20_000, idle: 0.25 }
+
+/** The long checks of the first stage of a round (T-P6-832), beside all that take less than `LONG_S` of scripts/gate.mjs, each with the reason. The other long ones begin when these are green. */
+export const FIRST_STAGE = new Map([
+  ["throw-free", "dear and red more often than any other, so whoever prepares a round runs it ahead (T-P6-794)"],
+  ["outcomes", "a committed file that a merge of two green tasks makes old: red in 3 of 16 dear red rounds of a day"],
+  ["qadi-e2e", "red in the same 3 rounds"],
+  ["generality-census", "red in one of them, after 434 s of a round of 41 min"],
+  ["lean-scenarios", "red in one of them, after 88 s of a round of 35 min"],
+  ...["front", "translate", "cli", "drt"].map((name) => [`${name}-first`, "the cheap test files of the suite: in 9 of them one of these was red, often after a second"]),
+])
+/** The suites that run in two stages: the seconds and the commands of the first one. */
+const CHEAP = {
+  "front-suite": [520, FRONT_SUITE.cheap.whole],
+  "translate-suite": [240, [cheapOf("translate")]],
+  "cli-suite": [330, [cheapOf("cli")]],
+  "drt-suite": [100, [cheapOf("drt")]],
+}
+const inStages = (row) => {
+  const own = FIRST_STAGE.has(row.name) ? { ...row, stage: 1 } : row
+  if (!Object.hasOwn(CHEAP, row.name)) return [own]
+  const [seconds, run] = CHEAP[row.name]
+  const why = "The test files of the suite that took 40 s or less the last time, and those that scripts/lib/first-stage.mjs names."
+  return [{ ...row, stage: 2 }, { ...row, name: row.name.replace(/-suite$/, "-first"), stage: 1, seconds, run, why }]
+}
 
 /** @typedef {import("./gate-words.mjs").Check} Check */
 
@@ -477,7 +508,7 @@ export const CHECKS = [
   },
   {
     name: "translate-suite", seconds: 870, builds: true, when: [TRANSLATE, "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean", LEAN_RUNNER], reads: CODE,
-    run: [suite("translate", "--wide")],
+    run: [restOf("translate")],
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library, and 260 of its test files start Lean through packages/cli/src/lean. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
@@ -487,11 +518,11 @@ export const CHECKS = [
   },
   {
     name: "cli-suite", seconds: 2350, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "fixtures/analyze-claims/"], reads: CODE,
-    run: [suite("cli", "--wide")], why: "The suite of a package the change touches.",
+    run: [restOf("cli")], why: "The suite of a package the change touches.",
   },
   {
     name: "drt-suite", seconds: 370, builds: true, when: ["packages/drt/src/", "packages/drt/test/", LEAN_RUNNER], reads: CODE,
-    run: [suite("drt", "--wide")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
+    run: [restOf("drt")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
   },
   {
     name: "throw-free", seconds: 400, builds: true, leads: true, reads: CODE,
@@ -548,7 +579,7 @@ export const CHECKS = [
     },
     why: "A check-step that the change edits (68 runs on no gate, D-21).",
   },
-]
+].flatMap(inStages)
 
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
 export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "fixtures/provenance/", "scripts/check-steps/README.md", CONFIG_ROWS, ".agents/", ".harness/", "AI-VISION.md", "PRD.md", "THIRD_PARTY_NOTICES.md", "VISION.md", "LICENSE"]

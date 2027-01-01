@@ -3,7 +3,8 @@ import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, notASuite, pick, runOnce, runsWhole, SUITES, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
+import { ALSO_FIRST } from "../scripts/lib/first-stage.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FIRST_STAGE, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, notASuite, pick, runOnce, runsWhole, SUITES, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 import { MADE_BY_STEP } from "../scripts/lib/generators.mjs"
 import { recorded } from "../scripts/lib/made-record.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
@@ -194,7 +195,7 @@ describe("the table (T-P6-385)", () => {
   }
 
   it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
-    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "cli-suite", "script-tests"])
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "cli-suite", "cli-first", "script-tests"])
     const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
     expect(suites.length).toBe(6)
     for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])
@@ -205,12 +206,22 @@ describe("the table (T-P6-385)", () => {
       commands.filter((command) => command.includes("scripts/heavy.mjs")).map((command) => command.slice(2, command.indexOf("--")).join(" "))
     const all = CHECKS.flatMap(({ run }) => (typeof run === "function" ? [] : flags(run)))
     expect(all.length).toBeGreaterThan(5)
-    expect(new Set(all)).toEqual(new Set(["--kind suite --train", "--kind suite --train --wide"]))
+    expect(new Set(all)).toEqual(new Set(["--kind suite --train", "--kind suite --train --wide --stage first", "--kind suite --train --wide --stage second"]))
     const wide = CHECKS.filter(({ run }) => typeof run !== "function" && flags(run).some((words) => words.includes("--wide")))
-    expect(wide.map(({ name }) => name), "eight files at a time (T-P6-703)").toEqual(["front-suite", "translate-suite", "cli-suite", "drt-suite"])
+    expect(wide.map(({ name }) => name), "eight files at a time (T-P6-703)").toEqual(["front-suite", "front-first", "translate-suite", "translate-first", "cli-suite", "cli-first", "drt-suite", "drt-first"])
     expect(flags(commandsOf("support-readers", "packages/translate/test/support/recorded-program.ts"))).toEqual(["--kind suite --train"])
-    expect(flags(FRONT_SUITE.first)).toEqual(["--kind suite --train --wide --part first"])
+    expect(flags(FRONT_SUITE.first)).toEqual(["--kind suite --train --wide --part first --stage second"])
+    expect(flags(FRONT_SUITE.cheap.first)).toEqual(["--kind suite --train --wide --part first --stage first"])
     expect(flags(FRONT_SUITE.stress)).toEqual(["--kind suite --part stress"])
+  })
+
+  it("the first stage of a round: each long check in it is named with a reason, and a suite in two stages is two rows that the same paths ask for (T-P6-832)", () => {
+    expect(CHECKS.filter(({ stage }) => stage === 1).map(({ name }) => name).sort()).toEqual([...FIRST_STAGE.keys()].sort())
+    for (const [name, why] of FIRST_STAGE) expect(why, name).not.toBe("")
+    const two = CHECKS.filter(({ name }) => name.endsWith("-first"))
+    expect(two.map(({ name }) => name)).toEqual(["front-first", "translate-first", "cli-first", "drt-first"])
+    for (const { name, when, reads } of two) expect(CHECKS.find((row) => row.name === name.replace("-first", "-suite")), name).toMatchObject({ when, reads })
+    for (const file of ALSO_FIRST.keys()) expect(existsSync(path.join(ROOT, file)), file).toBe(true)
   })
 
   it("the two longest suites of the queue are those of cli and front, and the next is that of translate: a landing begins with them (T-P6-703)", () => {
@@ -518,10 +529,10 @@ describe("the table (T-P6-385)", () => {
     })
 
     it("they are added to what the paths ask for, with the build of Lean that they need, in the order of the table", () => {
-      expect(withSuites(["drt", "cli"])).toEqual(CHECKS.map(({ name }) => name).filter((name) => [...FIRST, "lean-build", "cli-suite", "drt-suite"].includes(name)))
+      expect(withSuites(["drt", "cli"])).toEqual(CHECKS.map(({ name }) => name).filter((name) => [...FIRST, "lean-build", "cli-suite", "cli-first", "drt-suite", "drt-first"].includes(name)))
       const front = "packages/front/src/a.ts"
       expect(names(front)).not.toContain("cli-suite")
-      expect(withSuites(["cli", "drt"], front)).toEqual(expect.arrayContaining(["cli-suite", "drt-suite"]))
+      expect(withSuites(["cli", "drt"], front)).toEqual(expect.arrayContaining(["cli-suite", "cli-first", "drt-suite", "drt-first"]))
     })
 
     it("none goes away for them but a check that runs within the suite", () => {

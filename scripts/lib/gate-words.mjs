@@ -23,7 +23,7 @@ export const CONFIG_ROWS = "vitest.config.ts, rows only"
  * @typedef {{ paths: readonly string[], tasks: readonly string[], everything?: boolean }} Asked
  * @typedef {readonly string[]} Command
  * @typedef {{ name: string, seconds: number, why: string, when: typeof ALWAYS | readonly string[], run: readonly Command[] | ((asked: Asked) => readonly Command[]),
- *   first?: boolean, last?: boolean, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[], early?: (since: number) => Command }} Check
+ *   first?: boolean, last?: boolean, stage?: 1 | 2, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[], early?: (since: number) => Command }} Check
  */
 
 /** The command of `run` without its place in the queue, for a process that holds one. */
@@ -118,7 +118,7 @@ export function notASuite(names) {
 export function pick(paths, checks, enough, suites = []) {
   const everything = unknownPaths(paths, checks, enough).length > 0
   const asked = checks.map((check) => ({ check, paths: check.when === ALWAYS ? [] : paths.filter((file) => matchesAny(check.when, file)) }))
-  const wanted = asked.filter(({ check, paths: own }) => everything || check.when === ALWAYS || own.length > 0 || suites.some((name) => check.name === `${name}-suite`))
+  const wanted = asked.filter(({ check, paths: own }) => everything || check.when === ALWAYS || own.length > 0 || suites.some((name) => [`${name}-suite`, `${name}-first`].includes(check.name)))
   const names = new Set(wanted.map(({ check }) => check.name))
   if (wanted.some(({ check }) => check.builds)) names.add("lean-build")
   return asked.filter(({ check }) => names.has(check.name) && !names.has(check.within)).map((entry) => ({ ...entry, everything }))
@@ -130,7 +130,7 @@ const READERS = ["data-readers", "document-readers", "support-readers"]
 /** Does `command` run a test file with all its rows, and does the gate wait for it? A run where the tests share nothing (`TSL_TEST_FRESH`) is about something else. */
 export function runsWhole(command) {
   const names = command.includes("--tests-only") ? command.slice(command.indexOf("--tests-only") + 1) : command.includes("vitest") || command.includes("scripts/test-record.mjs") ? command.slice(command.indexOf("run") + 1) : []
-  if (command.includes("-t") || command.includes("env") || command.join(" ").includes("--part stress")) return () => false
+  if (command.includes("-t") || command.includes("env") || /--(?:part stress|stage first)/.test(command.join(" "))) return () => false
   const folders = names.filter((name) => /^(?:packages\/[^/.]+|features|tests)\/?$/.test(name)).map((name) => (name.endsWith("/") ? name : `${name}/`))
   const isFirst = command.includes("--part")
   return (file) => !(isFirst && STRESS_TESTS.includes(file)) && (names.includes(file) || folders.some((folder) => file.startsWith(folder)))

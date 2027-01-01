@@ -2,9 +2,10 @@
  * The records of what each test file reads (T-P6-374; the rules are in scripts/lib/test-record.mjs), and the runs that use them
  * (T-P6-375; scripts/lib/test-reuse.mjs).
  *
- *   node scripts/test-record.mjs run [--fresh] [--project=stress|!stress] <file or folder…>
+ *   node scripts/test-record.mjs run [--fresh] [--stage first|second] [--project=stress|!stress] <file or folder…>
  *       Runs test files as `npx vitest run` does, but not those that were green with exactly the inputs they have now, here or
  *       in another worktree. The output says for each file whether it ran, or from which commit its result is.
+ *       `--stage first` runs only the cheap files and names how many it leaves; `--stage second` runs all but what that one ran green on this tree (scripts/lib/first-stage.mjs).
  *   node scripts/test-record.mjs on
  *       Turns the reuse on again after a run without reuse found a wrong record, and drops all records.
  *   node scripts/test-record.mjs measure [--jobs N] [--all] [file…]
@@ -42,6 +43,7 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { endWith } from "./lib/end-of-output.mjs"
+import { greenBefore, isFirst, keepGreen, STAGES, treeOf } from "./lib/first-stage.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import "./lib/memory-limit.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -51,7 +53,7 @@ import { eachOf, findRecord, listedFiles, resultsOf, startReuse, turnOn, withInp
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { all: { type: "boolean" }, fresh: { type: "boolean" }, project: { type: "string" }, edits: { type: "string" }, jobs: { type: "string" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
+  options: { all: { type: "boolean" }, stage: { type: "string" }, fresh: { type: "boolean" }, project: { type: "string" }, edits: { type: "string" }, jobs: { type: "string" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
 })
 const [command, ...rest] = positionals
 const root = process.cwd()
@@ -298,7 +300,8 @@ function edits() {
 /** `npx vitest run` over what the arguments name, without the files that have a current record. */
 async function run() {
   const names = rest.map((name) => path.relative(root, path.resolve(root, name)))
-  const project = values.project
+  const { project, stage } = values
+  if (stage !== undefined && !STAGES.includes(stage)) throw new Error(`--stage is ${STAGES.join(" or ")}`)
   const select = (file, of) => names.some((name) => file === name || file.startsWith(`${name}/`)) && (project === undefined || (project.startsWith("!") ? of !== project.slice(1) : of === project))
   const files = [...(await testFiles(root))].filter(([file, settings]) => select(file, settings.project)).map(([file]) => file)
   // Each name counts: a name that is spelt wrong must not look green.
@@ -308,6 +311,9 @@ async function run() {
     process.exitCode = 1
     return
   }
+  const isFresh = values.fresh ? "--fresh" : freshReason()
+  // Nothing says what is dear then, or every file has to run in one vitest: the second stage does it.
+  if (stage === "first" && (directory === null || isFresh !== null)) return console.log("test-record: nothing ran: without the records of this machine the second stage runs every file")
   const place = mkdtempSync(path.join(os.tmpdir(), "tsl-test-run-"))
   const interrupt = new AbortController()
   const stop = (signal) => process.once(signal, () => {
@@ -318,8 +324,10 @@ async function run() {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) stop(signal)
   try {
     const list = path.join(root, "tests/known-failures.json")
-    const reuse = await startReuse({ root, directory, jobs, select, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: values.fresh ? "--fresh" : freshReason(), signal: interrupt.signal })
-    const left = reuse.vitest ?? files
+    const tree = stage === undefined ? null : treeOf(root)
+    const reuse = await startReuse({ root, directory, jobs, select, before: stage === undefined || isFresh !== null ? undefined : greenBefore(root, names), only: stage === "first" ? isFirst : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
+    // Without records nothing says what is dear, and the second stage runs every file.
+    const left = reuse.vitest ?? (stage === "first" ? [] : files)
     let code = 0
     let results = new Map()
     if (left.length > 0) {
@@ -328,10 +336,12 @@ async function run() {
       code = await new Promise((resolve, reject) => child.on("error", reject).on("exit", (status) => resolve(status ?? 1)))
       results = existsSync(report) ? resultsOf(JSON.parse(readFileSync(report, "utf8")), root) : null
     }
-    for (const problem of await reuse.settle(results, { red: code !== 0 })) {
+    const problems = await reuse.settle(results, { red: code !== 0 })
+    for (const problem of problems) {
       console.error(`test-record: ${problem}`)
       code ||= 1
     }
+    if (stage === "first" && problems.every((problem) => / is red: /.test(problem))) keepGreen(root, names, tree, [...reuse.reused, ...reuse.alone, ...[...(results ?? [])].filter(([, { green }]) => green).map(([file, { counts }]) => [file, counts])])
     if (code === 0) {
       const counts = [...reuse.reused.values(), ...reuse.alone.values(), ...[...results.values()].map((each) => each.counts)]
       const sum = (state) => counts.reduce((all, each) => all + (each[state] ?? 0), 0)

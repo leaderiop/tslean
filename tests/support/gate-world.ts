@@ -95,7 +95,9 @@ import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-words.mjs"))}
 export const { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, SUITES } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
-export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
+export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)], cheap: { whole: [fake("cheap-whole")], first: [fake("cheap-first")] } }
+/** The processor has room for the second stage while \`ahead\` is there when the gate begins. */
+export const AHEAD = { ms: 200, idle: existsSync(process.env.GATE_NOTES + "/ahead") ? 0 : 2 }
 export const CHECKS = [
   { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
   { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks }) => [["node", "fake.mjs", "plan", "0", ...tasks]], why: "w" },
@@ -113,12 +115,13 @@ export const CHECKS = [
   { name: "judges", last: true, seconds: 0, when: ["last/"], early: (since) => [...fake(since === 0 ? "early" : "early-later"), "--since", String(since)], run: [fake("judges")], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
-  { name: "late", seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
+  { name: "late", stage: 1, seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
   { name: "leads", seconds: 40, leads: true, builds: true, when: ["leads/"], reads: CODE, run: [fake("leads")], why: "w" },
   { name: "long", seconds: 120, when: ["leads/"], run: [fake("long")], why: "w" },
   ...[130, 60].map((seconds) => ({ name: "compiles-for-" + seconds, seconds, compiles: true, when: ["leads/compiles/"], run: [fake("compiles-for-" + seconds)], why: "w" })),
   ...[130, 60].map((seconds) => ({ name: "makes-for-" + seconds, seconds, when: ["leads/makes/"], run: [[...fake("makes-for-" + seconds), "--kept"]], why: "w" })),
-  { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
+  { name: "front-suite", stage: 2, seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
+  { name: "front-first", stage: 1, seconds: 30, when: ["front/stages/"], run: FRONT_SUITE.cheap.whole, why: "w" },
   { name: "cli-suite", seconds: 60, when: ["cli/"], reads: CODE, run: [fake("cli-suite")], why: "w" },
 ]
 export const runOnce = (jobs) => real.runOnce(jobs, CHECKS)
@@ -251,7 +254,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/left-files.mjs", "scripts/lib/package-store.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-places.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/left-files.mjs", "scripts/lib/package-store.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }

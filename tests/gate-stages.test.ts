@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { QUICK_MEMORY } from "../scripts/lib/check-slots.mjs"
+import { processStart, QUICK_MEMORY } from "../scripts/lib/check-slots.mjs"
 import { DONE, git, started, until, world, type World } from "./support/gate-world.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -78,38 +78,85 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
     expect(lines.indexOf("start a")).toBeGreaterThan(lines.indexOf("end lean-build"))
   })
 
-  it("a red quick check ends a suite with all that it started, which leaves no record; the other quick checks and what was green stay", () => {
-    const made = world({ "a/x": "1", "b/x": "1" })
-    const { dir, gate, ran, after, kept } = made
-    for (const file of ["red-slow-quick", "slow", "hold-a"]) writeFileSync(path.join(dir, file), "")
-    after("slow-quick", "start a", kept("b"))
-    after("plan", "end slow-quick")
+})
+
+describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
+  const has = ({ work }: World, name: string): boolean => existsSync(path.join(git(work, "rev-parse", "--absolute-git-dir"), `tsl-gate/${name}.json`))
+
+  it("a red check of the first stage, a quick one or another, lets the others of it run to their end, and no dear one begins; the next gate runs the red one and the dear one", () => {
+    for (const name of ["slow-quick", "a"]) {
+      const made = world({ "a/x": "1", "b/x": "1", "leads/x": "1" })
+      const { dir, gate, ran, after } = made
+      writeFileSync(path.join(dir, `red-${name}`), "")
+      after("leads", `end ${name}`)
+      after("b", `end ${name}`)
+      const { status, out } = gate()
+      expect(status, out).toBe(1)
+      expect(out).toMatch(/^gate: second stage, when all others are green: long$/m)
+      const lines = ran()
+      expect(lines, name).toEqual(expect.arrayContaining(["end slow-quick", "end plan", "end a", "end b", "end leads"]))
+      expect(started(lines), name).not.toContain("long")
+      expect(["leads", "b"].map((each) => has(made, each))).toEqual([true, true])
+      rmSync(path.join(dir, `red-${name}`))
+      expect(gate().status).toBe(0)
+      expect(started(ran()).sort(), name).toEqual([name, "long"].sort())
+    }
+  })
+
+  it("with room on the processor the dear ones begin when all of the first stage has begun; a red one ends them with all that they started, and they leave no record", () => {
+    const made = world({ "b/x": "1", "leads/x": "1" })
+    const { dir, gate, ran, after } = made
+    for (const file of ["ahead", "red-leads", "slow", "hold-long"]) writeFileSync(path.join(dir, file), "")
+    after("leads", "start long")
     const { status, out } = gate()
     expect(status, out).toBe(1)
-    expect(out).toMatch(/^gate: ENDED {2}a {2}\d+ s: a quick check is not green$/m)
-    expect(out).not.toMatch(/RED {2}a /)
-    expect(["slow-quick", "plan", "b", "a"].filter((name) => has(made, name))).toEqual(["slow-quick", "plan", "b"])
-    for (const file of ["red-slow-quick", "hold-a", "slow", "after-slow-quick", "after-plan"]) rmSync(path.join(dir, file))
+    expect(out).toMatch(/the second stage begins before the end of the first one: \d+ % of the processor has nothing to do, and only .*leads.* still run/)
+    expect(out).toMatch(/^gate: ENDED {2}long {2}\d+ s: a check of the first stage is not green$/m)
+    expect(out).not.toMatch(/RED {2}long /)
+    expect(["b", "long"].map((name) => has(made, name))).toEqual([true, false])
+    for (const file of ["red-leads", "slow", "hold-long", "after-leads"]) rmSync(path.join(dir, file))
     const lines = ran()
-    expect(lines).toContain("end plan")
-    expect(lines).not.toContain("end a")
-
+    expect(lines).not.toContain("end long")
     const next = gate()
     expect(next.status, next.out).toBe(0)
     const again = ran()
-    expect(started(again).sort()).toEqual(["a", "slow-quick"])
-    expect([...lines, ...again], "the child of the ended suite lived on").not.toContain("child of a")
+    expect(started(again).sort()).toEqual(["leads", "long"])
+    expect([...lines, ...again], "the child of the ended check lived on").not.toContain("child of long")
   })
 
-  it("no suite begins after a red quick check, also when the build of Lean was running", () => {
-    const made = world({ "a/x": "1", "lean/x": "1" })
-    const { dir, gate, ran, after } = made
-    for (const file of ["red-slow-quick", "hold-lean-build"]) writeFileSync(path.join(dir, file), "")
-    after("slow-quick", "start lean-build")
+  it("the dear part of a suite waits for its first stage also when there is room, and other dear ones do not", () => {
+    const { dir, gate, ran, after } = world({ "front/stages/x": "1", "leads/x": "1" })
+    writeFileSync(path.join(dir, "ahead"), "")
+    after("cheap-whole", "start long")
     const { status, out } = gate()
-    expect(status, out).toBe(1)
-    expect(started(ran()).sort()).toEqual(["lean-build", "plan", "slow-quick"])
-    expect([has(made, "lean-build"), has(made, "a")]).toEqual([false, false])
+    expect(status, out).toBe(0)
+    const lines = ran()
+    expect(lines.indexOf("start long")).toBeLessThan(lines.indexOf("end cheap-whole"))
+    expect(lines.indexOf("start whole")).toBeGreaterThan(lines.indexOf("end cheap-whole"))
+  })
+
+  it("a task that another landing place judges since before: the first stage runs, the second one is refused; a gate that has ended, another task and a worktree that is no place hold nobody", () => {
+    const { dir, primary, work, gate, ran } = world({ "leads/x": "1" })
+    const other = path.join(dir, "other")
+    git(primary, "worktree", "add", "-q", "-b", "tsl/together-2", other)
+    const round = path.join(git(other, "rev-parse", "--absolute-git-dir"), "tsl-gate/round.json")
+    mkdirSync(path.dirname(round))
+    const note = (values: object) => writeFileSync(round, JSON.stringify({ tasks: ["T-P0-07", "T-P0-01"], pid: process.pid, started: processStart(process.pid), since: 1, ...values }))
+    const again = (values: object) => {
+      note(values)
+      rmSync(path.join(git(work, "rev-parse", "--absolute-git-dir"), "tsl-gate"), { recursive: true, force: true })
+      ran()
+      const { status, out } = gate("--task", "T-P0-01")
+      return { status, out, long: started(ran()).includes("long") }
+    }
+    expect(again({}), "the worktree of an author").toMatchObject({ status: 0, long: true })
+    git(work, "branch", "-m", "tsl/together-1")
+    const refused = again({})
+    expect(refused).toMatchObject({ status: 3, long: false, out: expect.stringContaining(`REFUSED: the first stage is green, and the second one does not begin: T-P0-01 is judged in ${other} too`) })
+    expect(refused.out).toContain("green  leads")
+    expect(again({ tasks: ["T-P0-07"] }), "another task").toMatchObject({ status: 0, long: true })
+    expect(again({ started: "another process" }), "that gate has ended").toMatchObject({ status: 0, long: true })
+    expect(again({ since: Date.now() + 3_600_000 }), "it began later, and is told itself").toMatchObject({ status: 0, long: true })
   })
 })
 
@@ -126,17 +173,17 @@ describe("the check that leads (T-P6-794)", { timeout: 200_000 }, () => {
     rmSync(path.join(dir, "red-leads"))
     const { status, out } = gate()
     expect(status, out).toBe(0)
-    expect(out).toContain("leads first, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare): long wait for it")
+    expect(out).toContain("leads runs in the first stage, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare)")
     const lines = ran()
     expect(lines.indexOf("start long")).toBeGreaterThan(lines.indexOf("end leads"))
   })
 
   it.each([["compile Lean", "compiles"], ["make files", "makes"]])("two that %s, a short one and one that waits for the lead, still go one after the other", async (_, what) => {
     const { dir, start, soFar } = world({ [`leads/${what}/x`]: "1" })
-    writeFileSync(path.join(dir, `hold-${what}-for-60`), "")
+    for (const file of ["ahead", `hold-${what}-for-60`]) writeFileSync(path.join(dir, file), "")
     const child = start()
     const ended = new Promise((resolve) => child.on("exit", resolve))
-    await until(() => soFar().includes("end long")) // the lead is green, so what waited for it may go
+    await until(() => soFar().includes("end long")) // the second stage has begun
     expect(soFar()).toContain(`start ${what}-for-60`)
     expect(soFar()).not.toContain(`start ${what}-for-130`)
     rmSync(path.join(dir, `hold-${what}-for-60`))
@@ -162,7 +209,7 @@ describe("the check that leads (T-P6-794)", { timeout: 200_000 }, () => {
     expect(judged.status, judged.out).toBe(0)
     expect(judged.out).toMatch(/TAKEN {2}leads \(green\), prepared at [0-9a-f]{9} in .*\/other/)
     expect(judged.out).toContain("kept   leads (green)")
-    expect(judged.out).not.toContain("wait for it")
+    expect(judged.out).not.toContain("nobody has prepared")
     expect(started(ran())).not.toContain("leads")
     const landed = gate("--merge")
     expect(landed.status, landed.out).toBe(0)

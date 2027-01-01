@@ -602,7 +602,8 @@ async function judgeRed(layers, out) {
   for (const [check, log] of logs) copyFileSync(path.join(records, `${check}.log`), log)
   const taken = await takeLeft(checks, layers)
   const asked = { asked: layers.at(-1).head, tasks: layers.flatMap(({ tasks = [] }) => tasks) }
-  const first = JSON.stringify(readJson(path.join(records, "front-suite.json"))?.commands) === JSON.stringify(FRONT_SUITE.first)
+  const ranAs = (check, commands) => JSON.stringify(readJson(path.join(records, `${check}.json`))?.commands) === JSON.stringify(commands)
+  const first = ranAs("front-suite", FRONT_SUITE.first) || ranAs("front-first", FRONT_SUITE.cheap.first)
   const guilty = []
   for (const [check, log] of logs) {
     if (taken.has(check)) continue
