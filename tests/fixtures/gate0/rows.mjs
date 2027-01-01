@@ -27,6 +27,10 @@ export const OPEN = [
   { id: "G0-8", project: "t33-options-of-an-agent", theorem: "count_2", decl: "v:state.ts#count", words: /native code/i },
   { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "next_2", decl: "v:main.ts#next", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
   { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "inside_a", decl: "v:paths.ts#inside", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
+  { id: "G0-11", project: "t39-an-es-module-that-says-what-require-gives", theorem: "total_3", decl: "v:main.ts#total", words: /module\.exports/i },
+  { id: "G0-12", project: "t40-require-of-a-module-that-waits", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|top-level await/i },
+  { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
+  { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "other_3", decl: "v:other.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
 ]
 
 /** Theorems that are PROVEN and false in Node for what an assumption of the report excludes: each must keep that name (an entry of its assumptions or of its
