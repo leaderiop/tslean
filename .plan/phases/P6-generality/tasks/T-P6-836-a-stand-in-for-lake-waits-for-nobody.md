@@ -12,7 +12,6 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/cli/test/support/fake-lake.ts"
-  - "packages/cli/test/support/verify-run.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/cli/test/drt.test.ts"
   - "packages/cli/test/oracle-build.test.ts"
