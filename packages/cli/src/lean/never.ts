@@ -62,8 +62,7 @@ def byTwoEqualities (goal : MVarId) : MetaM Bool := goal.withContext do
 
 /-- Closes \`goal\` by what its context says. A variable of \`from_\` is taken apart when nothing is found, and then what it held. -/
 partial def close (goal : MVarId) (from_ : List FVarId) : StateRefT Nat MetaM Bool := do
-  for way in [atOnce, byTwoEqualities, byArithmetic] do
-    if ← attempt (way goal) then return true
+  if (← attempt (atOnce goal)) || (← attempt (byTwoEqualities goal)) then return true
   apart from_
 where
   /-- The first of these that can be taken apart is. What the others say is looked for in each of its forms, so nothing is lost by it. -/
