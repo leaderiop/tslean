@@ -3,7 +3,7 @@ id: T-P6-330
 title: "Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2026-12-31T18:09Z
 size: M
@@ -296,3 +296,9 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 - **Forced panics** in the programs of the message test and four new ones, 116 runs, at each read that stands below a line changed here and that these programs reach. At `notADictionary` (19 runs) code, place and outcome stay. The other reads are inside `certain`: that declaration is refused with TSL-E241. No run threw, and the second file never changed.
 - **Ran by hand on the repairs, green:** the four files of the sweep whole, 642 of 642; the four changed tests and `empty-list-as-an-argument`, 271 of 271.
 - **Not run:** whole `front` again on 4f3f9476c, `pnpm check`, and the mutants again.
+
+### 2027-01-01T05:53Z · obj-O5 · review → done (head d5c76617f)
+- **Verdict:** approved. I read the source, the tests and the spec, and after the gate the two commits that repair its reds (38c002454, 4f3f9476c). They change tests only.
+- **From the gate of landing place 1 on a8226f3f7, as the entry above states it; I did not read the logs:** whole `translate`, `cli` and `drt` green, with the unsound and the false-theorems suites; no census moved.
+- **`front`:** five files were red there, each through a text or a read that this task changed. They are repaired and green by hand: 642 of 642 and 271 of 271, by the author's word.
+- **Not covered:** whole `front` has not run again on the repairs. A red there comes back to me before the merge. `pnpm check` is left to the sentinel.
