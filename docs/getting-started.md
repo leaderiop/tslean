@@ -206,7 +206,7 @@ Where the wall was tried, in December 2026 and January 2027:
 | System | Processor | bubblewrap | The wall |
 |---|---|---|---|
 | Fedora 44, kernel 7.2.9 | x86-64 | 0.12.0 | holds |
-| Ubuntu 26.04.1 (GitHub's runner), kernel 7.0.0-1024-azure | x86-64 and AArch64 | 0.11.1 | holds |
+| Ubuntu 26.04.1 (GitHub's runner, [run 53159914708](https://github.com/leaderiop/tslean/actions/runs/53159914708)), kernel 7.0.0-1024-azure | x86-64 and AArch64 | 0.11.1 | holds |
 | Ubuntu 24.04.5 (GitHub's runner), kernel 7.0.0-1020-azure | x86-64 | 0.9.0 | none: `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted` |
 
 On Ubuntu 24.04 the likely cause is that AppArmor restricts user namespaces

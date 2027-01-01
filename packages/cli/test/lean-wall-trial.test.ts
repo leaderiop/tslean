@@ -29,7 +29,7 @@ const startWith = nodeSpawn as unknown as (path: string, args: readonly string[]
 const spawn = (path: string, args: readonly string[], options: { readonly env?: Readonly<Record<string, string>>; readonly detached?: true }): Started =>
   withNothingElse([], (fds) => startWith(path, args, { ...options, stdio: ["ignore", "ignore", "ignore", ...fds] }))
 /** Runs it with `fds` from 3 on. What ends in any other way than by itself is an error. */
-const startSync = spawnSync as unknown as (path: string, args: readonly string[], options: { readonly env: Readonly<Record<string, string>>; readonly encoding: "utf8"; readonly timeout: number; readonly killSignal: "SIGKILL"; readonly stdio: Descriptors }) =>
+type StartSync = (path: string, args: readonly string[], options: { readonly env: Readonly<Record<string, string>>; readonly encoding: "utf8"; readonly timeout: number; readonly killSignal: "SIGKILL"; readonly stdio: Descriptors }) =>
   { readonly status: number | null; readonly stdout: string; readonly stderr: string; readonly error?: Error }
 interface Said {
   readonly exit: number
@@ -37,7 +37,7 @@ interface Said {
   readonly stdout: string
 }
 const runWith = ({ path, args, env }: Walled, fds: Descriptors, timeout = 100_000): Said => {
-  const { status, stdout, stderr, error } = startSync(path, args, { env, encoding: "utf8", timeout, killSignal: "SIGKILL", stdio: ["pipe", "pipe", "pipe", ...fds] })
+  const { status, stdout, stderr, error } = (spawnSync as unknown as StartSync)(path, args, { env, encoding: "utf8", timeout, killSignal: "SIGKILL", stdio: ["pipe", "pipe", "pipe", ...fds] })
   if (status === null) throw error ?? new Error(`${path} was ended by a signal`)
   return { exit: status, output: stdout + stderr, stdout }
 }

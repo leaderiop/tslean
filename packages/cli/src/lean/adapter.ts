@@ -216,7 +216,7 @@ function requireAnswer(exit: number, output: string, command: readonly string[])
 type Env = Readonly<Record<string, string | undefined>>
 
 type Descriptor = number | "ignore"
-/** The descriptors above 2 that this process was started with and would hand on to each program that it starts. Node takes this from all that it
+/** The descriptors above 2, the lowest first, that this process was started with and would hand on to each program that it starts. Node takes this from all that it
  * opens, and at its start from what it was given, but there only up to the first number above 15 that is free. */
 export function handedOn(): readonly number[] {
   if (!onLinux) return []
@@ -229,7 +229,7 @@ export function handedOn(): readonly number[] {
     }
   }
   try {
-    return readdirSync("/proc/self/fdinfo").map(Number).filter((fd) => fd > 2 && passes(fd))
+    return readdirSync("/proc/self/fdinfo").map(Number).filter((fd) => fd > 2 && passes(fd)).sort((a, b) => a - b)
   } catch {
     return []
   }
@@ -242,7 +242,7 @@ export function withNothingElse<T>(given: readonly Descriptor[], start: (fds: re
   const empty = openSync("/dev/null", "r+")
   try {
     const fds: Descriptor[] = [...given]
-    while (fds.length < Math.max(...others) - 2) fds.push("ignore")
+    while (fds.length < others.at(-1)! - 2) fds.push("ignore")
     for (const fd of others) fds[fd - 3] = empty
     return start(fds)
   } finally {

@@ -256,7 +256,8 @@ be answered with "not permitted" (T-P6-575). Whose filter refuses it does not
 matter, so a container that forbids these calls is as good as our own filter; a
 kernel without the table of the 32-bit x86 stops the program, and that holds too when
 the program said just before that it is at its call. On
-AArch64 there is one table. These programs were run on both machines; on any other there is no wall.
+AArch64 there is one table. These programs were run on both machines
+(AArch64: run 53159914708 on GitHub, 2027-01-01); on any other there is no wall.
 A 32-bit program is not tried; our filter refuses its calls. When one answer is not the right one
 there is no wall, and the build step fails with the reason; no code of the
 library runs. This is the case on every system but Linux (T-P6-550).
