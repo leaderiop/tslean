@@ -104,3 +104,13 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 
 ### 2027-01-01T04:24Z · obj-O7 · done → done (a red of the gate's check `guards`)
 - `tests/translate-front-free-guard.test.ts`: the rows of one way each loaded the front end. They read a recording now; the first part runs `verify` as before. The program links `effect`, which it had found only because the temporary directory was in the worktree. The source and the expectations are unchanged.
+
+### 2027-01-01T04:27Z · obj-O7-rev-421 · a slice after T-P6-793, to review: operations.ts is an open seam of Effect (e3da4d292, branch tsl/obj-O7-effect-seam)
+- By order of the coordinator, §16, without a task file of its own. It rests on a4b755938 and lands in any later round with `--task T-P6-793`.
+- Did: `packages/translate/src/operations.ts` names `pkg:effect/Context#Service.op` in full, where it matched the end of the id; the same calls match. It stands in `EFFECT_SEAMS`, BEH-EL-025, INV-EL-021 and the traceability row; CCR-EL-812.
+- Searched: the sources of all packages for an id matched by its end, by a pattern or put together from parts. No other one outside the adapter and the seams. `registry/index.ts` builds ids of any package and names none.
+- The guard: a source reaches Effect also when it spells `<Module>#` with a module of the installed `effect` whose name is no global of JavaScript (`Array#`, `Number#` are built-ins'), or `pkg:effect` without the slash. On today's tree that adds operations.ts and nothing else. Not seen: an id of a module that is a global's name too, without `pkg:effect`, and a name split inside itself.
+- Probe: the old form of operations.ts, out of the list, makes the row of the closed list red.
+- Checks: the quick checks of the gate ran on 181890795, before the rebase: green but `guards`, whose one red was T-P6-793's own and is repaired in a4b755938. On e3da4d292: the 24 guard files, the boundary test, `operations.test.ts` and `order-of-assumed-keys.test.ts`, 618 of 618; registries, links, CCR.
+- Not run: the suites of translate and cli whole, emission, the proofs of the foreign projects; they come from the landing place.
+- On a join with T-P6-288 or T-P6-801 all entries of `EFFECT_SEAMS` stay.
