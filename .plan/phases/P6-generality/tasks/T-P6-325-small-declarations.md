@@ -42,6 +42,8 @@ touches:
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/destructuring-parameters.test.ts"
   - "vitest.config.ts"
+  - "packages/front/test/derived-class-constructor.test.ts"
+  - "packages/front/test/fixtures/derived-class-constructor/input.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -113,3 +115,6 @@ let limit = 10                          // never written: E231
 
 ### 2026-12-31T22:12Z · obj-O1-rev-430 · touches + the list of tests that start a process
 - `packages/translate/test/small-declarations.test.ts` builds its functions in real Lean, so `vitest.config.ts` has to name it.
+
+### 2027-01-01T01:01Z · obj-O1-rev-430 · touches + one older test and its fixture
+- Whole `front` was red in `derived-class-constructor.test.ts`: it pinned the old refusal of a class with a default or a pattern in its constructor. The comment of its fixture said the same.
