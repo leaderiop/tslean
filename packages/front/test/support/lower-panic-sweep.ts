@@ -208,6 +208,9 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-schema-wiring" },
   // T-P6-802: the same for a schema that Effect may refuse to make.
   { fixture: "panic-schema-load" },
+  // T-P6-811: members that are no field of a record (a getter, a private one, one keyed by a symbol), so a lost read of a member's declarations or of the
+  // text of its type never makes a field of one.
+  { fixture: "panic-no-field" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -715,7 +718,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "default-parameter-values": ["parameterType", "typeAt", "propertyNamed", "signatureOfDeclaration"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
-  "class-member-kinds": ["typesAt", "parentOf", "symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "typeSymbol", "properties", "memberDeclarations", "baseTypes", "primaryDeclaration", "sourceFileOf"],
+  "class-member-kinds": ["typesAt", "parentOf", "symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "typeSymbol", "properties", "memberDeclarations", "baseTypes", "primaryDeclaration", "sourceFileOf", "typeText"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "type-parameters-in-bodies": ["substitutionBase"],
   "branded-string-intersection": ["typeAt", "intersectionParts", "propertyNamed", "callSignatures", "declaredSignature", "get returnType [as returnType]"],
@@ -736,6 +739,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "false-any": ["symbolAt", "typeAt", "literalsAsKinds", "isAssignable", "shorthandValueSymbol"],
   "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures", "unionParts"],
   "panic-schema-load": ["resolveAll", "symbolAt", "shorthandValueSymbol", "canonicalSymbol"],
+  "panic-no-field": ["typeText", "resolveAll"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
