@@ -32,6 +32,7 @@ touches:
   - "packages/translate/src/expr/arguments.ts"
   - "packages/translate/test/support/port-run.ts"
   - "packages/translate/test/port-operation-argument.test.ts"
+  - "packages/translate/test/literal-of-many-elements.test.ts"
   - "packages/translate/test/value-printer-guard.test.ts"
 kpis: [TSL-C3]
 adrs: []
