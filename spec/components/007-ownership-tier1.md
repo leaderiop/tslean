@@ -1326,6 +1326,34 @@ throw.
 > export function f(x: number): number { return x }
 > ```
 
+*What a `require` of an ES module gives* (T-P6-862). Every import of a CommonJS file is a `require`, and so is `import x = require(…)` in any file.
+Where the module that it asks for is an ES module, the importing file, and each file that surely loads it, is refused `TSL-E242` in these cases:
+
+- the ES module waits while it is loaded (`await`, `for await` or `await using` outside an `async` function), or one that it imports does. Node throws
+  ERR_REQUIRE_ASYNC_MODULE. A module that is asked for by `import()` only does not count;
+- the ES module, or what it loads, loads the importing file. Node throws ERR_REQUIRE_CYCLE_MODULE. From some files of a longer cycle it may load all
+  the same; it is refused for all of them;
+- it exports a value by the name `"module.exports"`, and the import takes a name or the whole. Node gives that value in place of the exports. An
+  `export *` of a CommonJS file or of a package counts, for in Node 23 and later each CommonJS file has an export of this name;
+- it exports `__esModule` itself, not as a `const` with the literal `true`, and the import takes the default export or the whole. Node sets no mark then, and the
+  JavaScript that TypeScript writes takes the whole module for the default.
+
+The first two cases are also looked for in a package, and in JavaScript of the project behind a declaration. There every import of the project counts, by whatever
+kind of file: a CommonJS file of a package asks by `require` too. So does an ES module that makes itself a `require` with
+`createRequire`: each text that such a file calls something with counts, whatever the name. A cycle that lies wholly in such code is refused as well. A `require` in a function
+of such code does not count, unless the function is called where it is written: the loading may fail by it then, but it is not known to. The text is read as words, and where it is not clear whether an
+`await` belongs to a function without braces, it runs. What such code exports by the other two names
+is not looked at: its declarations are believed.
+
+> Counterexample: `total(1)` is 8 in Node, and the model proves 3.
+>
+> ```ts
+> // rates.mts                                       // main.ts, CommonJS
+> export const rate = 2                              import { rate } from "./rates.mjs"
+> const whole = { rate: 7 }                          export const total = (n: number): number => n + rate
+> export { whole as "module.exports" }
+> ```
+
 
 > Counterexample: JS prints `undefined`, or throws a `ReferenceError` as an ES module; the model proves that `g` answers `2`.
 >

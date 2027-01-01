@@ -2,13 +2,15 @@ import { createHash } from "node:crypto"
 import { readFileSync, realpathSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
 import type { TsirProgram } from "@ts-lean/tsir"
-import { idModule, idName } from "@ts-lean/tsir"
+import { idModule, idName, stronglyConnected } from "@ts-lean/tsir"
 import type { LateRefusal } from "../diagnostics.ts"
 import { sourcesOf } from "../imported-files.ts"
 import { Disk, WORK, filesOfNode, type FileOfNode } from "../node-file.ts"
 import type { LoadedProject } from "../project.ts"
 import { SyntaxKind, createScanner, nextWord, type Node, type SourceFile } from "../tsapi.ts"
+import { fileKinds } from "./file-kind.ts"
 import { projectCode } from "./project-code.ts"
+import type { AskOutside, RequiredOutside } from "./required-modules.ts"
 import { isModule } from "./syntax-shape.ts"
 
 /** A JavaScript file behind a declaration that the project wrote, which loads a file of the project (T-P6-673, EL-COMP-005 §2.1).
@@ -38,6 +40,10 @@ type Word = { readonly kind: SyntaxKind; readonly text: string; readonly start: 
 interface Load {
   readonly name: string | undefined
   readonly start: number
+  /** It stands in a function that the file does not call at once: nobody sees whether it runs while the file is loaded. */
+  readonly isInFunction?: boolean
+  /** `static`: `from "x"` or `import "x"`, which Node loads before the file runs. `later`: an `import()`. Any other asks by `require`. */
+  readonly by?: "static" | "later"
 }
 
 const isText = (word: Word | undefined): boolean => word?.kind === SyntaxKind.StringLiteral || word?.kind === SyntaxKind.NoSubstitutionTemplateLiteral
@@ -251,21 +257,25 @@ export interface Said {
   readonly loads: readonly Load[]
   readonly runsText: boolean
   /** The texts that something is called with, where the file names Node's `module`: a loader that it makes itself has any name. */
-  readonly given: readonly { readonly name: string; readonly start: number }[]
+  readonly given: readonly (Load & { readonly name: string })[]
+  readonly isEs: boolean
+  /** {@link firstAwait}, looked for once somebody asks. */
+  readonly waitsAt: () => number | undefined
 }
 /** By the path of the file, with the text that was read: a package is read as words once in a process, and a file that has changed once more. */
 const SAID = new Map<string, { readonly read: string; readonly said: Said }>()
 
 /** What {@link saysOf} gives for each file of the release of Effect that scripts/gen-effect-loads.mjs reads, by the {@link digestOf} its text (T-P6-876). No name and no
  * version counts: a file that somebody changed is read. */
-const KEPT = JSON.parse(readFileSync(new URL("./effect-loads.json", import.meta.url), "utf8")) as Readonly<Record<string, Said>>
+const KEPT = JSON.parse(readFileSync(new URL("./effect-loads.json", import.meta.url), "utf8")) as Readonly<Record<string, Omit<Said, "waitsAt"> & { readonly waitsAt?: number }>>
 export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex")
 
 /** What `text` says, which stands in the file `path`. */
 export function saidIn(path: string, text: string): Said {
   const known = SAID.get(path)
   if (known?.read === text) return known.said
-  const said = KEPT[digestOf(text)] ?? saysOf(text)
+  const kept = KEPT[digestOf(text)]
+  const said = kept === undefined ? saysOf(text) : { ...kept, waitsAt: () => kept.waitsAt }
   SAID.set(path, { read: text, said })
   return said
 }
@@ -274,8 +284,14 @@ export function saidIn(path: string, text: string): Said {
 export function saysOf(text: string): Said {
   WORK.texts++
   const words = wordsOf(text)
-  const given = namesModule(words) ? words.filter((word, i) => isText(word) && words[i - 1]?.kind === SyntaxKind.OpenParenToken).map(({ text: name, start }) => ({ name, start })) : []
-  return { loads: loadsIn(words), runsText: runsText(words), given }
+  const bodies = bodiesOf(words)
+  const isLater = (start: number): boolean => bodies.some(([from, to]) => words[from]!.start <= start && start <= words[to]!.start)
+  const given = namesModule(words) ? words.filter((word, i) => isText(word) && words[i - 1]?.kind === SyntaxKind.OpenParenToken).map(({ text: name, start }) => ({ name, start, isInFunction: isLater(start) })) : []
+  let awaited: { readonly at: number | undefined } | undefined
+  return {
+    loads: loadsIn(words).map((load) => ({ ...load, isInFunction: isLater(load.start) })), runsText: runsText(words), given, isEs: isOfEs(words),
+    waitsAt: () => (awaited ??= { at: firstAwait(text) }).at,
+  }
 }
 
 /** Whether the file is a module of ES, by a statement that only such a file can have. There `module` and `arguments` are names like any other. */
@@ -308,6 +324,138 @@ const NOTHING: ReadonlyArray<never> = []
 /** The words that {@link loadsIn} looks at; in a comment of HTML the two signs. */
 const LOADING: ReadonlySet<string> = new Set([...PROCESS, ...LOADER, ...MAIN_OF_PROCESS, ...BUILT_IN, ...ARGUMENTS, "from", "import", "module"])
 
+/** What goes on with the value of the line before: no new statement begins with it. */
+const CONTINUES: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.DotToken, SyntaxKind.QuestionDotToken, SyntaxKind.QuestionToken, SyntaxKind.OpenParenToken, SyntaxKind.OpenBracketToken, SyntaxKind.TemplateHead, SyntaxKind.NoSubstitutionTemplateLiteral,
+  SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken, SyntaxKind.CaretToken,
+  SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken, SyntaxKind.QuestionQuestionToken, SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsToken,
+  SyntaxKind.ExclamationEqualsEqualsToken, SyntaxKind.LessThanToken, SyntaxKind.LessThanEqualsToken, SyntaxKind.GreaterThanToken, SyntaxKind.InKeyword, SyntaxKind.InstanceOfKeyword,
+])
+/** After one of these at the end of a line a value has to come. */
+const ASKS_FOR_A_VALUE: ReadonlySet<SyntaxKind> = new Set([
+  ...[...CONTINUES].filter((kind) => kind !== SyntaxKind.NoSubstitutionTemplateLiteral), SyntaxKind.ColonToken, SyntaxKind.EqualsGreaterThanToken, SyntaxKind.EqualsToken, SyntaxKind.ExclamationToken, SyntaxKind.TildeToken,
+  SyntaxKind.TypeOfKeyword, SyntaxKind.VoidKeyword, SyntaxKind.DeleteKeyword, SyntaxKind.NewKeyword,
+])
+const OPENS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.OpenBraceToken, SyntaxKind.OpenParenToken, SyntaxKind.OpenBracketToken, SyntaxKind.TemplateHead, SyntaxKind.TemplateMiddle])
+const CLOSES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.CloseBraceToken, SyntaxKind.CloseParenToken, SyntaxKind.CloseBracketToken, SyntaxKind.TemplateMiddle, SyntaxKind.TemplateTail])
+
+/** Of these, what a value can begin with too. */
+const STARTS_A_VALUE: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.OpenParenToken, SyntaxKind.OpenBracketToken, SyntaxKind.TemplateHead, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.SlashToken, SyntaxKind.LessThanToken,
+])
+/** An `await` that waits stands before its value, so before one of these it is a name. */
+const NO_VALUE: ReadonlySet<SyntaxKind | undefined> = new Set([
+  ...[...CONTINUES].filter((kind) => !STARTS_A_VALUE.has(kind)), SyntaxKind.EqualsToken, SyntaxKind.EqualsGreaterThanToken, SyntaxKind.CommaToken, SyntaxKind.SemicolonToken, SyntaxKind.ColonToken,
+  SyntaxKind.CloseBraceToken, SyntaxKind.CloseParenToken, SyntaxKind.CloseBracketToken,
+])
+
+interface Brackets {
+  readonly kindAt: (i: number) => SyntaxKind | undefined
+  /** The word after the bracket that opens at `i`. */
+  readonly after: (i: number) => number
+  /** The first and the last word of the braces that open at `i`. */
+  readonly inBraces: (i: number) => readonly [number, number] | undefined
+  /** The last word of the body of an arrow function that begins at `from` without braces. */
+  readonly endOfValue: (from: number) => number
+}
+function bracketsOf(words: readonly Word[]): Brackets {
+  /** For each bracket the word that closes it. */
+  const ends = new Map<number, number>()
+  const open: number[] = []
+  for (const [i, { kind }] of words.entries()) {
+    if (CLOSES.has(kind)) ends.set(open.pop() ?? -1, i)
+    if (OPENS.has(kind)) open.push(i)
+  }
+  const kindAt = (i: number): SyntaxKind | undefined => words[i]?.kind
+  /** The last word of the body of an arrow function that begins at `from` without braces. */
+  const endOfValue = (from: number): number => {
+    let choices = 0
+    for (let i = from; i < words.length; i += 1) {
+      const { kind, isFirst } = words[i]!
+      if (kind === SyntaxKind.CommaToken || kind === SyntaxKind.SemicolonToken || CLOSES.has(kind)) return i - 1
+      if (isFirst && i > from && !CONTINUES.has(kind) && !(ASKS_FOR_A_VALUE.has(words[i - 1]!.kind) && !isMemberName(words, i - 1))) return i - 1
+      if (kind === SyntaxKind.QuestionToken) choices += 1
+      if (kind === SyntaxKind.ColonToken) {
+        if (choices === 0) return i - 1
+        choices -= 1
+      }
+      while (OPENS.has(kindAt(i)!)) {
+        const end = ends.get(i)
+        if (end === undefined) return i
+        i = end
+      }
+    }
+    return words.length - 1
+  }
+  return {
+    kindAt, endOfValue,
+    after: (i) => (ends.get(i) ?? words.length) + 1,
+    inBraces: (i) => (kindAt(i) === SyntaxKind.OpenBraceToken ? [i, ends.get(i) ?? i] : undefined),
+  }
+}
+
+/** The bodies of the functions of a file that it does not call where it writes them: what stands in one runs later, or never. In doubt something is no such body. */
+function bodiesOf(words: readonly Word[]): readonly (readonly [number, number])[] {
+  const { kindAt, after, inBraces, endOfValue } = bracketsOf(words)
+  const openedBy = new Map(words.flatMap(({ kind }, i) => (kind === SyntaxKind.OpenParenToken ? [[after(i) - 1, i] as const] : [])))
+  return words.flatMap((word, i): readonly (readonly [number, number])[] => {
+    const isArrow = word.kind === SyntaxKind.EqualsGreaterThanToken
+    const open = openedBy.get(i)
+    // `if (x) {` and `catch (error) {` are no functions, and after `extends (Base) {` comes the body of a class.
+    if (!isArrow && (open === undefined || words[i + 1]?.isFirst !== false || headOf(words.slice(Math.max(0, open - 3), open)) === "statement" || NO_METHOD.has(kindAt(open - 1)))) return []
+    const body = inBraces(i + 1) ?? (isArrow ? ([i + 1, endOfValue(i + 1)] as const) : undefined)
+    if (body === undefined) return []
+    const next = kindAt(body[1] + 1) === SyntaxKind.CloseParenToken ? body[1] + 2 : body[1] + 1
+    const isCalled = kindAt(next) === SyntaxKind.OpenParenToken || (isDot(words[next]) && CALLS.has(words[next + 1]?.text ?? ""))
+    return isCalled ? [] : [body]
+  })
+}
+const NO_METHOD: ReadonlySet<SyntaxKind | undefined> = new Set([SyntaxKind.ExtendsKeyword, SyntaxKind.CatchKeyword, SyntaxKind.SwitchKeyword])
+const CALLS: ReadonlySet<string> = new Set(["call", "apply"])
+
+/** Where the first `await` stands that runs while an ES module is loaded: in no `async` function, for in any other function it is an error of the syntax. In doubt an
+ * `await` runs: then a program is refused that Node would load, and never the other way round. */
+export function firstAwait(text: string): number | undefined {
+  const words = wordsOf(text)
+  const { kindAt, after, inBraces, endOfValue } = bracketsOf(words)
+  const isName = (i: number): boolean => (kindAt(i) ?? 0) >= SyntaxKind.Identifier || kindAt(i) === SyntaxKind.PrivateIdentifier
+  /** The name of a member, or one of an import or an export: `await() {`, `await = 1`, `{ x as await }`. */
+  const isOnlyName = (i: number): boolean => {
+    const [next, open] = [kindAt(i + 1), i + 1]
+    if (isMemberName(words, i) || NO_VALUE.has(next)) return true
+    if (kindAt(i - 1) === SyntaxKind.ForKeyword) return false
+    if (next === SyntaxKind.AsKeyword) return kindAt(i - 1) === SyntaxKind.OpenBraceToken || kindAt(i - 1) === SyntaxKind.CommaToken
+    return next === SyntaxKind.OpenParenToken && (kindAt(open + 1) === SyntaxKind.CloseParenToken || (kindAt(after(open)) === SyntaxKind.OpenBraceToken && words[after(open)]!.isFirst === false))
+  }
+  /** The last word of the `async` function that the word at `i` begins, and its first one that waits only for the function. `async` can also be the name of a value. */
+  const bodyOf = (i: number): readonly [number, number] | undefined => {
+    const next = i + 1
+    // In `class async extends (Base) {` it is the name of the class.
+    if (words[next]?.isFirst !== false || isMemberName(words, i) || kindAt(i - 1) === SyntaxKind.ClassKeyword) return undefined
+    if (kindAt(next) === SyntaxKind.FunctionKeyword) {
+      let open = kindAt(next + 1) === SyntaxKind.AsteriskToken ? next + 2 : next + 1
+      if (isName(open)) open += 1
+      return kindAt(open) === SyntaxKind.OpenParenToken ? inBraces(after(open)) : undefined
+    }
+    const arrow = kindAt(next) === SyntaxKind.OpenParenToken ? after(next) : next + 1
+    if (kindAt(arrow) === SyntaxKind.EqualsGreaterThanToken) return inBraces(arrow + 1) ?? [arrow + 1, endOfValue(arrow + 1)]
+    // A method. `async in (o)` and `async [k](1)` are values too, and a block can stand on the line below them.
+    const key = kindAt(next) === SyntaxKind.AsteriskToken ? next + 1 : next
+    const open = kindAt(key) === SyntaxKind.OpenBracketToken ? after(key) : isName(key) || isText(words[key]) || kindAt(key) === SyntaxKind.NumericLiteral ? key + 1 : -1
+    return kindAt(open) === SyntaxKind.OpenParenToken && words[after(open)]?.isFirst === false ? inBraces(after(open)) : undefined
+  }
+  // What stands before the body, as a computed name or a default, is read as anything else is.
+  const bodies = new Map(words.flatMap(({ kind }, i): readonly (readonly [number, number])[] => {
+    const body = kind === SyntaxKind.AsyncKeyword ? bodyOf(i) : undefined
+    return body === undefined ? [] : [body]
+  }))
+  for (let i = 0; i < words.length; i += 1) {
+    i = bodies.get(i) ?? i
+    if (kindAt(i) === SyntaxKind.AwaitKeyword && !isOnlyName(i)) return words[i]!.start
+  }
+  return undefined
+}
+
 function loadsIn(words: readonly Word[]): readonly Load[] {
   const isEs = isOfEs(words)
   const shown = words.flatMap((word, i): readonly Load[] => {
@@ -328,13 +476,14 @@ function loadsIn(words: readonly Word[]): readonly Load[] {
       const at = next?.kind === SyntaxKind.QuestionDotToken ? i + 2 : i + 1
       if (words[at]?.kind === SyntaxKind.OpenBracketToken && !(isText(words[at + 1]) && words[at + 2]?.kind === SyntaxKind.CloseBracketToken)) return hidden
     }
-    if (word.kind === SyntaxKind.FromKeyword) return isText(next) && !isMember ? [{ name: next!.text, start: word.start }] : []
+    if (word.kind === SyntaxKind.FromKeyword) return isText(next) && !isMember ? [{ name: next!.text, start: word.start, by: "static" }] : []
     if (word.kind === SyntaxKind.ImportKeyword) {
       if (isMember) return []
-      if (isText(next)) return [{ name: next!.text, start: word.start }]
+      if (isText(next)) return [{ name: next!.text, start: word.start, by: "static" }]
       // `import.meta`, and `import.defer(…)` beside it.
-      if (isDot(next)) return META.has(given?.text ?? "") ? [] : called(i + 3)
-      return next?.kind === SyntaxKind.OpenParenToken ? called(i + 1) : []
+      const later = (open: number): readonly Load[] => called(open).map((load) => ({ ...load, by: "later" }))
+      if (isDot(next)) return META.has(given?.text ?? "") ? [] : later(i + 3)
+      return next?.kind === SyntaxKind.OpenParenToken ? later(i + 1) : []
     }
     // `module["require"](…)`, and the word alone in a place where it can be a key of `module`.
     if (isText(word)) return LOADER.has(word.text) && before?.kind === SyntaxKind.OpenBracketToken && next?.kind === SyntaxKind.CloseBracketToken ? hidden : []
@@ -405,6 +554,9 @@ interface FileLoads {
   /** It can load what nobody sees: such a load, code that it makes of a text, or a file that is no JavaScript. */
   readonly isOpen: boolean
   readonly text: string
+  /** Each load that says what it loads, and each text that something is called with where the file makes a loader itself. */
+  readonly shown: readonly Load[]
+  readonly isEs: boolean
 }
 
 /** What the code behind an import loads of the project. */
@@ -458,8 +610,11 @@ class Outside {
   private readonly disk = new Disk()
   private readonly ask = filesOfNode(this.disk)
   private readonly packages = new Map<string, PackageOf>()
+  /** As `NodeNext`: by the ending and by `package.json`. */
+  private readonly kindOf = fileKinds(199)
   private readonly read = new Map<string, FileLoads>()
   private readonly back = new Map<string, LoadsBack>()
+  private readonly asked = new Map<string, RequiredOutside>()
   private readonly project: LoadedProject
 
   constructor(project: LoadedProject) {
@@ -501,6 +656,62 @@ class Outside {
     if (!isNamed && (from === undefined || this.isOwn(from))) return false
     if (files.length === 0 && isNamed && [...this.ownNames].some((own) => name === own || name.startsWith(`${own}/`))) return true
     return [...files, ...missing].some((path) => this.fileAt(path) === undefined && !isNoCode(path) && this.isOwn(path))
+  }
+
+  /** What code asks for by `require` behind an import of `name`, where that is an ES module: whatever such a module imports is asked for so too. `isRequired`: the import
+   * itself is part of such a request. An `import()` does not count, nor does a `require` in a function: that loading may fail is no reason to say that it does. */
+  required(importer: string, name: string, how: "require" | "import", isRequired: boolean, shown: (path: string) => string): RequiredOutside {
+    // Only what Node takes without options: another file may fail, but this one is not known to.
+    const { answer } = this.ask(importer, name, how)
+    if (answer.is !== "file" || this.fileAt(answer.path) !== undefined) return { files: [], isDeep: false }
+    const first = answer.path
+    const key = `${isRequired} ${first}`
+    const known = this.asked.get(key)
+    if (known !== undefined) return known
+    const files = new Map<string, { readonly path: string; readonly isOfEs: boolean }>()
+    const isFirstEs = isRequired && this.isEsModule(first)
+    const open = new Map([[key, { path: first, isRequired }]])
+    let waitsAt: string | undefined
+    /** Who loads whom, and where one of them asks by `require` for an ES module. */
+    const loads = new Map<string, string[]>()
+    const requires: { readonly from: string; readonly to: string; readonly start: number }[] = []
+    // A map grows while it is walked.
+    for (const { path, isRequired: isAsked } of open.values()) {
+      if (isNoCode(path)) continue
+      const isEs = this.isEsModule(path)
+      const { text, shown: asked } = this.loads(path)
+      const at = isEs && isAsked ? saidIn(path, text).waitsAt() : undefined
+      if (at !== undefined) {
+        waitsAt = `${shown(path)}:${placeIn(text, at)}`
+        break
+      }
+      loads.set(path, loads.get(path) ?? [])
+      for (const { name: next, by, start, isInFunction } of asked) {
+        const isImport = by === "static"
+        // The words of an import in a CommonJS file are none.
+        if (by === "later" || isInFunction || (isImport && !isEs)) continue
+        const found = this.ask(path, next!, isImport ? "import" : "require").answer
+        if (found.is !== "file") continue
+        const file = this.fileAt(found.path)
+        const isNextAsked = isAsked || !isImport
+        if (file === undefined) {
+          open.set(`${isNextAsked} ${found.path}`, { path: found.path, isRequired: isNextAsked })
+          loads.get(path)!.push(found.path)
+          if (!isImport && this.isEsModule(found.path)) requires.push({ from: path, to: found.path, start })
+        } else if (isNextAsked) files.set(`${isImport} ${found.path}`, { path: file.fileName.toLowerCase(), isOfEs: isImport })
+      }
+    }
+    const group = new Map(waitsAt !== undefined || requires.length === 0 ? [] : stronglyConnected(loads.keys(), (path) => loads.get(path) ?? []).flatMap((members, i) => members.map((path) => [path, i] as const)))
+    const cycle = requires.find(({ from, to }) => group.has(from) && group.get(from) === group.get(to))
+    const found = { files: [...files.values()], isDeep: !isFirstEs, ...(waitsAt === undefined ? {} : { waitsAt }), ...(cycle === undefined ? {} : { cycleAt: `${shown(cycle.from)}:${placeIn(this.loads(cycle.from).text, cycle.start)}` }) }
+    this.asked.set(key, found)
+    return found
+  }
+
+  /** By its ending, by the `type` of its package, or by a statement that only an ES module can have. */
+  private isEsModule(path: string): boolean {
+    if (isNoCode(path) || /\.cjs$/i.test(path)) return false
+    return this.kindOf({ fileName: path } as SourceFile) === "es" || this.loads(path).isEs
   }
 
   private isOwn(path: string): boolean {
@@ -553,7 +764,7 @@ class Outside {
         }
       }
     }
-    const found = { others, own, hidden, isOpen: isOpen || hidden !== undefined, text }
+    const found = { others, own, hidden, isOpen: isOpen || hidden !== undefined, text, shown: [...said.loads.filter(({ name }) => name !== undefined), ...(hidden === undefined ? [] : said.given)], isEs: said.isEs }
     this.read.set(path, found)
     return found
   }
@@ -597,6 +808,12 @@ function outsideOf(project: LoadedProject): Outside {
 
 /** What the code behind an import of `name` in the file `importer` loads of the project (T-P6-847). */
 export const loadsBackOf = (project: LoadedProject) => (importer: string, name: string): LoadsBack => outsideOf(project).loadsBack(importer, name)
+
+/** For the rule on what a `require` of an ES module gives (T-P6-862). */
+export const requiredOf = (project: LoadedProject, repoRoot: string): AskOutside => {
+  const shown = pathsIn(repoRoot)
+  return (importer, name, how, isRequired) => outsideOf(project).required(importer, name, how, isRequired, shown)
+}
 
 /** Whether some import leads to code that can load what nobody sees: then the order in which the files run rests on that it does not. */
 export const canLoadUnseen = (project: LoadedProject): boolean => {

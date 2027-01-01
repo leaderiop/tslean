@@ -13,6 +13,7 @@ import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, namesDebugger, OPENS_DEBUGGER, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { exportsUse, filesAskedFor, type ExportsPlace, type ExportsUse } from "./exports-object.ts"
 import { earlyReads, filesThatNeverLoad, type EarlyRead, type LoadedProgram } from "./load-order.ts"
+import type { WrongRequire } from "./required-modules.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf, within } from "./syntax-shape.ts"
 import { inertEvalCall } from "./written-names.ts"
@@ -354,6 +355,7 @@ export interface ModuleInitInputs {
   readonly loading?: readonly Node[]
   /** What code that is not of the program loads of it, and which files can load what nobody sees, if that is taken as loaded (`load-order.ts`, T-P6-847). */
   readonly loadsBack?: LoadedProgram<Unit>["loadsBack"]
+  readonly required?: LoadedProgram<Unit>["required"]
   readonly unseen?: ReadonlySet<string> | undefined
 }
 
@@ -413,20 +415,45 @@ export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlyS
 export const loaderAt = (inputs: ModuleInitInputs): Node | undefined => new ModuleInitAnalysis(inputs).loaderAt()
 
 /** The declarations of the files whose loading surely ends with an error (T-P6-640, T-P6-847): none of them has a value in Node, or can be called when it is over. */
-function neverLoaded({ adapter, program, sourceFiles, repoRoot, loadsBack, wiring = NO_WIRING }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
+function neverLoaded({ adapter, program, sourceFiles, repoRoot, loadsBack, required, wiring = NO_WIRING }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
-  const never = new Map([...filesThatNeverLoad({ adapter, options: program.getCompilerOptions(), files, unitsOf: () => [], unitOf: () => undefined, loadsBack })].map(([key, end]) => [relPath(repoRoot, files.get(key)!.fileName), end] as const))
+  const never = new Map([...filesThatNeverLoad({ adapter, options: program.getCompilerOptions(), files, unitsOf: () => [], unitOf: () => undefined, loadsBack, required })].map(([key, end]) => [relPath(repoRoot, files.get(key)!.fileName), end] as const))
   if (never.size === 0) return []
   return [...present, ...wiring.decls].flatMap((decl): readonly ModuleInitRefusal[] => {
     const end = never.get(idModule(decl) ?? "")
     if (end === undefined) return []
-    const { at, name, isUnknown } = end
-    const place = spanOf(at, at.getSourceFile() as SourceFile, repoRoot)
-    const where = `(${place.file}:${place.line}:${place.column})`
+    const placeAt = (node: Node): string => {
+      const { file, line, column } = spanOf(node, node.getSourceFile() as SourceFile, repoRoot)
+      return `(${file}:${line}:${column})`
+    }
+    const where = placeAt(end.at)
+    if (end.by !== undefined) return [{ decl: decl as DeclId, code: "TSL-E242", message: saidOf(end, where, end.other === undefined ? "" : typeof end.other === "string" ? `(${end.other})` : placeAt(end.other), `so ${idName(decl)} of ${idModule(decl)} is not what its text says`) }]
+    const { name, isUnknown } = end
     if (isUnknown) return [{ decl: decl as DeclId, code: "TSL-E242", message: `the checker has no answer about the code at module level ${where}, so nobody can say whether ${idModule(decl)} ever loads and ${idName(decl)} is there` }]
     const what = name === undefined ? `the \`throw\` ${where}, which runs whenever the module is loaded,` : `\`${name}\` is read before it has its value ${where}, whichever module is loaded first. This`
     return [{ decl: decl as DeclId, code: "TSL-E242", message: `${what} always ends the loading of ${idModule(decl)}, so ${idName(decl)} is never there for anybody` }]
   })
+}
+
+/** Why what a `require` of an ES module gives is not what its text says, and what can be done. */
+function saidOf({ by, name, isDeep }: WrongRequire, where: string, other: string, so: string): string {
+  const asked = `\`require\` of the ES module ${JSON.stringify(name)} ${where}`
+  if (isDeep === true) {
+    const why = by === "waits" ? `an \`await\` runs while that module loads ${other}, and Node waits in no \`require\`` : `that module loads the ${other === "" ? "importing file" : `file that asks for it ${other}`}, and Node refuses such a cycle`
+    return `the import of ${JSON.stringify(name)} ${where} fails, for the code behind it asks by \`require\` for an ES module, and ${why}: the file never loads, ${so}. Load that package by an \`import()\` in a function, or take another release of it`
+  }
+  switch (by) {
+    case "waits":
+      return `${asked} always fails, for an \`await\` runs while that module loads ${other}, and Node waits in no \`require\`: the file never loads, ${so}. Ask for it with an \`import\` in an ES module`
+    case "cycle":
+      return `${asked} fails, for that module loads the importing file, and Node refuses such a cycle: the file never loads, ${so}. Make both files ES modules`
+    case "module.exports":
+      return `${asked} gives the value that it exports as "module.exports" ${other}, and none of its other exports, ${so}. Ask for it with an \`import\` in an ES module`
+    case "perhaps module.exports":
+      return `${asked} can give another value than its exports: it hands on all names of code that can be a CommonJS file ${other}, and in Node 23 and later "module.exports" is one of them, ${so}. Name what it hands on`
+    case "__esModule":
+      return `${asked} has no mark of an ES module, for it exports \`__esModule\` itself ${other}, so a default import and \`import * as\` get another value, ${so}. Export no such name`
+  }
 }
 
 function judgeState(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitJudgement {

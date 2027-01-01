@@ -18,6 +18,9 @@ const codeIn = (folder: string): readonly string[] =>
 /** The text of the table, a line for each file. */
 export function tableOfEffect(): string {
   const texts = codeIn(path.join(realpathSync(path.join(REPO, "node_modules/effect")), "dist"))
-  const lines = texts.map((text) => `${JSON.stringify(digestOf(text))}: ${JSON.stringify(saysOf(text))}`)
+  const lines = texts.map((text) => {
+    const said = saysOf(text)
+    return `${JSON.stringify(digestOf(text))}: ${JSON.stringify({ ...said, waitsAt: said.waitsAt() })}`
+  })
   return `{\n${[...new Set(lines)].sort().join(",\n")}\n}\n`
 }

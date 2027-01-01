@@ -5,6 +5,7 @@ import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { comesAfter, SureEnds, unitsAt, type SureEnd } from "./failing-load.ts"
 import { fileKinds } from "./file-kind.ts"
 import { isOfNode } from "./node-modules.ts"
+import { wrongRequires, type AskOutside, type StaticImport, type WrongRequire } from "./required-modules.ts"
 import { isWrapper, same } from "./syntax-shape.ts"
 
 /**
@@ -54,6 +55,7 @@ export interface LoadedProgram<U extends LoadedUnit> {
   readonly keepsIn?: (unit: U) => ((call: Node) => boolean) | undefined
   /** What the code behind an import that leads out of the program loads of it, by path in lower case, and whether it can load what nobody sees. */
   readonly loadsBack?: ((importer: string, name: string) => { readonly files: readonly string[]; readonly isOpen: boolean }) | undefined
+  readonly required?: AskOutside | undefined
   /** Code that can load what nobody sees is taken to load each file of the program: what is read too early then rests on that it does not. These files of the program,
    * by path in lower case, have such code themselves, a text that is run for one; `loadsBack` says it of the code behind an import. */
   readonly unseen?: ReadonlySet<string> | undefined
@@ -92,6 +94,9 @@ export const isType = (node: Node): boolean =>
 /** Code that runs when somebody calls it. The static block of a class runs with the class. */
 const FUNCTIONS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.FunctionDeclaration, SyntaxKind.FunctionExpression, SyntaxKind.ArrowFunction, SyntaxKind.MethodDeclaration, SyntaxKind.Constructor, SyntaxKind.GetAccessor, SyntaxKind.SetAccessor])
 const isDeferred = (node: Node): boolean => FUNCTIONS.has(node.kind) || (node.kind === SyntaxKind.PropertyDeclaration && !has(node, SyntaxKind.StaticKeyword))
+/** What runs where a member is made: its name, where that is computed, and what decorates it or a parameter of it. */
+const runsWithMember = (member: Node): readonly Node[] =>
+  children(member).flatMap((part) => (part.kind === SyntaxKind.ComputedPropertyName || part.kind === SyntaxKind.Decorator ? [part] : part.kind === SyntaxKind.Parameter ? children(part).filter(({ kind }) => kind === SyntaxKind.Decorator) : []))
 /** A member that can run without a call that the source shows: `o.size`, `${o}`. */
 const holdsMethod = (node: Node): boolean => node.kind === SyntaxKind.GetAccessor || node.kind === SyntaxKind.MethodDeclaration || children(node).some(holdsMethod)
 
@@ -139,6 +144,10 @@ interface Imports {
   readonly waits: boolean
   /** It loads code that nobody read: of a package, or what no file was found for. */
   readonly isUnread: boolean
+  /** Each import that stands in its text and that the compiler keeps. */
+  readonly statics: readonly StaticImport[]
+  /** The first `await` that runs while it is loaded. */
+  readonly waitsAt: Node | undefined
 }
 
 interface ImportView {
@@ -232,7 +241,7 @@ export function loadOrder<U extends LoadedUnit>(program: LoadedProgram<U>): Load
 const importsOfAll = <U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, Imports> => new Map([...program.files].map(([key, file]) => [key, importsOf(program, file)] as const))
 
 /** Why a file never loads: the place where its loading surely ends, or the one where the checker had no answer. */
-export type NeverLoads = SureEnd & { readonly isUnknown?: true }
+export type NeverLoads = (SureEnd & { readonly isUnknown?: true; readonly by?: undefined }) | (WrongRequire & { readonly isUnknown?: undefined })
 
 /** The files whose loading surely ends with an error (T-P6-640, T-P6-847): by their own code, in whatever order the program is loaded, by a file that they
  * surely load, or in a cycle whose files fail whichever of them is loaded first. */
@@ -276,6 +285,9 @@ export function filesThatNeverLoad<U extends LoadedUnit>(program: LoadedProgram<
     }
     if (failing.length === cycle.length) cycle.forEach((key, at) => never.set(key, failing[at]!))
   }
+  const wrong = wrongRequires({ files, kindOf, importsOf: (path) => imports.get(path)!.statics, loadsOf: (path) => imports.get(path)!.loads.flatMap(({ path: next, at }) => (at === -1 ? [] : [next])), waitsAt: (path) => imports.get(path)!.waitsAt, isOfNode, outside: program.required })
+  // An import runs before the lines of its file.
+  for (const [key, found] of wrong) never.set(key, found)
   if (never.size === 0) return never
   const loaders = new Map<string, string[]>()
   for (const [key, { loads }] of imports) for (const { path, isCertain } of loads) if (isCertain) loaders.set(path, [...(loaders.get(path) ?? []), key])
@@ -326,6 +338,9 @@ function runOrder(entry: string, loads: (key: string) => readonly string[]): str
   return order
 }
 
+const DEFAULT: ReadonlySet<string> = new Set(["default"])
+const isDefault = (name: string): boolean => DEFAULT.has(name)
+
 /** What the file loads while it runs. An import that only types need is none, unless the project keeps it. */
 function importsOf<U extends LoadedUnit>({ adapter, options, files, loadsBack, unseen }: LoadedProgram<U>, file: SourceFile): Imports {
   const loads: Load[] = []
@@ -348,6 +363,10 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files, loadsBack, u
   let isReplaced = false
   let isUnread = false
   let lastAt = -1
+  const statics: StaticImport[] = []
+  const asks = (at: Node, found: Load | undefined, takes: StaticImport["takes"], isRequire = false): void => {
+    statics.push({ ...(found === undefined || found.path === ANY ? {} : { path: found.path }), name: textOf(at) ?? "", at, takes, isRequire })
+  }
   const load = (specifier: Node, at: number, isCertain: boolean): Load | undefined => {
     lastAt = Math.max(lastAt, at)
     try {
@@ -389,6 +408,7 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files, loadsBack, u
       const taken = [...(clause?.name === undefined ? [] : [clause]), ...(bindings === undefined ? [] : (bindings.elements ?? [bindings]))].filter((node) => (node as unknown as ImportView).isTypeOnly !== true)
       if (clause !== undefined && !isKept && !isAnyUsed && !taken.some((node) => usesOf(node).length > 0)) continue
       const found = load(moduleSpecifier!, at, clause === undefined || isKept || taken.some((node) => usesOf(node).some((use) => isValueOf(adapter, node, use))))
+      asks(moduleSpecifier!, found, taken.length === 0 ? "nothing" : taken.some((node) => node === clause || node === bindings || isDefault(originalOf(node))) ? "whole" : "names")
       if (found === undefined) for (const node of taken) outside.set(textOf(nameOf(node))!, at)
       else for (const node of taken) names.set(textOf(nameOf(node))!, { ...found, ...(node === bindings ? {} : { name: node === clause ? "default" : originalOf(node) }) })
     } else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) {
@@ -398,12 +418,14 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files, loadsBack, u
         continue
       }
       const found = load(moduleReference.expression!, at, isKept || usesOf(statement).some((use) => isValueOf(adapter, statement, use)))
+      asks(moduleReference.expression!, found, "names", true)
       if (found === undefined) outside.set(textOf(nameOf(statement))!, at)
       else names.set(textOf(nameOf(statement))!, found)
     } else if (statement.kind === SyntaxKind.ExportDeclaration && moduleSpecifier !== undefined) {
       const elements = exportClause?.elements
       if (!isKept && elements !== undefined && !elements.some((element) => (element as unknown as ImportView).isTypeOnly !== true && !namesOnlyType(adapter, element))) continue
       const found = load(moduleSpecifier, at, isKept || elements === undefined || elements.some((element) => (element as unknown as ImportView).isTypeOnly !== true && isValue(declarationsAt(adapter, nameOf(element)!))))
+      asks(moduleSpecifier, found, exportClause !== undefined && (elements === undefined || elements.some((element) => isDefault(originalOf(element)))) ? "whole" : "names")
       if (found === undefined) pushAll(fromOutside, exportClause === undefined ? [{ at }] : (elements ?? [exportClause]).map((node) => ({ name: textOf(nameOf(node))!, at })))
       if (found !== undefined && exportClause === undefined) stars.push(found)
       // `export * as inner from` has one name, for the whole module.
@@ -429,18 +451,19 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files, loadsBack, u
     const at = outside.get(local)
     if (at !== undefined) fromOutside.push({ name, at })
   }
-  const { asked, waits } = requiresOf(file)
+  const { asked, waitsAt } = requiresOf(file)
   for (const { argument, at } of asked) {
     // The checker resolves no name in a `require` (T-P6-539).
     const name = textOf(argument)
     const asks = name === undefined ? [...files.values()] : /^[./]/.test(name) ? filesNamed(files, resolve(dirname(file.fileName), name)) : []
     pushAll(loads, asks.map((asked) => ({ path: keyOf(asked), at, isCertain: false })))
     if (name !== undefined && asks.length === 0 && !isOfNode(name)) bringBack(name, argument!, at)
+    if (name !== undefined && at !== -1) pushAll(statics, (asks.length === 0 ? [undefined] : asks).map((found) => ({ ...(found === undefined ? {} : { path: keyOf(found) }), name, at: argument!, takes: "whole", isRequire: true })))
   }
   if (unseen?.has(keyOf(file)) === true) pushAll(loads, [...files.keys()].map((path) => ({ path, at: 0, isCertain: false })))
   if (writesExports(adapter, file)) isReplaced = true
   const copiesUntil = copies.reduce((last, { by, alias }) => (alias === undefined ? last : Math.max(last, by.pos)), -1)
-  return { loads, lastAt, copiesUntil, names, handed, stars, fromOutside, isReplaced, waits: waits || isUnread, isUnread }
+  return { loads, lastAt, copiesUntil, names, handed, stars, fromOutside, isReplaced, waits: waitsAt !== undefined || isUnread, isUnread, statics, waitsAt }
 }
 
 /** `["A", "b", "c"]` of `A.b.c`, in an `import x = A.b.c` or an `export default A.b.c`; none of any other code. */
@@ -691,22 +714,24 @@ function firstOf(node: Node): Node {
 
 /** The names that `require` asks for, wherever it is called, and whether the file waits (`await` outside a function). `import()` is no
  * such load: the file it asks for runs after this one, or waits for it. */
-function requiresOf(file: SourceFile): { readonly asked: readonly { readonly argument: Node | undefined; readonly at: number }[]; readonly waits: boolean } {
+function requiresOf(file: SourceFile): { readonly asked: readonly { readonly argument: Node | undefined; readonly at: number }[]; readonly waitsAt: Node | undefined } {
   const asked: { readonly argument: Node | undefined; readonly at: number }[] = []
-  let waits = false
-  if (!/\bawait\b|\brequire\b|\\/.test((file as unknown as { readonly text?: string }).text ?? "")) return { asked, waits }
+  let waitsAt: Node | undefined
+  if (!/\bawait\b|\brequire\b|\\/.test((file as unknown as { readonly text?: string }).text ?? "")) return { asked, waitsAt }
   const queue = children(file).map((node) => ({ node, isLater: false }))
+  // From the last node to the first, so the first `await` stays.
   for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
     const { node } = at
-    const isLater = at.isLater || isDeferred(node)
-    if (!isLater && (node.kind === SyntaxKind.AwaitExpression || (node as unknown as { readonly awaitModifier?: Node }).awaitModifier !== undefined)) waits = true
+    const { isLater } = at
+    if (!isLater && (node.kind === SyntaxKind.AwaitExpression || (node.kind === SyntaxKind.VariableDeclarationList && bindingKind(node) === "awaitUsing") || (node as unknown as { readonly awaitModifier?: Node }).awaitModifier !== undefined)) waitsAt = node
     if (node.kind === SyntaxKind.CallExpression) {
       const { expression, arguments: args } = node as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
       if (textOf(innerOf(expression)) === "require") asked.push({ argument: args[0], at: isLater ? -1 : node.pos })
     }
-    pushAll(queue, children(node).map((child) => ({ node: child, isLater })))
+    pushAll(queue, children(node).map((child) => ({ node: child, isLater: isLater || isDeferred(node) })))
+    if (!isLater && isDeferred(node)) pushAll(queue, runsWithMember(node).map((child) => ({ node: child, isLater })))
   }
-  return { asked, waits }
+  return { asked, waitsAt }
 }
 
 /** The code that runs while one unit loads. */
@@ -757,8 +782,7 @@ class Loading<U extends LoadedUnit> {
       const { node } = at
       if (isType(node)) continue
       if (!at.runsAll && isDeferred(node)) {
-        // Only its name runs, where it is computed, and what decorates it.
-        pushAll(queue, children(node).filter(({ kind }) => kind === SyntaxKind.ComputedPropertyName || kind === SyntaxKind.Decorator).map((child) => ({ node: child, runsAll: false })))
+        pushAll(queue, runsWithMember(node).map((child) => ({ node: child, runsAll: false })))
         continue
       }
       if (node.kind === SyntaxKind.Identifier) {

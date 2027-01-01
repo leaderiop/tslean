@@ -408,20 +408,29 @@ describe("whether a file of the cycle is an ES module takes the entry away only 
     ["it says CommonJS", files, NODE, '{ "type": "commonjs" }', true],
     ["it says nothing", files, NODE, "{}", true],
     ["it says what Node does not know", files, NODE, '{ "type": "modul" }', true],
-    ["it cannot be read", files, NODE, "{", true],
     ["one that stands nearer says CommonJS", { ...files, ...nested, "in/package.json": "{}" }, NODE, '{ "type": "module" }', true],
     ["the one above says so", { ...files, ...nested }, NODE, '{ "type": "module" }', false],
     ["the ending says so", mts, NODE, "{}", false],
     ["the ending says CommonJS, whatever the package.json says", withEnding(".cts"), NODE, '{ "type": "module" }', true],
     ["TypeScript does not read the package.json", files, KINDS.es[0], '{ "type": "module" }', true],
     ["TypeScript writes CommonJS, whatever the ending says", mts, KINDS.commonjs[0], "{}", true],
-    ["one file of the two is none", { ...mts, "a.mts": mts["a.mts"]!.replace("b.mts", "b.ts"), "b.ts": mts["b.mts"]! }, NODE, "{}", true],
     ["TypeScript writes CommonJS, whatever the package.json says", files, KINDS.commonjs[0], '{ "type": "module" }', true],
   ] as const)("%s", async (_, program, options, manifest, isHeld) => {
     const { entries, extracted } = await judged(write(program, options, manifest))
     const g = ["in/a.ts#g", "a.mts#g", "a.cts#g", "a.ts#g"].find((name) => extracted.includes(name))
     expect(g).toBeDefined()
     expect(Object.hasOwn(entries, g!)).toBe(isHeld)
+  })
+  // Node refuses a cycle with a `require` of an ES module (T-P6-862), and every file below a `package.json` that it cannot read.
+  it.each([
+    ["one file of the two is none", { ...mts, "a.mts": mts["a.mts"]!.replace("b.mts", "b.ts"), "b.ts": mts["b.mts"]! }, "{}", "a.mjs", "ERR_REQUIRE_CYCLE_MODULE"],
+    ["the package.json cannot be read", files, "{", "a.js", "ERR_INVALID_PACKAGE_CONFIG"],
+  ] as const)("%s: no file loads, and the function is refused", async (_, program, manifest, main, says) => {
+    const dir = write(program, { ...NODE, rewriteRelativeImportExtensions: true }, manifest)
+    outputOf(process.execPath, [resolve("node_modules/typescript/bin/tsc"), "-p", dir])
+    writeFileSync(join(dir, "run.mjs"), `console.log(await import("./out/${main}").then(() => "loads", (error) => error.code))\n`)
+    expect(outputOf(process.execPath, [join(dir, "run.mjs")]).trim()).toBe(says)
+    expect((await judged(dir)).refused.filter((name) => name.endsWith("#g"))).toHaveLength(1)
   })
 })
 

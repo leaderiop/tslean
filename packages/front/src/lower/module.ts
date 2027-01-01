@@ -31,7 +31,7 @@ import { SELF_ID, unbuiltFields, widerRecordClassValue, withClassReceiver, withO
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
-import { loadsBackOf } from "./loads-the-project.ts"
+import { loadsBackOf, requiredOf } from "./loads-the-project.ts"
 import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { isAmbientStatement, isInstantiatedNamespace, loaderAt, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs } from "./module-init.ts"
@@ -683,7 +683,7 @@ function moduleInitInputs(program: TsirProgram, project: LoadedProject, outcomes
   // by its members' rows: with its own row too, the body of each extracted member would be code the model does not run. A
   // statement left without a row (a class refused whole, an enum) is such code.
   const ofCode = outcomes.filter((outcome) => outcome.status !== "refused" || !outcome.decl.startsWith("t:"))
-  return { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode, loadsBack: loadsBackOf(project), wiring: { decls: wiringOf(outcomes), keeps: (call) => keepsItsArguments(project.adapter, call) }, absent: namesThatCanBeAbsent(program) }
+  return { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode, loadsBack: loadsBackOf(project), required: requiredOf(project, repoRoot), wiring: { decls: wiringOf(outcomes), keeps: (call) => keepsItsArguments(project.adapter, call) }, absent: namesThatCanBeAbsent(program) }
 }
 
 const wiringOf = (outcomes: readonly DeclarationOutcome[]): ReadonlySet<string> => new Set(outcomes.filter(({ decl, status }) => status === "typeOnly" && decl.startsWith("v:")).map(({ decl }) => decl))
