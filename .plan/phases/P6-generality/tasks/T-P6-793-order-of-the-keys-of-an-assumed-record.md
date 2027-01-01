@@ -21,6 +21,7 @@ touches:
   - "spec/behaviors/007-p5-library-adapters.md"
   - "spec/invariants.md"
   - "spec/traceability.md"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
