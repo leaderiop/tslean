@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
-import { withProject } from "../src/project.ts"
+import { realPaths, withProject } from "../src/project.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-548 (ADR-EL-006): Node goes by the real path of a file, and the checker by the path that was written. */
@@ -108,4 +108,13 @@ describe("what Node has twice, or the program once, is accepted", () => {
     expect(errorsOf(join(root, "self"))).toEqual([])
     expect(errorsOf(root, "self/tsconfig.json")).toEqual([])
   })
+})
+
+it("the real path of a file is the one of `realpathSync`, also for a path that ends in a slash or goes up from a link (T-P6-851)", () => {
+  const root = projectOf({ "a.ts": "", "far/away/b.ts": "" }, { "file.ts": "a.ts", "again.ts": "file.ts", folder: "far/away", dead: "gone.ts" })
+  const realPath = realPaths()
+  const names = ["a.ts", "a.ts/", "./a.ts", "file.ts", "file.ts/", "again.ts", "folder", "folder/", "folder/b.ts", "folder/b.ts/", "folder/../a.ts", "folder//b.ts", "far/away/../away/b.ts", ""]
+  const paths = names.map((name) => `${root}/${name}`)
+  expect(paths.map(realPath)).toEqual(paths.map((path) => realpathSync(path)))
+  for (const name of ["gone.ts", "dead", "gone/b.ts"]) expect(realPath(`${root}/${name}`), "what is not there keeps its name").toBe(`${root}/${name}`)
 })
