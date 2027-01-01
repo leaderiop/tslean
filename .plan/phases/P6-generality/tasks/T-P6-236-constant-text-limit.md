@@ -12,6 +12,7 @@ depends_on: [T-P6-222, T-P6-227, T-P6-234, T-P6-362]
 human_gate: null
 touches:
   - "packages/translate/src/model-run/costs.ts"
+  - "packages/translate/test/fixtures/literal-of-many-elements/**"
   - "packages/translate/src/print.ts"
   - "packages/translate/src/model-run/stops.ts"
   - "packages/translate/src/model-run/calls.ts"
