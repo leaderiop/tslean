@@ -118,6 +118,40 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(trace("test -e chain/none; ls chain/../a").looks, "each link at its own place").toEqual(expect.arrayContaining(["chain", "b/folder", "a/none"]))
   })
 
+  it.each<readonly [string, string, readonly string[], readonly string[]]>([
+    ["a file that is not there", "ln -s $PWD/a/none $OWN/l", ["l"], ["a/none"]],
+    ["a file that is not there, by a way from the link", "ln -s ../tree/a/none $OWN/l", ["l"], ["a/none"]],
+    ["another link, that leads to a file", "ln -s $PWD/a/link $OWN/l", ["l"], ["a/link", "b/three.txt"]],
+    ["another link, that leads nowhere", "ln -s $PWD/a/broken $OWN/l", ["l"], ["a/broken", "b/none"]],
+    ["a folder that is not there", "ln -s $PWD/none $OWN/l", ["l/x", "l/x/y"], ["none"]],
+    ["a folder in a folder that is not there, which has to come first", "ln -s $PWD/none/deep $OWN/l; ln -s l $OWN/to", ["to/x"], ["none"]],
+  ])("a link that the run made, to %s: all that is in the repository on that way is asked about (T-P6-864)", (_, make, names, expected) => {
+    symlinkSync("../b/three.txt", path.join(root, "a/link"))
+    symlinkSync("../b/none", path.join(root, "a/broken"))
+    for (const ask of ["cat", "test -e", "ls -L"]) for (const name of names) {
+      const { looks, seen } = trace(`${make}; ${ask} "$OWN/${name}"`)
+      expect(looks, `${ask} ${name}`).toEqual(expect.arrayContaining([...expected]))
+      // What was not there and is there at the end came during the run.
+      for (const file of expected.filter((file) => file.includes("none"))) expect([...(seen.get(file) ?? [])], `${ask} ${name}`).toEqual([false])
+    }
+  })
+
+  it("a link into `/proc/self` is not followed: there that is the recorder, whose open files the program never named (T-P6-864)", () => {
+    for (const name of ["a/of-the-recorder", "a/removed-of-the-recorder"]) writeFileSync(path.join(root, name), "x\n")
+    const log = path.join(dir, "log")
+    // The shell gives the recorder a file as number 9 and a removed one as number 8, and the program closes both at once.
+    runCommand("/bin/sh", ["-c", `exec 9< a/of-the-recorder 8< a/removed-of-the-recorder; rm a/removed-of-the-recorder; exec '${tracer}' '${log}' /bin/sh -c 'exec 9<&- 8<&-; ln -s /proc/self/fd/9 "$OWN/l"; for name in /dev/fd/9 /dev/fd/8 "$OWN/l"; do test -e $name; cat $name; done; true'`], { cwd: root, env: { PATH: "/usr/bin:/bin", OWN: dir } })
+    expect(readFileSync(log, "utf8").split("\0")).toEqual(expect.arrayContaining([path.join(dir, "l"), "/dev/fd"]))
+    expect(readLog(readFileSync(log), { root }).looks.filter((file) => file.includes("of-the-recorder"))).toEqual([])
+  })
+
+  it("what is asked about by a link to the current folder of the process takes the key, and the open file behind `/dev/stdin` does not (T-P6-864)", () => {
+    expect(trace('ln -s /proc/self/cwd "$OWN/here"; cd a; test -e "$OWN/here/one.txt"').none).toContain("whose place here is not known")
+    const { none, looks } = trace("cat /dev/stdin < a/one.txt; test -e /dev/stdin < a/two.txt; cat /dev/fd/8 8< b/three.txt")
+    expect(none).toBeNull()
+    expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "a/two.txt", "b/three.txt"]))
+  })
+
   it("a link in a folder of the run, removed again, does not hide what is behind it", () => {
     const { looks, lists } = trace(`ln -s ${root}/a "$OWN/l"; test -e "$OWN/l/nope.txt"; cat "$OWN/l/one.txt"; ls "$OWN/l/"; rm "$OWN/l"`)
     expect(looks).toEqual(expect.arrayContaining(["a/nope.txt", "a/one.txt"]))

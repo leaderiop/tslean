@@ -281,9 +281,9 @@ static void absolute(pid_t tid, const uint64_t *args, int dir, int path, char *t
 
 /*
  * `path` with the links in its folders followed, into `to`; where the whole of it leads into `end`, empty when that is the
- * same place. The part that does not exist stays as it is written.
+ * same place. The part that does not exist stays as it is written. Returns whether its folder is there.
  */
-static void find(const char *path, char *to, size_t size, char *end) {
+static int find(const char *path, char *to, size_t size, char *end) {
   char folder[PATH_MAX], real[PATH_MAX], name[PATH_MAX] = "";
   end[0] = 0;
   snprintf(folder, sizeof folder, "%s", path);
@@ -294,9 +294,9 @@ static void find(const char *path, char *to, size_t size, char *end) {
   if (strcmp(last, ".") == 0 || strcmp(last, "..") == 0 || length <= 1) {
     if (realpath(folder, real) == NULL) snprintf(to, size, "%s", folder);
     else snprintf(to, size, "%s", real);
-    return;
+    return 1;
   }
-  for (;;) {
+  for (int there = 1;; there = 0) {
     cut = strrchr(folder, '/');
     if (cut == NULL) break;
     char rest[PATH_MAX];
@@ -306,11 +306,12 @@ static void find(const char *path, char *to, size_t size, char *end) {
     if (realpath(folder, real) != NULL) {
       snprintf(to, size, "%s%s", strcmp(real, "/") == 0 ? "" : real, name);
       if (realpath(to, real) != NULL && strcmp(real, to) != 0) snprintf(end, PATH_MAX, "%s", real);
-      return;
+      return there;
     }
     if (folder[1] == 0) break;
   }
   snprintf(to, size, "%s", path);
+  return 0;
 }
 
 /* The records written so far, whole, in a table with open places. */
@@ -381,16 +382,27 @@ static void peer(pid_t tid, const uint64_t *args, int at, char *to, size_t size)
   else if (address.sun_family != AF_UNSPEC && address.sun_family != AF_NETLINK) snprintf(to, size, "family:%d", address.sun_family);
 }
 
-/* The links in the folders of a path are asked about too, each at its own place: turned elsewhere, the same path is another file. */
+/*
+ * The links in the folders of a path are asked about too, each at its own place: turned elsewhere, the same path is another file. So is what a link leads to and is
+ * not there, in the middle of the path or at its end: once it is, the same path finds it (T-P6-864).
+ */
 static void folder_links(const char *path, int depth) {
   char part[PATH_MAX + 64], place[PATH_MAX + 64], end[PATH_MAX];
   struct stat found;
   snprintf(part, sizeof part, "%s", path);
   for (char *cut = strchr(part + 1, '/'); cut != NULL; cut = strchr(cut + 1, '/')) {
     *cut = 0;
-    if (lstat(part, &found) != 0) return;
+    if (lstat(part, &found) != 0) {
+      int error = errno;
+      if (depth == 0) return;
+      find(part, place, sizeof place, end);
+      if (strncmp(place, "/proc/", 6) != 0) put('s', error, place, "");
+      return;
+    }
     if (S_ISLNK(found.st_mode)) {
       find(part, place, sizeof place, end);
+      /* `/proc/self` is this process here, and its open files are not those of the program. */
+      if (strncmp(place, "/proc/", 6) == 0) return;
       put('s', 0, place, "");
       /* It can lead to another link, or through one. */
       char target[PATH_MAX], next[2 * PATH_MAX + 128];
@@ -406,13 +418,40 @@ static void folder_links(const char *path, int depth) {
   }
 }
 
+/*
+ * Does the path lead through an open file, the current folder or the root of a process, by a link in `/proc`? By `/proc/self` that is this process here. The kernel says it
+ * with the error that it also has for links in a circle, and those `realpath` does not get through either.
+ */
+static int leads_through_a_process(const char *path) {
+  char real[PATH_MAX];
+  struct open_how how = {.flags = O_PATH | O_CLOEXEC, .resolve = RESOLVE_NO_MAGICLINKS};
+  int file = (int)syscall(SYS_openat2, AT_FDCWD, path, &how, sizeof how), error = errno;
+  if (file >= 0) close(file);
+  return file < 0 && error == ELOOP && (realpath(path, real) != NULL || errno != ELOOP);
+}
+
 /* A path of the traced program, in place; `end` as in `find`. */
 static void resolve(char *path, char *end) {
-  char found[PATH_MAX + 64];
+  char found[PATH_MAX + 64], whole[PATH_MAX + 64];
   /* `/proc/self` is another process here. */
   if (path[0] == 0 || strncmp(path, "/proc/", 6) == 0) return;
-  find(path, found, sizeof found, end);
-  if (strcmp(found, path) != 0) folder_links(path, 0);
+  int there = find(path, found, sizeof found, end);
+  struct stat last;
+  /* `end` says where a link at the end of the path leads, and neither what is on that way nor that nothing is there. With the slash it is a folder like the others. */
+  int leads = end[0] != 0 || (lstat(found, &last) == 0 && S_ISLNK(last.st_mode));
+  if (leads || !there || strcmp(found, path) != 0) {
+    snprintf(whole, sizeof whole, "%s%s", path, leads ? "/" : "");
+    folder_links(whole, 0);
+    if (leads_through_a_process(path)) {
+      /* The program has named its open file before, or had it from its start. What is behind such a folder cannot be told. */
+      end[0] = 0;
+      snprintf(whole, sizeof whole, "%s", path);
+      char *cut = strrchr(whole, '/');
+      if (cut != NULL && cut != whole) *cut = 0;
+      if (leads_through_a_process(whole)) put('v', 0, path, "lost");
+      return;
+    }
+  }
   snprintf(path, PATH_MAX + 64, "%s", found);
 }
 
