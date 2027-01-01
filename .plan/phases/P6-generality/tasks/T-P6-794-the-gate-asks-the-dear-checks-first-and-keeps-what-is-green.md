@@ -93,3 +93,7 @@ A place ends a round by hand once it knows that the repair touches a source of a
 - Base: main with T-P6-791.
 - Runs: on 7f98a642b, in a worktree that is a subvolume (T-P6-797): all quick checks exit 0; the 41 test files that name a changed file 2,230 passed; `check-gate-readers.mjs --any` exit 0; the row for an ended gate 6 times green alone. Two rows were red before that and are repaired: `tests/handed-over.test.ts` (the third `process.exit` of gate-together.mjs, which belongs to a signal, is on its list) and `tests/gate.test.ts` (an ended gate waited for the stress part that it had let go, and Node left with 13).
 - Next: review. PROTOCOL §9.2 describes this on main already (f754ed6cb).
+
+### 2027-01-01T00:10Z · a091-successor-2 · review → review (two points of ab8aa09ce4c03d8c2)
+- Did: a row that asks what ran while checks still run uses `soFar` of `tests/support/gate-world.ts`, which takes no line away; with `ran` a line could be lost, and the row waited its minute. A row in `tests/heavy-queue.test.ts`: a tree that changes no task is no prepared round.
+- Runs on d4e58a53f: the two rows 12 times in a row green; the new row is red without `tasks.length > 0`; the 13 test files that use the helper or hold the lists 477 passed; the typecheck of the tests and the lint of the plan green.
