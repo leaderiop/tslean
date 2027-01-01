@@ -165,7 +165,8 @@ it("two constants that are each other's value, in two modules, are refused, for 
     writeFileSync(join(dir, "a.ts"), 'import { b } from "./b.ts"\nexport const a: (n: number) => number = b\nexport function use(): readonly number[] { return [1].map(a) }\n')
     writeFileSync(join(dir, "b.ts"), 'import { a } from "./a.ts"\nexport const b: (n: number) => number = a\n')
     const { outcomes, program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
-    expect(outcomes.map((o) => [o.decl.replace(/^.*#/, ""), o.codes])).toEqual([["a", ["TSL-E249"]], ["use", ["TSL-E309"]], ["b", ["TSL-E249"]]])
+    // Neither module ever loads (T-P6-847), which `a` and `b` are told besides. `use` was refused before that.
+    expect(outcomes.map((o) => [o.decl.replace(/^.*#/, ""), o.codes])).toEqual([["a", ["TSL-E242", "TSL-E249"]], ["use", ["TSL-E309"]], ["b", ["TSL-E242", "TSL-E249"]]])
     expect([...translate(program.modules).declarations.values()]).toEqual([])
   } finally {
     rmSync(dir, { recursive: true, force: true })

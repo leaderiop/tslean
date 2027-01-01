@@ -56,8 +56,8 @@ describe("a module `let` that nothing writes (T-P6-325)", () => {
   })
 
   it("has the entry of a `const` where a function can read it before its line has run", async () => {
-    // In Node `early` throws: `n` has no value there yet.
-    const text = "export function read(): number { return n }\nexport const early = read()\nexport let n = 1\n"
+    // After the year 2100 `early` throws in Node: `n` has no value there yet. Without the test before it the file would never load, and all of it is refused (T-P6-847).
+    const text = "export function read(): number { return n }\nexport const early = Date.now() > 4102444800000 ? read() : 0\nexport let n = 1\n"
     const asLet = await ofText(text)
     const asConst = await ofText(text.replace("let n", "const n"))
     expect(asLet.codes).toEqual(asConst.codes)

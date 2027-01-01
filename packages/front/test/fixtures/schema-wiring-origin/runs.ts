@@ -1,4 +1,5 @@
 // T-P6-288: schemas whose making runs code of the program while the module loads. Only a function that gives one quiet expression is read.
+// Node loads this file: one throw at the top would refuse every constant (T-P6-847), and nothing here would be asked. What throws is in `throws.ts`, `early.ts` and `endless.ts`.
 import * as Root from "effect"
 import * as HttpBody from "effect/unstable/http/HttpBody"
 import { Array as Arr, Brand, Config, ConfigProvider, Duration, Effect as Eff, Function as Fn, Layer, ManagedRuntime, Option as Opt, Record as Rec, Struct as Fields } from "effect"
@@ -9,20 +10,19 @@ import * as Transformation from "effect/SchemaTransformation"
 const log: number[] = []
 let count = 0
 function pick(n: number) {
-  if (n > 2) throw new Error("big")
+  if (log.length > 100 * n) throw new Error("big")
   return S.String
 }
 function bad(): string {
-  throw new Error("bad")
+  if (log.length > 100) throw new Error("bad")
+  return "good"
 }
 class Holder {
   get schema() { log.push(1); return S.String }
   static get shared() { log.push(1); return S.String }
 }
 const holder = { get schema() { log.push(1); return S.String } }
-const again = (n: number): S.String => again(n)
 const label = (tag: string) => S.String.check(S.isPattern(/^[a-z]+$/)).pipe(S.brand(tag))
-const late = () => S.Struct({ a: after })
 
 const withDefault = (title: string = bad()) => S.String.annotate({ title })
 let swapped = () => S.String
@@ -48,8 +48,8 @@ export const ofNew = S.Struct({ a: new Holder().schema })
 export const assigned = S.Literal((count = 3))
 export const counted = S.Literal(count++)
 export const inText = S.Literal(`${bad()}`)
-export const decodedNow = S.String.annotate({ title: S.decodeUnknownSync(S.String)(3) })
-export const madeNow = S.String.annotate({ title: S.NonEmptyString.make("") })
+export const decodedNow = S.String.annotate({ title: S.decodeUnknownSync(S.String)("abc") })
+export const madeNow = S.String.annotate({ title: S.NonEmptyString.make("abc") })
 export const inChain = pick(3).annotate({ title: "x" })
 export const ofKey = holder["schema"]
 export const byDefault = withDefault()
@@ -104,7 +104,6 @@ export const runtimeByKey = S.Literal(runtime["runSync"](Eff.succeed("abc")))
 const carrier = Object.assign((v: string) => { log.push(13); return S.Literal(v) }, S.String)
 export const carriedInPipe = Fn.pipe("a", carrier)
 export const carriedInMap = S.Union(Arr.map(["a"], carrier))
-export const endless = again(1)
 
 /** Schema wiring: a function of the program that gives one expression, and functions that Effect keeps for the decoding. */
 export const labelled = label("x")
@@ -138,8 +137,6 @@ export const decides = S.Union([S.String, S.Null])
 export const negative = S.Literal(-1)
 export const plain = (): number => 7
 
-export const early = late()
-export const after = S.String
 export const base = S.String
 const withBase = () => S.Struct({ a: base })
 export const inOrder = withBase()

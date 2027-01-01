@@ -39,13 +39,22 @@ describe("a constant that holds a schema of Effect is schema wiring (T-P6-288)",
     const refused = [
       "throwing", "comma", "called", "inAnnotation", "inField", "inPipe", "inPipeByName", "inMap", "ofGetter", "ofOwnGetter", "ofSpread", "ofNew", "assigned", "counted", "inText", "decodedNow",
       "madeNow", "inChain", "ofKey", "byDefault", "bySwapped", "ofIterator", "inEvolve", "isNow", "optionNow", "promiseNow", "makeOptionNow",
-      "makeEffectNow", "documentNow", "representedNow", "comparedNow", "ofPipe", "isByFlow", "isByFilter", "isByMap", "isByApply", "isInPipe", "optionInPipe", "documentInPipe", "comparedInPipe", "makeInPipe", "effectNow", "effectInPipe", "mappedEffect", "heldEffect", "inArgument", "getterInPipe", "givenByCall", "givenEffect", "givenInMap", "givenInPipe", "givenMember", "givenCheck", "givenIterator", "decodedSchema", "inBody", "inBodyPipe", "inConfig", "valueInPipe", "runtimeNow", "runtimeByKey", "carriedInPipe", "carriedInMap", "endless", "early",
+      "makeEffectNow", "documentNow", "representedNow", "comparedNow", "ofPipe", "isByFlow", "isByFilter", "isByMap", "isByApply", "isInPipe", "optionInPipe", "documentInPipe", "comparedInPipe", "makeInPipe", "effectNow", "effectInPipe", "mappedEffect", "heldEffect", "inArgument", "getterInPipe", "givenByCall", "givenEffect", "givenInMap", "givenInPipe", "givenMember", "givenCheck", "givenIterator", "decodedSchema", "inBody", "inBodyPipe", "inConfig", "valueInPipe", "runtimeNow", "runtimeByKey", "carriedInPipe", "carriedInMap",
     ]
     const wiring = ["labelled", "labelledField", "filtered", "suspended", "mapped", "mappedByEffect", "pipedByName", "evolved", "ofParts", "decodedTo", "transformed", "encodedKeys", "grouped", "pipedTwice", "annotatedInPipe", "pipedByFunction", "checkedInPipe", "keysInPipe", "pickable", "fieldsAssigned", "ofBrand", "ofDefault", "ofDuration", "givenSchema", "byRoot", "ofArgument", "noisy", "lazy",
-      "decides", "negative", "after", "base", "inOrder"]
+      "decides", "negative", "base", "inOrder"]
     const found = await rows("runs")
     for (const name of refused) expect(found[name], name).toMatch(/^TSL-E(?!241)/)
     for (const name of wiring) expect(found[name], name).toBe("typeOnly")
+  })
+
+  it("no constant of a file whose loading throws is wiring, for it never has a value (T-P6-847)", async () => {
+    const ends = async (file: string): Promise<string> => import(`./fixtures/schema-wiring-origin/${file}.ts`).then(() => "loads", (error: Error) => error.name)
+    expect(await Promise.all(["runs", "throws", "early", "endless"].map(ends))).toEqual(["loads", "Error", "ReferenceError", "RangeError"])
+    expect(await rows("throws")).toEqual({ pick: "TSL-E401", bad: "TSL-E242", before: "TSL-E242", inText: "TSL-E107", throwing: "TSL-E107", wiring: "TSL-E242" })
+    expect(await rows("early")).toEqual({ late: "TSL-E214", early: "TSL-E107", after: "TSL-E242" })
+    // That a function never comes back is not known of the whole file, only of the constant.
+    expect(await rows("endless")).toEqual({ again: "TSL-E107", endless: "TSL-E107", wiring: "typeOnly" })
   })
 
   it("a library function that may hand out or run a part of a schema has a code, and each constant that Node makes quietly is wiring (T-P6-801)", async () => {

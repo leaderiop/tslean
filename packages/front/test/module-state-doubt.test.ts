@@ -881,8 +881,10 @@ export function go(o: any): number { o.x = 1; return L.length }` }, ["L", "has"]
 export const readZ = (): number => Z.length
 const len = (xs: readonly object[]): number => xs.length
 export function go(xs: number[]): void { ${REFUSED} xs.push(len(Z)) }` }, ["Z", "readZ"]],
-  ["two constants that name each other", { "a.ts": `import { Q } from "./b.ts"
-${STATE}export const P: { readonly n: number; readonly o?: object } = { n: 1, o: Q }
+  // The module of the two never loads (T-P6-847), so `K` stands in another one.
+  ["two constants that name each other", { "k.ts": STATE.replace("const sum", "export const sum"), "a.ts": `import { Q } from "./b.ts"
+import { K, sum } from "./k.ts"
+export const P: { readonly n: number; readonly o?: object } = { n: 1, o: Q }
 export const readP = (): number => P.n
 export function go(xs: number[]): void { ${REFUSED} xs.push(sum(K), P.n) }`, "b.ts": `import { P } from "./a.ts"
 export const Q: { readonly o: object } = { o: P }` }, ["K", "read"]],

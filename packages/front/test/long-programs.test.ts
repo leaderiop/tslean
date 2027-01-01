@@ -216,14 +216,30 @@ export function own(): number { const h = f; return h(1) }`)
     expect(modules[0]!.assumptions.map(({ id }) => id).filter((id) => id.startsWith("a:function-input."))).toEqual(["a:function-input.viaA.1", "a:function-input.viaB.1"])
   }, 60_000)
 
-  it("constants that are each other's value are extracted, and neither they nor their users are emitted", async () => {
-    const { modules } = await programOf(`${FN}export const circleA: F = circleB
+  const circles = (first: string, own: string): string => `${FN}export const circleA: F = ${first}
 export const circleB: F = circleA
-export const own: F = own
+export const own: F = ${own}
 export function viaA(n: number): number { return circleA(n) }
-export function viaOwn(n: number): number { return own(n) }`)
-    expect(modules[0]!.constants.map(({ name }) => name).filter((name) => name !== "f")).toEqual(["circleA", "circleB", "own"])
-    expect([...translate(modules).declarations.values()].map(({ id, status }) => [id.replace(/^.*#/, ""), status]).sort()).toEqual([
+export function viaOwn(n: number): number { return own(n) }`
+
+  it("constants that are each other's value are refused: the file never loads (T-P6-847)", async () => {
+    const dir = written(circles("circleB", "own"))
+    const { outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const values = outcomes.filter(({ decl }) => decl.startsWith("v:"))
+    expect(values.map(({ decl, status }) => [decl.replace(/^.*#/, ""), status])).toEqual(["f", "circleA", "circleB", "own", "viaA", "viaOwn"].map((name) => [name, "refused"]))
+    expect(values.every(({ codes }) => codes?.includes("TSL-E242"))).toBe(true)
+  }, 60_000)
+
+  // The front end gives no such program, so the circle is made in the TSIR: the translator does not rest on the other rule.
+  it("constants that are each other's value are not emitted, nor are their users", async () => {
+    const { modules } = await programOf(circles("f", "f"))
+    const named = (name: string) => modules[0]!.constants.find((constant) => constant.name === name)!.id
+    const value = new Map([["circleA", named("circleB")], ["own", named("own")]])
+    const inCircles = modules.map((module) => ({ ...module, constants: module.constants.map((constant) => {
+      const ref = value.get(constant.name)
+      return ref === undefined || constant.value.k !== "var" ? constant : { ...constant, value: { ...constant.value, ref } }
+    }) }))
+    expect([...translate(inCircles).declarations.values()].map(({ id, status }) => [id.replace(/^.*#/, ""), status]).sort()).toEqual([
       ["circleA", "refused"], ["circleB", "refused"], ["f", "emitted"], ["own", "refused"], ["viaA", "refused"], ["viaOwn", "refused"],
     ])
   }, 60_000)
