@@ -24,6 +24,13 @@ const NONE: Names = new Set()
 function holdsKeys(modules: readonly TsirModule[]): (type: TsirType) => boolean {
   const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((t) => [t.id, t] as const)))
   const known = new Map<string, boolean>()
+  /** The function type that a type is, also by a name or as one that may be absent. */
+  const signatures = (type: TsirType): readonly Extract<TsirType, { readonly k: "fn" }>[] => {
+    if (type.k === "fn") return [type]
+    if (type.k === "option") return signatures(type.some)
+    const decl = type.k === "ref" ? decls.get(type.decl) : undefined
+    return decl?.k === "alias" ? signatures(decl.target) : []
+  }
   const holds = (type: TsirType, open: ReadonlySet<string>): boolean => {
     switch (type.k) {
       case "map": return type.plain === true || holds(type.value, open)
@@ -31,7 +38,8 @@ function holdsKeys(modules: readonly TsirModule[]): (type: TsirType) => boolean 
       case "set": return holds(type.elem, open)
       case "tuple": return type.elems.some((t) => holds(t, open))
       case "option": return holds(type.some, open)
-      case "fn": return holds(type.result, open)
+      // What it gives, and what it gives to a function that it is given: `k((r) => Object.keys(r))`.
+      case "fn": return holds(type.result, open) || type.params.some((p) => signatures(p).some((fn) => fn.params.some((q) => holds(q, open))))
       case "lib": return isUnknownType(type) || type.args.some((t) => holds(t, open))
       case "opaque": return true
       case "ref": {
@@ -64,15 +72,16 @@ export interface Reached {
   readonly stated: readonly string[]
 }
 
-/** The order of keys that a theorem about `modules` rests on, or `undefined`. A theorem can hand what one function gives to another itself
- * (`list (make m)`), which no line of the program shows: so a declaration that lists what it is given may list what the others in the statement give. */
+/** The order of keys that a theorem about `modules` rests on, or `undefined`. A theorem can join what no line of the program joins: it hands what one function
+ * gives to another (`list (make m)`), gives a function to one that calls it (`f m count`), or provides a service. So a declaration that lists what comes from
+ * outside may list each object that a declaration it reaches lets out, by its result or to a function that the source does not name. */
 export function keyOrders(modules: readonly TsirModule[], operations: ReadonlyMap<string, readonly SourceOperation[]>): (theorem: Reached) => KeyOrder | undefined {
-  const { listed, gives, objects } = listedExternals(modules, operations)
+  const { listed, gives, out, objects } = listedExternals(modules, operations)
   return ({ about, reach, externals, stated }) => {
-    const handed = new Set([...about.flatMap((id) => [...(gives.get(id) ?? [])]), ...stated.filter((e) => objects.has(e))])
+    const handed = new Set([...about.flatMap((id) => [...(gives.get(id) ?? [])]), ...[...reach].flatMap((id) => [...(out.get(id) ?? [])]), ...stated.filter((e) => objects.has(e))])
     const pairs = [...reach].flatMap((by) => {
       const own = listed.get(by) ?? NONE
-      const all = about.some((id) => own.has(argumentOf(id))) ? new Set([...own, ...handed]) : own
+      const all = own.has(PROVIDED) || about.some((id) => own.has(argumentOf(id))) ? new Set([...own, ...handed]) : own
       return externals.filter((e) => all.has(e)).map((external) => ({ external, by }))
     })
     return pairs.length === 0 ? undefined : { externals: [...new Set(pairs.map((p) => p.external))].sort(), by: [...new Set(pairs.map((p) => p.by))].sort() }
@@ -81,12 +90,17 @@ export function keyOrders(modules: readonly TsirModule[], operations: ReadonlyMa
 
 /** Beside the constants: what the caller of `decl` gives it. */
 const argumentOf = (decl: string): string => `argument of ${decl}`
+/** And what a service gives, which the program reads and a theorem can provide. */
+const PROVIDED = "a service"
+const PORT_READ = "pkg:effect/Context#Service"
 
 interface Listed {
   /** For each declaration that lists keys, whose objects it may list. */
   readonly listed: ReadonlyMap<string, Names>
   /** Whose objects a declaration may give. */
   readonly gives: ReadonlyMap<string, Names>
+  /** Whose objects a declaration hands to a function that the source does not name. */
+  readonly out: ReadonlyMap<string, Names>
   /** The constants that give an object. */
   readonly objects: Names
 }
@@ -99,13 +113,14 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
     for (const { span, names } of own) bySpan.set(at(span), [...(bySpan.get(at(span)) ?? []), ...names.filter((n) => /^[^.]+\.External\.ext_/.test(n))])
     return [id, bySpan] as const
   }))
-  if (![...constants.values()].some((bySpan) => [...bySpan.values()].some((names) => names.length > 0))) return { listed: new Map(), gives: new Map(), objects: NONE }
+  if (![...constants.values()].some((bySpan) => [...bySpan.values()].some((names) => names.length > 0))) return { listed: new Map(), gives: new Map(), out: new Map(), objects: NONE }
 
   const functions = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
   /** What a place may hold, and what was written into the object that it holds: that goes back to where the object came from. */
   const held = new Map<string, Set<string>>()
   const written = new Map<string, Set<string>>()
   const listed = new Map<string, Set<string>>()
+  const out = new Map<string, Set<string>>()
   const objects = new Set<string>()
   let grew = false
   const add = (to: Map<string, Set<string>>, key: string, names: Names): void => {
@@ -128,7 +143,9 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
 
   const visit = (decl: string, body: readonly TsirStmt[] | TsirExpr): void => {
     const placeOf = (ref: string): string => (ref.startsWith("v:") ? ref : `${decl} ${ref}`)
-    /** The places that hold the object which `e` is, or is a part of. */
+    /** The places that hold the object which `e` is, or is a part of. It follows no list or record that is written at the place, and no call that gives back
+     * what it is given: what is written through one of these would be lost here. The front end refuses each such write (TSL-E313, E314, E121, E107); who
+     * accepts one has to follow it here. */
     const roots = (e: TsirExpr): readonly string[] => {
       switch (e.k) {
         case "var": return [placeOf(e.ref)]
@@ -149,11 +166,15 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
       }
     }
     const back = (place: string, e: TsirExpr): void => write(roots(e), written.get(place) ?? NONE)
+    const given = (names: Names): void => {
+      add(held, GIVEN, names)
+      add(out, decl, names)
+    }
     /** `fn` is called with `names` by code that is not shown. */
     const calledWith = (fn: TsirExpr, names: Names): void => {
       if (fn.k === "lambda") for (const p of fn.params) holds(p.type) && add(held, placeOf(p.id), names)
       else if (fn.k === "var" && functions.has(fn.ref)) for (const p of functions.get(fn.ref)!.params) holds(p.type) && add(held, `${fn.ref} ${p.id}`, names)
-      else add(held, GIVEN, names)
+      else given(names)
     }
 
     const block = (statements: readonly TsirStmt[], result: string): void => statements.forEach((s) => statement(s, result))
@@ -213,8 +234,10 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
           const args = e.args.map(value)
           const fn = functions.get(e.callee)
           if (fn === undefined) {
-            add(held, GIVEN, union(args))
-            return held.get(placeOf(e.callee)) ?? NONE
+            const own = held.get(placeOf(e.callee)) ?? NONE
+            given(union(args))
+            for (const arg of e.args) if (arg.type.k === "fn") calledWith(arg, own)
+            return own
           }
           fn.params.forEach((p, i) => {
             if (e.args[i] === undefined) return
@@ -230,12 +253,12 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
           const args = union(e.args.map(value))
           // The operation of a service is its receiver: a function of the program can stand behind it.
           const behind = receiver === null ? NONE : union([value(receiver), ...(receiver.type.k === "fn" ? [held.get(GAVE) ?? NONE] : [])])
-          const given = union([args, behind, new Set(e.k === "extCall" ? constants.get(decl)?.get(at(e.span)) : [])])
-          if (e.k === "libCall" && listsKeys(e.form)) add(listed, decl, given)
-          for (const fn of operands) if (fn.type.k === "fn") calledWith(fn, given)
+          const all = union([args, behind, new Set(e.k === "libCall" && e.model === PORT_READ ? [PROVIDED] : []), new Set(e.k === "extCall" ? constants.get(decl)?.get(at(e.span)) : [])])
+          if (e.k === "libCall" && listsKeys(e.form)) add(listed, decl, all)
+          for (const fn of operands) if (fn.type.k === "fn") calledWith(fn, all)
           // A member can put what it is given into what it is called on: `out.push(r)`.
           if (receiver !== null && holds(receiver.type)) write(roots(receiver), args)
-          return given
+          return all
         }
         default: {
           const all: Names[] = []
@@ -256,5 +279,5 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
       for (const c of m.constants) visit(c.id, c.value)
     }
   } while (grew)
-  return { listed, gives: held, objects }
+  return { listed, gives: held, out, objects }
 }

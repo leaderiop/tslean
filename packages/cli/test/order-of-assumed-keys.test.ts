@@ -45,6 +45,9 @@ export const pushed = (m: Source): number => { const r: Numbers = Object.fromEnt
 export const destructured = (m: Source): readonly string[] => { const { r } = boxed(m); return Object.keys(r) }
 const give = (f: () => Numbers): readonly string[] => Object.keys(f())
 export const byThunk = (m: Source): readonly string[] => give(() => Object.fromEntries(m))
+/** The theorem gives the function k, one of the program that nothing else calls. */
+export const toGiven = (m: Source, k: (r: Numbers) => number): number => k(Object.fromEntries(m))
+export const sizeOf = (r: Numbers): number => Object.values(r).length
 
 export const own = (n: number): readonly string[] => Object.keys(Object.fromEntries([["b", n], ["10", n]] as [string, number][]))
 export const readByKey = (m: Source): number => Object.fromEntries(m)["a"] ?? 0
@@ -76,6 +79,7 @@ theorem values (h : AsInserted) : A.values source = pure [.int 1, .int 2] := by 
 theorem entries (h : AsInserted) : A.entries source = pure [(text "b", .int 1), (text "10", .int 2)] := by unfold A.entries; rw [given h]; rfl
 theorem composed (h : AsInserted) : (A.make source >>= A.list) = pure [text "b", text "10"] := by unfold A.make; rw [given h]; rfl
 theorem stated (h : AsInserted) : (assumed source >>= A.list) = pure [text "b", text "10"] := by rw [h]; rfl
+theorem toGiven (_h : AsInserted) : A.toGiven source A.sizeOf = A.toGiven source A.sizeOf := rfl
 theorem mentioned : A.keys source = A.keys source := rfl
 theorem own (n : JsNum) : A.own (ε := TslValue) n = A.own n := rfl
 ${Object.keys(LISTING).map((name) => `theorem ${name} (_h : AsInserted) : A.${name} source = A.${name} source := rfl`).join("\n")}
@@ -111,7 +115,7 @@ describe("the order of the keys of an assumed object (T-P6-793)", () => {
     expect(printed.filter((line) => line.includes("P.lean:") || line.includes(": fail"))).toEqual([])
     expect(validateReport(report)).toEqual([])
     expect(report.theorems.filter((t) => t.status !== "PROVEN")).toEqual([])
-    expect(report.theorems).toHaveLength(8 + Object.keys(LISTING).length + NOT_LISTING.length)
+    expect(report.theorems).toHaveLength(9 + Object.keys(LISTING).length + NOT_LISTING.length)
   })
 
   it.each([
@@ -131,6 +135,10 @@ describe("the order of the keys of an assumed object (T-P6-793)", () => {
 
   it.each(["composed", "stated"])("%s: the theorem itself hands the object on", (name) => {
     expect(lineOf(name)).toContain(sentence("list"))
+  })
+
+  it("toGiven: the theorem gives the function that lists", () => {
+    expect(lineOf("toGiven")).toContain(sentence("sizeOf"))
   })
 
   it("a theorem that assumes nothing yet says it too", () => {
@@ -159,6 +167,7 @@ describe("the order of the keys of an assumed object (T-P6-793)", () => {
 const HEAD = `type Numbers = Readonly<Record<string, number>>
 type Source = ReadonlyMap<string, number>
 `
+const STORE = `import { Context, Effect } from "effect"\n${HEAD}`
 const ALONE: Readonly<Record<string, string>> = {
   callback: "export const f = (m: Source): readonly number[] => [Object.fromEntries(m)].map((r) => Object.keys(r).length)",
   name: "const g = (r: Numbers): number => Object.keys(r).length\nexport const f = (m: Source): readonly number[] => [Object.fromEntries(m)].map(g)",
@@ -168,13 +177,30 @@ const ALONE: Readonly<Record<string, string>> = {
   // `g` gets an object of the program only: what the other call gives does not reach it.
   other: "const g = (r: Numbers): number => Object.keys(r).length\nconst own: readonly Numbers[] = [{ b: 1 }]\nconst size = (r: Numbers): number => r[\"a\"] ?? 0\nexport const f = (m: Source): number => own.map(g).length + [Object.fromEntries(m)].map(size).length",
   // No line of the program gives the one to the other.
+  toFunction: "export const f = (m: Source, k: (r: Numbers) => number): number => k(Object.fromEntries(m))\nexport const count = (r: Numbers): number => Object.keys(r).length",
+  toFunctionInList: "export const f = (m: Source, k: (r: Numbers) => number): readonly number[] => [Object.fromEntries(m)].map(k)\nexport const count = (r: Numbers): number => Object.keys(r).length",
+  throughHelper: "const h = (k: (r: Numbers) => number, m: Source): number => k(Object.fromEntries(m))\nexport const f = (m: Source, k: (r: Numbers) => number): number => h(k, m)\nexport const count = (r: Numbers): number => Object.keys(r).length",
+  callsBack: "export const make = (m: Source): Numbers => Object.fromEntries(m)\nexport const f = (k: (g: (r: Numbers) => number) => number): number => k((r) => Object.keys(r).length)",
+  service: `interface Store { readonly load: (m: Source) => Effect.Effect<Numbers> }
+const Tag = Context.Service<Store>("app/Store")
+export const make = (m: Source): Effect.Effect<Numbers> => Effect.succeed(Object.fromEntries(m))
+export const f = (m: Source): Effect.Effect<number, never, Store> => Effect.gen(function* () { const s = yield* Tag; const r = yield* s.load(m); return Object.keys(r).length })`,
+  serviceField: `interface Store { readonly all: Numbers }
+const Tag = Context.Service<Store>("app/Store")
+export const make = (m: Source): Numbers => Object.fromEntries(m)
+export const f = (): Effect.Effect<number, never, Store> => Effect.gen(function* () { const s = yield* Tag; return Object.keys(s.all).length })`,
+  serviceTakes: `interface Store { readonly size: (r: Numbers) => Effect.Effect<number> }
+const Tag = Context.Service<Store>("app/Store")
+const make = (m: Source): Numbers => Object.fromEntries(m)
+export const f = (m: Source): Effect.Effect<number, never, Store> => { const r = make(m); return Effect.gen(function* () { const s = yield* Tag; return yield* s.size(r) }) }
+export const count = (r: Numbers): Effect.Effect<number> => Effect.succeed(Object.keys(r).length)`,
   apart: "export const list = (r: Numbers): readonly string[] => Object.keys(r)\nexport const f = (m: Source): Numbers => Object.fromEntries(m)",
 }
 
 describe("each way alone", () => {
   let orderOf: (way: string, about: readonly string[], stated?: "stated") => KeyOrder | undefined
   beforeAll(async () => {
-    const root = tsProject(Object.fromEntries(Object.entries(ALONE).map(([way, text]) => [`${way}.ts`, `${HEAD}${text}\n`])))
+    const root = tsProject(Object.fromEntries(Object.entries(ALONE).map(([way, text]) => [`${way}.ts`, `${text.startsWith("interface Store") ? STORE : HEAD}${text}\n`])))
     const { program, outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
     expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, o.codes])).toEqual([])
     const operations = new Map([...translate(program.modules).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [[id as string, d.operations] as const] : [])))
@@ -182,7 +208,9 @@ describe("each way alone", () => {
     expect(assumed).toHaveLength(1)
     orderOf = (way, about, stated) => {
       const mod = program.modules.find((m) => m.path === `${way}.ts`)!
-      const reach = new Set(about.length === 1 && way !== "apart" ? mod.functions.map((f) => f.id as string) : about.map((name) => `v:${way}.ts#${name}`))
+      const reach = new Set(about.map((name) => `v:${way}.ts#${name}`))
+      // A set gives what is added while it is walked.
+      for (const id of reach) for (const f of mod.functions) if (JSON.stringify(mod.functions.find((g) => g.id === id)?.body).includes(`"${f.id}"`)) reach.add(f.id)
       return keyOrders([mod], operations)({ about: about.map((name) => `v:${way}.ts#${name}`), reach, externals: assumed, stated: stated === undefined ? [] : assumed })
     }
   }, 600_000)
@@ -193,6 +221,20 @@ describe("each way alone", () => {
 
   it("other: a function that gets another object lists none of the assumed one", () => {
     expect(orderOf("other", ["f"])).toBeUndefined()
+  })
+
+  // The object of `a` comes to `b` only in the statement that has both.
+  it.each([
+    ["toFunction", "f", "count"], ["toFunctionInList", "f", "count"], ["throughHelper", "f", "count"], ["callsBack", "make", "f"],
+    ["service", "make", "f"], ["serviceField", "make", "f"], ["serviceTakes", "f", "count"],
+  ])("%s: a theorem that has %s and %s joins them", (way, a, b) => {
+    expect(orderOf(way, [a, b])?.by).toEqual([`v:${way}.ts#${b}`])
+    expect(orderOf(way, [a])).toBeUndefined()
+    expect(orderOf(way, [b])).toBeUndefined()
+  })
+
+  it.each(["service", "serviceField", "callsBack"])("%s: the statement can have the assumed function itself", (way) => {
+    expect(orderOf(way, ["f"], "stated")?.by).toEqual([`v:${way}.ts#f`])
   })
 
   it("apart: only a theorem that has both hands the one to the other", () => {
