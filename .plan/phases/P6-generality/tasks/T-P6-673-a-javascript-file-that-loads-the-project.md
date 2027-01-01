@@ -57,3 +57,10 @@ Since T-P6-521 the assumption `a:unread-code` names such a file, so no claim is 
 - **Known limits** (EL-COMP-005 §2.1): a load inside a text that is run, packages, and a declaration without a file.
 - **Ran:** the whole test file and the guards. **Not run:** the whole suites of the front end and the cli.
 
+### 2027-01-01T12:20Z · obj-O7 · review, a second part
+- **Why.** The hygiene step refused the file: it compared words by their text and held the word `createRequire`. Most comparisons ask for the syntax kind now. The word itself showed a gap: a loader that `createRequire` makes was seen only under that name, so `import { createRequire as make } …; make(import.meta.url)("./a.ts")` was missed.
+- **Now** the names that a file takes out of Node's `module` are followed, whatever they are. A loader that is made under the name `require` is read like `require`; every other use that can make or hand on a loader counts as a computed name. Members that give no loader (`isBuiltin`, `builtinModules`, …) are a list, so a new member of Node counts as one that can load.
+- **The hygiene step** is unchanged. The words that remain in the file stand in sets (`require`, `main`, `module`, …): they are words of a JavaScript file for which the checker has no nodes, so no symbol can be asked.
+- **Rows:** 12 more kinds of load, each compared with Node, and one that keeps the condition. 17 of 17 new mutants by hand are killed, with a control run.
+- **Compared with Node again**, with 14 more kinds: 3600 random files, half of them with one load each, no load missed and none found in a comment or a text.
+- The file stands in the layer of the source (`tests/import-layers.test.ts`) and in the mutation scope.

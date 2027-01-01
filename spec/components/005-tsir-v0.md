@@ -593,8 +593,8 @@ a choice, a part of a template; and whichever way the function came from the pac
 *JavaScript of the project that loads the project* (T-P6-673). Behind a declaration that the project wrote (`x.d.mts`, `x.d.ts`, `declare module`) can stand a JavaScript file that
 loads the file which holds the state. Then it has the object in its hands, and no type stops a write. `packages/front/src/lower/loads-the-project.ts` finds the files that such an import can load, reads
 them and the JavaScript that they load in turn, and looks for `from "x"`, `import "x"`, `import()` and `require`. The state of each file of the project that is loaded there, and of each file that this one
-imports, is refused `TSL-E244` with the place of the load. A name that is computed can be any file, so it refuses the state of every file; so do `require` or `module` handed on as a value and `createRequire` under another
-name. The state of other files keeps the assumption.
+imports, is refused `TSL-E244` with the place of the load. A name that is computed can be any file, so it refuses the state of every file; so do `require` or `module` handed on as a value and each use of
+Node's `module` that can make a loader, by whatever name the file has it, unless the loader gets the name `require`. The state of other files keeps the assumption.
 
 Known limits: the JavaScript is read as words, so a load inside a text that is run as code is not seen; a package is not looked into, for its author knows nothing of the project;
 and where no file is found behind the declaration nothing is known. The assumption `a:unread-code` names the code in each of these cases.

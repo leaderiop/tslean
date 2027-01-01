@@ -70,6 +70,7 @@ const FRONT_CORE = front([
   "lower/file-kind.ts",
   "lower/function-through-a-key.ts",
   "lower/load-order.ts",
+  "lower/loads-the-project.ts",
   "lower/module-init.ts",
   "lower/node-exports.ts",
   "lower/node-global-members.ts",
