@@ -119,3 +119,9 @@ The review of the first version (a7fb9eca0ca867727, 2027-01-01) found one cause 
 - Open: five programs that both releases make stay refused, as before: `opt_par`, `pick_keys_obj`, `rest_first`, `tab_sat_get`, `wide_key` (reasons in EL-COMP-011 §6).
 - Review: a7fb9eca0ca867727 said yes at 1250b63ca.
 - Next: T-P6-805 goes on top of this branch and computes the folders and the digest of 4.1.2, where `HttpApiSchema` lies in another folder. `pnpm check` is deferred to the sentinel.
+
+### 2027-01-01T09:14Z · obj-O1-rev-430 · the head of both tasks is 3c735fa4c
+- Did: one commit on 1250b63ca for two source checks that landing place 1 found red: `isResult` in `effect-schema.ts` asks for a list or a Map and no longer with `in`, and `schema-load.test.ts` takes the options of `programConfig` alone.
+- Acceptance: `npx vitest run packages/tsir/test/walk-guard.test.ts packages/front/test/program-config.test.ts packages/front/test/schema-load.test.ts` 53 of 53; the gate steps `guards`, `source-rows` and `source-readers` green.
+- The broad front files with the whole sweep of panics, `record-tsir --check` before them, ended on 2262dccd0: exit 0, 33 files, 1336 of 1336. Two source lines changed since, the loop of 1250b63ca and `isResult`.
+- Review: a7fb9eca0ca867727 said yes at 3c735fa4c.
