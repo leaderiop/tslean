@@ -176,6 +176,7 @@ describe("a comment on a line of its own, without an assertion", () => {
   const PARTS = [
     "1", "(z?.q.r ?? 0)", "(o.q?.r ? 1 : 2)", "(o.f?.() ? 1 : 2)", "(o.z ?? 1)", "(o.q ||= 1)", "(o.q ??= 1)", "(o.q &&= 1)", "(o[x] **= 1)", "(x **= 1)", "({ ...o, a: 1 }).a", "((v: any) => v?.q.r ?? 1)(o)", "[class {}].length", "(class { static s = 1 }).s",
     "new (class { #s = 1; m() { return this.#s } })().m()", "[class { m() { return o.q?.r ?? 1 } }].length", "(function () { return o.q?.r ?? 1 })()", "`${o.q}`.length", "(1 as any as { q?: 1 }).q",
+    "Object.keys({ [o.z?.q.r ?? 'k']() { return 1 } }).length", "Object.keys({ get [o.z?.q.r ?? 'k']() { return 1 } }).length", "Object.keys({ ['k']() { return o.z?.q } }).length",
   ]
   /** What the compiler writes in another way for a lower target. It does without a variable for some uses, which are refused too. */
   const MAY_NEED = /\?[.?]|class|\.\.\.|\*\*=|\|\|=|&&=/
@@ -183,6 +184,15 @@ describe("a comment on a line of its own, without an assertion", () => {
     const programs = ["z: any", "z: any = o.q?.r", "{ z, ...r }: any"].flatMap((parameter) => ["", "async "].flatMap((async) => PARTS.flatMap((part) => (JSON.stringify(options) === '{"target":"es2019"}' ? COMMENTS : COMMENTS.slice(0, 4)).map((comment) => `const r = ${async}(${parameter}): ${async === "" ? "any" : "Promise<any>"} =>${comment}x + ${part}\n${returned("r({ z: 1, q: 2 })")}`))))
     const { missed, refused, others } = differences(programs, options)
     expect({ missed, refused: refused.filter((text) => !MAY_NEED.test(text)) }).toEqual({ missed: [], refused: [] })
+    if (least === 0) expect({ others, refused }).toEqual({ others: 0, refused: [] })
+    else expect(others).toBeGreaterThan(least)
+  })
+
+  it.each<[object, number]>([[{ target: "es2016" }, 15], [{ target: "es2021" }, 15], [{ target: "es2022" }, 0]])("before the body of an arrow function with a private name: %j", (options, least) => {
+    const PRIVATE = ["z.#x", "mk().#x", "z.#x++", "++mk().#x", "(mk().#x += 1)", "(z.#x ??= 1)", "(z.#x **= 2)", "P.#s++", "z.#m()", "mk().#m()", "mk().#m`a`", "([mk().#x] = [1]).length", "({ a: mk().#x } = { a: 1 }).a", "(#x in z ? 1 : 2)"]
+    const programs = PRIVATE.flatMap((part) => ["", "\n// a\n", "\n/* a\n */ "].map((comment) => `class P { #x: any = 1; static #s = 1; #m(..._: any[]): any { return 1 }; static t(mk: () => P): any { return (z: P): any =>${comment}x + ${part} } }\n${returned("P.t(() => new P())(new P())")}`))
+    const { missed, refused, others } = differences(programs, options)
+    expect({ missed, refused: refused.filter((text) => !text.includes("=>\n/")) }).toEqual({ missed: [], refused: [] })
     if (least === 0) expect({ others, refused }).toEqual({ others: 0, refused: [] })
     else expect(others).toBeGreaterThan(least)
   })
@@ -208,10 +218,11 @@ describe("no word of the JavaScript ends its line before its value", () => {
   const PLACES: ReadonlyArray<(value: string) => string> = [
     (value) => `export function f(): any { if (x) throw ${value}; return (z: any) => ${value} }`, (value) => `export const f = async (z: any = o.q?.r, { a, ...b }: any = {}): Promise<any> => [${value}, a, b]`,
     (value) => `export async function* f(): any { const r = yield ${value}; return await r }`, (value) => `export class F { static r: any = ${value}; async n(): Promise<any> { for (const z of o) { if (z) continue; else break } return await (${value}) } }`,
+    (value) => `export class F { #p: any = x; m(): any { return (z: F): any => [z.#p, ${value}, z.#p++] } }`,
   ]
   const IN_THEM = [
     "x", "(x as any)", "(<any>x)", "x!", "o?.q", "o.q?.r", "o.f?.()", "(o.q ?? y)", "(o.q ??= x)", "(o.q **= x)", "{ ...o, a: x }.a", "(class { static s = x })", "(class { #p = x; m() { return this.#p } })", "(class K { static accessor s = x })", "(class K { accessor s = x })", "((z: any) => o.q?.r)", "(async () => await x)", "(async (z: any) => (await z)?.q)",
-    "(async function* () { yield* x; await x; return x })", "`a${x}b`", "(x ? y : o.q?.r)", "-x", "typeof x", "delete o.q", "delete o?.q", "new B(x)", "new (B as any)()", "g(x)", "<T,>(z: T) => z",
+    "(async function* () { yield* x; await x; return x })", "`a${x}b`", "(x ? y : o.q?.r)", "-x", "typeof x", "delete o.q", "delete o?.q", "new B(x)", "new (B as any)()", "g(x)", "<T,>(z: T) => z", "{ [o.q?.r ?? x]() {} }",
   ]
   const WORD = /\b(?:return|throw|yield|break|continue|async)\b(?:[^\S\n\r]|\/\*(?:(?!\*\/)[^\n\r])*\*\/)*(?:\/\/|\/\*(?:(?!\*\/)[^\n\r])*[\n\r]|[\n\r])(?:\s|\/\*[^]*?\*\/|\/\/.*)*(?![;}\s/])/
   const TOKENS = /\s+|`(?:\\.|[^`])*`|#?[\w$]+|\.\.\.|\*\*=|\?\?=|=>|\?\?|\?\.|[^]/g

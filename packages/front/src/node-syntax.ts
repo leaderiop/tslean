@@ -215,8 +215,12 @@ const hasCommentOnItsLine = (start: number, value: Node): boolean =>
 function needsVariable(whole: Node, options: Options): boolean {
   const { target = Infinity } = options
   return whole.forEachChild((node): true | undefined => {
-    // A function in it has variables of its own.
-    if (isErased(node) || isFunctionLike(node)) return undefined
+    if (isErased(node)) return undefined
+    // A function in it has variables of its own; the name of a method is computed outside of it.
+    if (isFunctionLike(node)) {
+      const { name } = node as Node & { readonly name?: Node }
+      return name?.kind === SyntaxKind.ComputedPropertyName && needsVariable(name, options) ? true : undefined
+    }
     return target < writtenSince(node, options) || needsVariable(node, options) ? true : undefined
   }) === true
 }
@@ -232,6 +236,8 @@ function writtenSince(node: Node, options: Options): number {
       return dotDotDotToken === undefined ? 0 : ES2018
     case SyntaxKind.BinaryExpression:
       return WRITTEN_SINCE.get(operatorToken!.kind) ?? 0
+    case SyntaxKind.PrivateIdentifier:
+      return ES2022
     default:
       return CHAIN.has(node.kind) && questionDotToken !== undefined ? ES2020 : 0
   }
