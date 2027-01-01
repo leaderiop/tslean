@@ -3,17 +3,19 @@ id: T-P6-575
 title: 'The probe of the wall tries the calls that the filter forbids, instead of counting filters'
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T07:35Z
 size: S
 priority: normal
 depends_on: [T-P6-472, T-P6-517]
 human_gate: null
+ccr: CCR-EL-828
 touches:
   - "packages/cli/src/lean/wall.ts"
   - "packages/cli/test/lean-wall.test.ts"
   - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-828.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
