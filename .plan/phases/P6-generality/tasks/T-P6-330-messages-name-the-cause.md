@@ -171,6 +171,7 @@ touches:
   - "packages/front/test/array-like-by-name.test.ts"
   - "packages/front/test/external-and-callback-mutation.test.ts"
   - "packages/front/test/record-class-argument-unobservable.test.ts"
+  - "packages/front/test/date-objects.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -251,3 +252,6 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ### 2027-01-01T05:38Z · obj-O1-rev-430 · touches + three older tests
 - Three older tests still asked for words that the messages no longer have: an external that nothing speaks for, a `get` in an object literal, and a task id in a negative row. Two were found by the gate of landing place 1, one by a search.
+
+### 2027-01-01T05:39Z · obj-O1-rev-430 · touches + one more older test
+- `date-objects.test.ts` asked for the old words on `toISOString`. Found by the gate of landing place 1.
