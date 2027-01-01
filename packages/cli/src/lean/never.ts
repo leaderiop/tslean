@@ -41,7 +41,7 @@ def atOnce (goal : MVarId) : MetaM Bool := do
   attempt do
     match ← injections goal with
     | .solved => return true
-    | .subgoal inside .. => return (← attempt (inside.contradictionCore {})) || (← attempt (byArithmetic inside))
+    | .subgoal inside .. => byArithmetic inside
 
 /-- Two equalities with one side in common, whose other sides cannot be equal. -/
 def byTwoEqualities (goal : MVarId) : MetaM Bool := goal.withContext do
