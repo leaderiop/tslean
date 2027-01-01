@@ -342,9 +342,19 @@ describe("the door for one start (start.ts)", { timeout: 60_000 }, () => {
     const answer = { exit: 3, diagnostics: [], lines: ["answer"] }
     expect(JSON.parse(errors())).toEqual([answer, answer])
   })
+  /** The processes of the machine, those of other runs too. */
+  const everyProcess = (): string => execFileSync("ps", ["-eo", "pgid=,stat=,args="], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as { readonly encoding: "utf8" })
   /** The processes of a group with their commands. */
-  const membersOf = (group: number): string[] =>
-    execFileSync("ps", ["-eo", "pgid=,stat=,args="], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as { readonly encoding: "utf8" }).split("\n").map((line) => line.trim().split(/\s+/)).filter(([pgid, stat]) => Number(pgid) === group && !stat!.startsWith("Z")).map(([, , ...args]) => args.join(" "))
+  const membersOf = (group: number, all = everyProcess()): string[] =>
+    all.split("\n").map((line) => line.trim().split(/\s+/)).filter(([pgid, stat]) => Number(pgid) === group && !stat!.startsWith("Z")).map(([, , ...args]) => args.join(" "))
+  // T-P6-823: no other process changes what the rows below see, so a record of this file holds on a machine where others run.
+  it("the members of a group are the same whoever else runs", () => {
+    const ours = "  700 S    sleep 605\n  700 Z    [lake] <defunct>\n"
+    const others = "    1 Ss   /sbin/init\n 7001 S    sleep 605\n   70 R    sleep 605\n  701 S    sh 700\n"
+    expect(membersOf(700, ours)).toEqual(["sleep 605"])
+    expect(membersOf(700, `${others}${ours}${others}`)).toEqual(["sleep 605"])
+    expect(membersOf(700, others)).toEqual([])
+  })
   it("the limit is a `sleep` in the group of lake, and nothing of the group is left when lake has ended", async () => {
     const [pids, go] = [pidFile(), fresh("go")]
     const lean = boundedToolchain({ path: fakeLake(`#!/bin/sh\necho "$PPID $$" >> ${pids}\nuntil [ -e ${go} ]; do sleep 0.1; done\n`), source: "TSL_LAKE" }, { timeoutMs: 600_000 })

@@ -88,6 +88,23 @@ describe.runIf(linux)("a reason that is waived", () => {
     expect(shape(await start(how))).toEqual({ vitest: [LEAF], reused: [], alone: [] })
   })
 
+  it("beside what the record `holds` of the system: a new text there makes the file run, and a file that comes", async () => {
+    const [setting, other] = ["setting", "other"].map((name) => path.join(path.dirname(store), `held-${name}`)) as [string, string]
+    writeFileSync(setting, "1")
+    const how = at(DATA, { waives: ["reads how busy the machine is (/proc/loadavg)"], holds: [setting, other] })
+    const [ran, reused] = [{ reused: [], alone: [DATA] }, { vitest: [], reused: [DATA], alone: [] }]
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(shape(await start(how))).toMatchObject(reused)
+    writeFileSync(setting, "2")
+    expect(shape(await start(how))).toMatchObject(ran)
+    writeFileSync(setting, "1")
+    expect(shape(await start(how)), "the record of the first text").toMatchObject(reused)
+    writeFileSync(other, "1")
+    expect(shape(await start(how))).toMatchObject(ran)
+    rmSync(other)
+    expect(shape(await start(how))).toMatchObject(reused)
+  })
+
   it("that a run does not have costs nothing: the file is reused", async () => {
     const how = at(DATA, { waives: ["asks git about this repository"] })
     expect(shape(await start(how)).alone).toEqual([DATA])

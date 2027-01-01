@@ -1,6 +1,7 @@
+import { spawn } from "node:child_process"
 import { cpSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { REPO, exists, removeScratch, verifyInProcess } from "./support/verify-run.ts"
@@ -10,7 +11,8 @@ import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-472: what the code of a proof library reaches with a wall and without one. In a file of its own, because the run without a wall looks through
- * the processes of the machine: such a test can have no key and runs in every check (T-P6-594). The other rows of the wall are in lean-wall.test.ts. */
+ * the processes of the machine (T-P6-594). Its record holds for other processes, as the reader of somebody else here shows, and only for
+ * the same settings of the system about walls: `holds` in scripts/lib/declared-inputs.mjs (T-P6-823). The other rows of the wall are in lean-wall.test.ts. */
 
 removeScratch()
 afterEach(() => {
@@ -38,6 +40,9 @@ describe("a real verify", { timeout: 900_000 }, () => {
     // It looks only at a reader of this very test, whose report is in the folder for temporary files that the test gave it.
     const own = folder()
     vi.stubEnv("TMPDIR", own)
+    // The reader of another run on this machine, in a folder with nearly the same name. Its value never comes into `key`.
+    const other = spawn("sleep", ["900"], { env: { PATH: process.env["PATH"], TSL_INSPECT_REPORT: `${own}-2/report`, TSL_INSPECT_KEY: "other" }, stdio: "ignore" } as never)
+    onTestFinished(() => void other.kill("SIGKILL"))
     // One look at all processes, in milliseconds: a reader can end before a program for each process comes to it. `key` gets its name when it is
     // whole (T-P6-641).
     const look = `f=$(grep -lazs "^TSL_INSPECT_REPORT=${own}/" /proc/[0-9]*/environ | head -n 1); [ -n "$f" ] && tr "\\\\0" "\\\\n" < $f | grep -a "^TSL_INSPECT_KEY=" > key.new && mv key.new key`

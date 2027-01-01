@@ -34,6 +34,7 @@ import { ABSENT, changedDuring, changedSince, commitOf, endingOf, FIRST_RED, fir
 const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
 const LOAD = "reads how busy the machine is (/proc/stat)"
+const PROCESSES = "lists the processes of the machine"
 const DISK = "asks how full a disk is"
 /** The rows of a queue give it the load it reads, or accept each. */
 const QUEUE = [DISK, LOAD, "reads how busy the machine is (/proc/loadavg)", "reads how busy the machine is (/proc/pressure/memory)"]
@@ -52,7 +53,13 @@ const TOOLS = [
   ...SETUP,
 ]
 
-/** @type {Record<string, { waives: string[], clock?: true } | { reads: string[], there?: string[], clock?: true }>} */
+/**
+ * What decides whether the system lets a wall be made, and what a program behind it may do, beside the kernel and `bwrap`, which are in every key. A record
+ * holds for the texts of these files: the limits are those that a test inherits.
+ */
+const WALL = ["/proc/sys/user/max_user_namespaces", "/proc/sys/user/max_mnt_namespaces", "/proc/sys/kernel/unprivileged_userns_clone", "/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "/proc/sys/kernel/seccomp/actions_avail", "/proc/self/limits"]
+
+/** @type {Record<string, { waives: string[], clock?: true, holds?: string[] } | { reads: string[], there?: string[], clock?: true }>} */
 export const DECLARED = {
   "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
@@ -64,6 +71,17 @@ export const DECLARED = {
   ...Object.fromEntries(["gate", "gate-landed-before", "gate-main-moved", "gate-merge", "gate-together", "gate-together-made", "check-slots", "with-main-lock"].map((name) => [`tests/${name}.test.ts`, { waives: [DISK, LOAD] }])),
   "tests/heavy-guards.test.ts": { waives: QUEUE },
   "tests/suite-record.test.ts": { waives: QUEUE, clock: true },
+  // `scripts/record-tsir.mjs` runs vitest, whose global setup (`scripts/lib/leftovers.mjs`) looks for processes with the mark of that run, and reads the time for the age of
+  // those that it names. tests/leftovers.test.ts: no process without the mark counts.
+  "tests/recorded-tsir-faults.test.ts": { waives: [PROCESSES, "reads how busy the machine is (/proc/uptime)"] },
+  // The test itself asks `ps` for the members of a group that it made. A row gives `membersOf` two lists.
+  "packages/cli/test/helper-ends.test.ts": { waives: [PROCESSES] },
+  // One row ends a command, and `runCommand` looks for what that had started, by a word of its own. tests/run-command.test.ts: nothing of another command.
+  "packages/cli/test/ended-checker.test.ts": { waives: [PROCESSES] },
+  // A library looks, while it is built, for the reader of this very test, by a folder that the test made. Behind the wall it must not find it, whoever else runs.
+  "packages/cli/test/lean-wall-reach.test.ts": { waives: [PROCESSES], holds: WALL },
+  // These have a key without a waiver, and whether there is a wall decides what they show. lean-wall-trial.test.ts looks behind mounts, so it runs in every check.
+  ...Object.fromEntries(["lean-wall", "walled-build", "walled-build-twice", "walled-build-without"].map((name) => [`packages/cli/test/${name}.test.ts`, { waives: [], holds: WALL }])),
   "tests/load-flakes.test.ts": { reads: TOOLS },
   // The tracer stops each of its processes at each start and each file, so that `killTree`, which reads /proc and has 5 s, is not fast enough to be judged (T-P6-622).
   "tests/memory-scope.test.ts": { reads: [...TOOLS, "scripts/low.mjs"] },
@@ -99,10 +117,26 @@ const programs = (root, env) => (runEnvironment(env).PATH ?? "").split(":").filt
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const inScratch = (name) => name === SCRATCH || name.startsWith(`${SCRATCH}/`)
 
-/** `keyMaker` for all test files: the keys of the declared ones hold this file too. */
+/** The text of a file of the system; null where there is none, or none for us. */
+function textOf(name) {
+  try {
+    return readFileSync(name, "utf8")
+  } catch {
+    return null
+  }
+}
+
+/** `keyMaker` for all test files: the keys of the declared ones hold this file too, and what a file `holds`. */
 export function keysOf(tree, shared, texts, declared = DECLARED) {
   const [plain, own] = [shared, `${shared}\ndeclarations ${VERSION}`].map((part) => keyMaker(tree, part, texts))
-  const of = (record) => (Object.hasOwn(declared, record.file) ? own : plain)
+  const holding = new Map()
+  const of = ({ file }) => {
+    if (!Object.hasOwn(declared, file)) return plain
+    const { holds } = declared[file]
+    if (holds === undefined) return own
+    if (!holding.has(file)) holding.set(file, keyMaker(tree, `${shared}\ndeclarations ${VERSION}\nholds ${JSON.stringify(holds.map((name) => [name, textOf(name)]))}`, texts))
+    return holding.get(file)
+  }
   return Object.assign((record) => of(record)(record), { marks: (record) => of(record).marks(record) })
 }
 
@@ -159,10 +193,10 @@ export function declaredList(root, tree, file, { reads, there = [] }, env = proc
 }
 
 /** A record of a traced run with the declared reasons waived: with a key when none is left. */
-function waive(root, record, { waives }, { shared, texts }) {
-  if (record.none !== null && record.none.split("; ").some((reason) => !waives.includes(reason))) return record
+function waive(root, record, how, { shared, texts }) {
+  if (record.none !== null && record.none.split("; ").some((reason) => !how.waives.includes(reason))) return record
   const [looks, lists] = [record.looks, record.lists].map((names) => names.filter((name) => !inScratch(name)))
-  return withKey(root, { ...record, looks, lists }, { shared, texts })
+  return withKey(root, { ...record, looks, lists }, how, { shared, texts })
 }
 
 /**
@@ -201,9 +235,9 @@ function cameOrWent(root, tree, own, lists, startedAt) {
 }
 
 /** First the texts, then whether one of them changed after the start of the run, as `measure` does. */
-function withKey(root, record, { shared, texts }) {
+function withKey(root, record, how, { shared, texts }) {
   const { file, looks, lists } = record
-  const keyOf = keysOf(worktree(root), shared, texts, { [file]: true })
+  const keyOf = keysOf(worktree(root), shared, texts, { [file]: how })
   const key = keyOf({ file, looks, lists })
   const marks = keyOf.marks({ file, looks, lists })
   const listed = new Set(lists)
@@ -379,7 +413,7 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const memory = Math.max(run.memory ?? 0, gone.memory ?? 0) || undefined
   // `provedMs`: the second run holds a place as long as the first, so the output names it (T-P6-719).
   const record = { file, counts, ms, provedMs: gone.ms, memory, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
-  const keyed = record.none === null ? withKey(root, record, { shared, texts }) : record
+  const keyed = record.none === null ? withKey(root, record, declared, { shared, texts }) : record
   const harmed = harm() // the last question: every run is over
   return harmed === null ? keyed : { ...keyed, harmed }
 }
