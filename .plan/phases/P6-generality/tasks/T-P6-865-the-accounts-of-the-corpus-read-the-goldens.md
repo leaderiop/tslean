@@ -19,6 +19,7 @@ touches:
   - "packages/front/test/explicit-stack-walk.test.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "packages/front/test/value-sources.test.ts"
+  - "scripts/lib/gate-rules.mjs"
 kpis: []
 adrs: []
 evidence: []
