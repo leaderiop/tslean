@@ -3,7 +3,7 @@ import type { TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { conversion, declaredIndexKeepsOption, siteOf } from "./convert.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { ProgramIndex } from "./program.ts"
-import { jsStringTerm, TEXT_PIECE, TEXT_WHOLE, utf8Length } from "./print.ts"
+import { jsStringTerm, textElements, TEXT_PIECE, TEXT_WHOLE, utf8Length } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { blockedBy, callFunction, THROWS } from "./model-run/calls.ts"
 import { holds } from "./model-run/claims.ts"
@@ -147,8 +147,13 @@ function isRead(text: string, program: ProgramIndex): boolean {
  * whichever declaration it stands. Any other is never computed by the kernel, and Lean only has to read the list of its pieces: that takes its time by
  * their number, and for more than 3000 of them it fails. */
 export function literalTerm(text: string, program: ProgramIndex): string {
-  return jsStringTerm(text, utf8Length(text) > TEXT_WHOLE && !isRead(text, program) ? TEXT_WHOLE : TEXT_PIECE)
+  return jsStringTerm(text, longestPiece(text, program))
 }
+
+/** The elements of the list that {@link literalTerm} writes `text` in. */
+export const literalElements = (text: string, program: ProgramIndex): number => textElements(text, longestPiece(text, program))
+
+const longestPiece = (text: string, program: ProgramIndex): number => (utf8Length(text) > TEXT_WHOLE && !isRead(text, program) ? TEXT_WHOLE : TEXT_PIECE)
 
 export function checkConstant(constant: TsirConst, program: ProgramIndex): Verdict {
   return runConstant(constant, program).verdict

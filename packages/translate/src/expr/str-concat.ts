@@ -23,7 +23,7 @@ export function emitStrConcat(expr: Extract<TsirExpr, { readonly k: "strConcat" 
     bindings.push(bound.binding)
     return `(TsLean.JsString.ofUtf16 ${bound.name})`
   })
-  return { bindings, doc: raw(appended(parts)) }
+  return { bindings, doc: raw(appended(parts, ctx.pieces.has(expr))) }
 }
 
 /** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17

@@ -3,7 +3,7 @@ import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { below } from "../../../tests/support/random.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
-import { BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, eqOf, field, fnOf, global, index, libCall, lit, local, logic, option, ret } from "./fixtures/mutation-model-run/harness.ts"
+import { BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, eqOf, field, fnOf, global, index, libCall, lit, local, logic, objectOf, option, records, ret, stmt } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { scalarTerm } from "./support/scalar-terms.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -115,6 +115,67 @@ describe("a text of more elements than Lean takes in one list (T-P6-820)", () =>
     const outcome = await lean(source, { name: "LongerThanOneList", limit: true, runTimeoutMs: 900_000 })
     expect(outcome.output.split("\n").filter((line) => line.includes("error")).join("\n").slice(0, 2000)).toBe("")
     expect(outcome.status).toBe(0)
+  })
+
+  it("has the value of Node where several stand in one definition: in a call, a record, a comparison, a joined text, a switch, beside other literals", { timeout: 1_200_000 }, async () => {
+    const many = (name: string, count: number, n: number): readonly string[] => Array.from({ length: count }, (_, i) => text(`${name}${i}`, n))
+    const five = many("five", 5, 63_000), nine = many("nine", 9, 60_000), compared = many("is", 16, 30_000)
+    const parts = { few: many("few", 16, 30_000), more: many("more", 100, 3_000), short: many("short", 1_400, 100), shortest: many("", 3_000, 5) }
+    // Of a list, a table, a long text and a joined one, Lean takes each by itself, and not the four together.
+    const four = { list: Array.from({ length: 290 }, (_, i) => i), table: Array.from({ length: 50 }, (_, i) => ({ n: i, t: text(`${i}`, 9) })), long: text("four", 63_000), joined: many("", 1_100, 9) }
+    const size = four.list.length + four.table.length + four.long.length + four.joined.join("a").length + 4
+    // A run reads each of these, so that they are in pieces of 8: ten in a list that is not cut, and eight that fill a piece of one that is.
+    const read = { whole: many("read", 10, 5_000), cut: many("cut", 24, 4_032) }
+    const runs = (Object.keys(read) as (keyof typeof read)[]).flatMap((list) => Array.from({ length: list === "whole" ? 10 : 8 }, (_, i) => ({ list, i })))
+    const params = Object.fromEntries(five.map((_, i) => [`a${i}`, STR]))
+    const record = objectOf(Object.fromEntries(nine.map((one, i) => [`f${i}`, lit(one)])))
+    const any = (tests: readonly TsirExpr[]): TsirExpr => tests.reduce((l, r) => logic("or", l, r))
+    const table = four.table.map(({ n, t }) => objectOf({ n: lit(n), t: lit(t) }))
+    const mod = moduleOf(PATH, {
+      types: records(),
+      functions: [
+        fnOf("join5", [ret(joined(...five.map((_, i) => local(`a${i}`, STR))))], params, STR),
+        fnOf("called", [ret(at({ k: "call", callee: `v:${PATH}#join5`, args: five.map((one) => lit(one)) }, STR))], {}, STR),
+        fnOf("isRead", [ret(any(read.whole.map((one) => eqOf(local("a", STR), lit(one)))))], { a: STR }, BOOL),
+        fnOf("isOne", [ret(any(compared.map((one) => eqOf(local("a", STR), lit(one)))))], { a: STR }, BOOL),
+        ...Object.entries(parts).map(([name, all]) => fnOf(name, [ret(joined(local("a", STR), ...all.map((one) => lit(one))))], { a: STR }, STR)),
+        fnOf("four", [ret([length(arrayOf(...four.list.map((n) => lit(n)))), length({ ...arrayOf(...table), type: arrayT(table[0]!.type) } as TsirExpr), length(lit(four.long)), length(joined(...four.joined.flatMap((one, i) => (i === 0 ? [lit(one)] : [local("a", STR), lit(one)]))))].reduce((l, r) => add(l, r)))], { a: STR }),
+        fnOf("chosen", [stmt({ k: "switch", scrutinee: local("a", STR), cases: compared.map((one, i) => ({ match: { k: "literal", values: [one] }, body: [ret(lit(i))], fallsThrough: false })), default: [ret(lit(-1))] })], { a: STR }, NUM),
+      ],
+      constants: [
+        constOf("record", record), constOf("hit", lit(compared[11]!), STR), ...Object.entries(read).map(([name, all]) => constOf(name, texts(...all))),
+        ...runs.map(({ list, i }) => constOf(`${list}${i}`, lengthAt(list, i))),
+      ],
+    })
+    expect(refused([mod])).toEqual([])
+    const shown = (t: string): string => `(${t.length}, ${sumOf(t)})`
+    const guards = [
+      endGuard("called (ε := Empty)", ENDS.value(`shown v == ${shown(five.join(""))}`)),
+      ...nine.map((one, i) => `#guard shown record.f${i} == ${shown(one)}`),
+      endGuard(`isOne (ε := Empty) ${scalarTerm("b")}`, ENDS.value("!v")), endGuard("isRead (ε := Empty) (whole.getD 9 hit)", ENDS.value("v")), endGuard("isRead (ε := Empty) hit", ENDS.value("!v")), endGuard("isOne (ε := Empty) hit", ENDS.value("v")),
+      ...Object.entries(parts).map(([name, all]) => endGuard(`${name} (ε := Empty) ${scalarTerm("a")}`, ENDS.value(`shown v == ${shown(`a${all.join("")}`)}`))),
+      endGuard(`four (ε := Empty) ${scalarTerm("a")}`, ENDS.value(`v == ${scalarTerm(size)}`)),
+      endGuard(`chosen (ε := Empty) ${scalarTerm("b")}`, ENDS.value(`v == ${scalarTerm(-1)}`)), endGuard("chosen (ε := Empty) hit", ENDS.value(`v == ${scalarTerm(11)}`)),
+      ...runs.map(({ list, i }) => `#guard ${list}${i} == ${scalarTerm(read[list][i]!.length + 1)}`),
+    ]
+    const source = [HEADER([mod]), SHOWN, moduleText(mod).join("\n"), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
+    const outcome = await lean(source, { name: "SeveralLongTexts", limit: true, runTimeoutMs: 900_000 })
+    expect(outcome.output.split("\n").filter((line) => line.includes("error")).join("\n").slice(0, 2000)).toBe("")
+    expect(outcome.status).toBe(0)
+    // Control: without the pieces Lean takes none of these. It takes each case of `chosen` apart, which has no piece.
+    const whole = source.slice(0, source.lastIndexOf("\nopen ")).replaceAll("TsLean.piece fun _ => ", "").split("\n")
+    const control = await lean(whole.join("\n"), { name: "SeveralWithoutPieces", limit: true, runTimeoutMs: 900_000 })
+    const failed = [...control.output.matchAll(/:(\d+):\d+: error: maximum recursion depth/g)].map(([, line]) => /^(?:private )?def (\w+)/.exec(whole[Number(line) - 1]!)?.[1])
+    expect(failed.sort()).toEqual(["called", "cut", "few", "four", "isOne", "isRead", "more", "record", "short", "shortest", "whole"])
+  })
+
+  it("is a piece where the declaration builds more than 1800 elements, and keeps its form otherwise", () => {
+    const pieces = (...parts: readonly TsirExpr[]): number =>
+      Object.values(translate([moduleOf(PATH, { functions: [fnOf("joins", [ret(joined(local("a", STR), ...parts))], { a: STR }, STR)] })]).files).join("\n").split("TsLean.piece").length - 1
+    const long = (...elements: readonly number[]): readonly TsirExpr[] => elements.map((n, i) => lit(text(`t${i}`, n * 64)))
+    const short = (n: number): readonly TsirExpr[] => Array.from({ length: n }, () => lit("s"))
+    // Each part of a concatenation counts 1, and a short text 1 more.
+    expect([long(900, 897), long(900, 898), long(1000), long(8000), short(899), short(900), [...long(800), ...short(499)], [...long(801), ...short(499)]].map((parts) => pieces(...parts))).toEqual([0, 2, 0, 0, 0, 4, 0, 3])
   })
 
   it("is refused past the limit, with the weight, at the declaration that holds it", () => {

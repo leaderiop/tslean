@@ -73,10 +73,19 @@ export function inAppendOrder<T>(parts: readonly T[], append: (left: T, right: T
   return flatChains.enabled ? joined(parts, append, nested) : nested(parts)
 }
 
-/** The concatenation of the texts `parts`. */
-export function appended(parts: readonly string[]): string {
-  return parts.length === 0 ? jsStringTerm("") : inAppendOrder(parts, (l, r) => `(TsLean.JsString.append ${l} ${r})`)
+/** The concatenation of the texts `parts`; `cut`: in pieces, each a function of its own (`literal-size.ts#crowdedParts`, T-P6-820). */
+export function appended(parts: readonly string[], cut = false): string {
+  if (parts.length === 0) return jsStringTerm("")
+  if (!cut || !flatChains.enabled) return inAppendOrder(parts, append)
+  if (parts.length <= PARTS_PIECE) return `(TsLean.piece fun _ => ${inAppendOrder(parts, append)})`
+  const half = Math.ceil(parts.length / 2)
+  return append(appended(parts.slice(0, half), true), appended(parts.slice(half), true))
 }
+
+const append = (left: string, right: string): string => `(TsLean.JsString.append ${left} ${right})`
+
+/** The most parts of a concatenation in one piece. */
+const PARTS_PIECE = 256
 
 /** Does one of `tests`, at least one, hold? As halves of more than {@link JOIN_RUN}, whose runs are lists: Lean's compiler makes a
  * branch of each `||`, and does not finish 2000 of them. */

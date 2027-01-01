@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirPart, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { PIECE_WEIGHT, WHOLE_WEIGHT, literalWeight, literalsWeight, pieces } from "../src/literal-size.ts"
+import { PIECE_WEIGHT, WHOLE_WEIGHT, literalWeight, literalsWeight, crowdedParts, pieces } from "../src/literal-size.ts"
 import { translate } from "../src/translation.ts"
 import { INPUT, SIZES } from "./fixtures/literal-in-pieces/write.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
@@ -157,5 +157,56 @@ describe("which literals are pieces", () => {
     expect(of(lambda(large))).toEqual([large])
     const both = object(...numbers(WHOLE_WEIGHT - 10))
     expect(of(object(lambda(both), lambda(both)))).toEqual([])
+  })
+})
+
+describe("which long texts and concatenations are pieces (T-P6-820)", () => {
+  const STR = { k: "str" }
+  const num = (value: number): TsirExpr => ({ k: "lit", value, type: { k: "num" } }) as unknown as TsirExpr
+  /** A text that is written in `n` elements. */
+  const text = (n: number): TsirExpr => ({ k: "lit", value: "x".repeat(n), type: STR }) as unknown as TsirExpr
+  const call = (...args: readonly TsirExpr[]): TsirExpr => ({ k: "call", callee: "v:a.ts#f", args, type: STR }) as unknown as TsirExpr
+  const object = (...values: readonly TsirExpr[]): TsirExpr => ({ k: "object", decl: "t:a.ts#R", fields: values.map((value, i) => ({ name: `f${i}`, value })), type: { k: "ref", decl: "t:a.ts#R" } }) as unknown as TsirExpr
+  const array = (...values: readonly TsirExpr[]): TsirExpr => ({ k: "array", items: values.map((value) => ({ k: "item", value })), type: { k: "array", elem: STR, readonly: true } }) as unknown as TsirExpr
+  const joined = (...parts: readonly TsirExpr[]): TsirExpr => ({ k: "strConcat", parts, type: STR }) as unknown as TsirExpr
+  const numbers = (n: number): TsirExpr[] => Array.from({ length: n }, (_, i) => num(i))
+  const shorts = (n: number): TsirExpr[] => Array.from({ length: n }, () => text(1))
+  const of = (root: TsirPart, isTuple = false): readonly TsirExpr[] => [...crowdedParts(root, () => isTuple, pieces(root, () => isTuple), (one) => one.length)]
+
+  it("every one of a definition that builds more than the threshold, and none in one that builds as much", () => {
+    const [a, b, c] = [text(900), text(899), text(900)]
+    expect(of(call(a, c))).toEqual([])
+    expect(of(call(a, c, text(1)))).toEqual([a, c])
+    expect(of(call(a, b, text(1)))).toEqual([])
+  })
+
+  it("a literal beside them counts three for its weight", () => {
+    const [a, b] = [text(400), text(401)]
+    // 4 + 296 = 300, which is 900.
+    expect(of(call(array(...numbers(296)), a, text(500)))).toEqual([])
+    expect(of(call(array(...numbers(296)), b, text(500)))).toEqual([b, expect.anything()])
+  })
+
+  it("a concatenation is one with those it starts with, and a piece where it has more than one run of parts", () => {
+    const inner = joined(...shorts(30))
+    const outer = joined(inner, ...shorts(3))
+    const long = text(1750)
+    expect(of(call(outer, long))).toEqual([outer, long])
+    expect(of(call(joined(...shorts(32)), long))).toEqual([long])
+    expect(of(call(joined(...shorts(25)), long))).toEqual([])
+  })
+
+  it("a literal that is a piece, and each piece of a list that is cut, is counted alone", () => {
+    const record = (t: TsirExpr): TsirExpr => object(...numbers(590), t)
+    const [a, b] = [text(10), text(10)]
+    // Two of them are too many for one definition: one is taken out.
+    expect(of(call(record(a), record(b)))).toEqual([])
+    const [c, d, e] = [text(1000), text(1000), text(1000)]
+    expect(of(call(object(...numbers(700), d, e)))).toEqual([d, e])
+    // Weights of 9.3 each, and of 251 for the numbers between them.
+    expect(of(array(c, d, ...numbers(700)))).toEqual([c, d])
+    expect(of(array(c, ...numbers(700), d))).toEqual([])
+    expect(of(array(c, ...numbers(700), d, e))).toEqual([d, e])
+    expect(of(array(c, ...numbers(700), d), true)).toEqual([c, d])
   })
 })

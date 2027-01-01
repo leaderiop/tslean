@@ -1,4 +1,4 @@
-import { WHOLE_WEIGHT, literalsWeight, pieces } from "./literal-size.ts"
+import { WHOLE_WEIGHT, literalsWeight, pieces, crowdedParts } from "./literal-size.ts"
 import { OperationLog } from "./operations.ts"
 import { baseTypeOf, constantFlows, functionFlows, idName, stronglyConnected, walkExpr } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
@@ -24,6 +24,8 @@ export interface Emitters {
   readonly stmts: (stmts: readonly TsirStmt[], ctx: DeclarationScope) => StmtEmission
   /** A text of the program (`model-run.ts#literalTerm`): how it is written depends on the runs of all constants, and a run imports emission modules. */
   readonly text: (text: string, program: ProgramIndex) => string
+  /** In how many elements of a list `text` writes it. */
+  readonly elements: (text: string, program: ProgramIndex) => number
 }
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).
@@ -75,7 +77,8 @@ export interface DeclarationScope {
   readonly matched: Map<string, MatchedCarrier>
   /** The long lists of the declaration are written in pieces (`literal-size.ts`, T-P6-256). */
   readonly cutsLists: boolean
-  /** The literals that are pieces of the declaration, each a function of its own ({@link pieces}, T-P6-741). */
+  /** The literals and the long texts that are pieces of the declaration, each a function of its own, and the concatenations written in pieces ({@link pieces},
+   * {@link crowdedParts}). */
   readonly pieces: ReadonlySet<TsirExpr>
   /** The clock of a function that reads the host clock (T-P6-60, H-18): `null` for every other declaration. A lambda's
    * scope shares it, but no lambda reads it (`emitFunction` refuses the function, `clockUseProblem`). */
@@ -252,10 +255,11 @@ export function writtenBackOf(fn: TsirFunction, program: ProgramIndex): Set<stri
   return writtenBack
 }
 
-const literalCuts = (root: TsirPart, program: ProgramIndex): Pick<DeclarationScope, "cutsLists" | "pieces"> => ({
-  cutsLists: literalsWeight(root) > WHOLE_WEIGHT,
-  pieces: pieces(root, (e) => baseTypeOf(e.type, program.facts.types).k === "tuple"),
-})
+const literalCuts = (root: TsirPart, program: ProgramIndex, emit: Emitters): Pick<DeclarationScope, "cutsLists" | "pieces"> => {
+  const isTuple = (e: TsirExpr): boolean => baseTypeOf(e.type, program.facts.types).k === "tuple"
+  const literals = pieces(root, isTuple)
+  return { cutsLists: literalsWeight(root) > WHOLE_WEIGHT, pieces: new Set([...literals, ...crowdedParts(root, isTuple, literals, (text) => emit.elements(text, program))]) }
+}
 
 /** The error type of a constant that holds no function: the one its initialiser is run at (`emitConstant`). */
 const NO_ERROR = "_root_.Empty"
@@ -283,7 +287,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     const typed = (err: string): string => typeText(constant.type, { program: program.facts.types, names: lean, err })
     const kind = errorTypeOfDeclaration(constant.id as string, program)
     const errName = errorTypeText(kind, program, lean) ?? (typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε")
-    return { program, emit, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), unread: new Set(), chosenByStep: new Set(), ...literalCuts(constant.value, program), clock: null, operations: new OperationLog() }
+    return { program, emit, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), unread: new Set(), chosenByStep: new Set(), ...literalCuts(constant.value, program, emit), clock: null, operations: new OperationLog() }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
@@ -315,7 +319,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     matched: new Map(),
     unread: new Set(),
     chosenByStep: new Set(),
-    ...literalCuts(fn.body, program),
+    ...literalCuts(fn.body, program, emit),
     clock: program.clockReaders.has(fn.id as string) ? clockScope(names) : null,
     operations: new OperationLog(),
   }

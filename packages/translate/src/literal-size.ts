@@ -1,5 +1,6 @@
 import { exprParts, stmtParts } from "@ts-lean/tsir"
 import type { TsirExpr, TsirPart, TsirStmt } from "@ts-lean/tsir"
+import { JOIN_RUN, concatenated } from "./expr/flat-chains.ts"
 import { textWeight } from "./print.ts"
 
 /* How much of a declaration is list literals, and how much of that Lean takes (T-P6-227, T-P6-256).
@@ -13,9 +14,14 @@ import { textWeight } from "./print.ts"
 
 /** What a list or an object weighs beside its parts; any other value weighs 1, and a long text more ({@link textWeight}). */
 export const CONTAINER_WEIGHT = 4
-/** The literals of a declaration are written whole up to this weight, all together: half of the least that Lean was seen to stop at, a record
- * of lists of 1200 fractions (T-P6-741). */
-export const WHOLE_WEIGHT = 600
+/** How much one definition may build before its literals, its long texts and its concatenations are written in pieces, counted in elements of a list of short texts.
+ * Lean's code generator recurses over the values that a definition builds, whatever they belong to, and ends at some 3700 such elements (Lean 4.34.0,
+ * T-P6-741, T-P6-820): this is half of that. */
+export const BUILT_WHOLE = 1800
+/** What a literal of the weight 1 builds, in the same elements: 2.4 for a whole number in a list, and 3 for a fraction. */
+const ELEMENTS_OF_WEIGHT = 3
+/** The literals of a declaration are written whole up to this weight, all together. */
+export const WHOLE_WEIGHT = BUILT_WHOLE / ELEMENTS_OF_WEIGHT
 /** The weight of a piece. An element that weighs more is a piece alone. */
 export const PIECE_WEIGHT = 256
 /** The most that the list literals of a declaration may weigh: 140000 thousand heartbeats at 14 for each unit. */
@@ -107,6 +113,45 @@ export function pieces(root: TsirPart, isTuple: (e: TsirExpr) => boolean): Reado
   return out
 }
 
+/** The long texts and the concatenations that are written in pieces too, all of a definition that builds more than {@link BUILT_WHOLE} beside each other: no text or
+ * part is too many by itself there. `taken` are its literals that are pieces ({@link pieces}), each a definition of its own, as is each piece of a list that is
+ * cut. `elementsOf` says in how many elements a text is written in one list. */
+export function crowdedParts(root: TsirPart, isTuple: (e: TsirExpr) => boolean, taken: ReadonlySet<TsirExpr>, elementsOf: (text: string) => number): ReadonlySet<TsirExpr> {
+  const out = new Set<TsirExpr>()
+  const cuts = literalsWeight(root) > WHOLE_WEIGHT
+  const definition = (parts: readonly TsirPart[], isLiteral: boolean): void => {
+    let built = 0
+    const large: TsirExpr[] = []
+    const visit = (part: TsirPart, inLiteral: boolean): void => {
+      if (!isExpr(part)) part.flatMap(stmtParts).forEach((one) => visit(one, inLiteral))
+      else if (isText(part)) {
+        const elements = elementsOf(part.value)
+        built += Math.max(elements, inLiteral ? ELEMENTS_OF_WEIGHT * textWeight(part.value) : 1)
+        if (elements > 1) large.push(part)
+      } else if (taken.has(part) && !parts.includes(part)) {
+        built += ELEMENTS_OF_WEIGHT
+        definition([part], true)
+      } else if (part.k === "strConcat") {
+        const all = concatenated(part)
+        built += all.length
+        if (all.length > JOIN_RUN) large.push(part)
+        all.forEach((one) => visit(one, false))
+      } else if (cuts && part.k === "array" && !isTuple(part) && literalWeight(part) > PIECE_WEIGHT) {
+        built += ELEMENTS_OF_WEIGHT * CONTAINER_WEIGHT
+        for (const piece of packed(part.items.map((item) => ({ value: item.value, weight: itemWeight(item.value, item.k === "spread") })))) definition(piece.map((item) => item.value), true)
+      } else {
+        const inside = inLiteral || writesLiteral(part)
+        if (inside) built += ELEMENTS_OF_WEIGHT * own(part)
+        exprParts(part).forEach((one) => visit(one, inside))
+      }
+    }
+    parts.forEach((part) => visit(part, isLiteral))
+    if (built > BUILT_WHOLE) for (const part of large) out.add(part)
+  }
+  definition([root], false)
+  return out
+}
+
 /** What of `part` is written at its place in a declaration that cuts its lists: a list of more than one piece and a function are taken out of it. */
 function weightInPlace(part: TsirPart): number {
   if (!isExpr(part) || part.k === "lambda") return 1
@@ -127,7 +172,24 @@ export interface ListItem {
   readonly spread: boolean
 }
 
-export const listItem = (value: TsirExpr, text: string, spread = false): ListItem => ({ text, weight: literalWeight(value) + (spread ? CONTAINER_WEIGHT : 0), spread })
+const itemWeight = (value: TsirExpr, spread: boolean): number => literalWeight(value) + (spread ? CONTAINER_WEIGHT : 0)
+
+export const listItem = (value: TsirExpr, text: string, spread = false): ListItem => ({ text, weight: itemWeight(value, spread), spread })
+
+/** The pieces that `items` are written in: each as long as it weighs no more than {@link PIECE_WEIGHT}, or an item alone. */
+function packed<T extends { readonly weight: number }>(items: readonly T[]): readonly (readonly T[])[] {
+  const all: T[][] = []
+  let weight = Infinity
+  for (const item of items) {
+    if (weight + item.weight > PIECE_WEIGHT) {
+      all.push([])
+      weight = 0
+    }
+    all.at(-1)!.push(item)
+    weight += item.weight
+  }
+  return all
+}
 
 /** The lists that `items` are, one appended to the other: the spread ones, and those of the elements between them. */
 function segments(items: readonly ListItem[], list: (elements: string) => string): readonly string[] {
@@ -153,16 +215,7 @@ const OF_ARRAY = (elements: string): string => `(TsLean.List.ofArray [${elements
 
 /** The Lean list of `items`; `cut`: in pieces, where it weighs more than one. `whole` writes the elements of a list that is not cut. */
 export function listTerm(items: readonly ListItem[], cut: boolean, whole: (elements: string) => string = OF_ARRAY): string {
-  const pieces: ListItem[][] = []
-  let weight = Infinity
-  for (const item of items) {
-    if (weight + item.weight > PIECE_WEIGHT) {
-      pieces.push([])
-      weight = 0
-    }
-    pieces.at(-1)!.push(item)
-    weight += item.weight
-  }
+  const pieces = packed(items)
   if (cut && pieces.length > 1) {
     const written = pieces.map((piece) => `fun _ => ${segments(piece, piece.some((item) => item.spread) ? OF_ARRAY : (elements) => `[${elements}]`).join(" ++ ")}`)
     return `(TsLean.List.ofPieces [${written.join(", ")}])`

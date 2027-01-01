@@ -163,7 +163,7 @@ const inPiece = (expr: TsirExpr, e: Emission, ctx: DeclarationScope): Emission =
 export function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
   switch (expr.k) {
     case "lit":
-      return emitLit(expr, ctx)
+      return inPiece(expr, emitLit(expr, ctx), ctx)
     case "libConst":
       return emitLibConst(expr, ctx)
     case "var":

@@ -158,6 +158,12 @@ function inLists(elements: readonly string[]): string | undefined {
   return `(TsLean.List.ofPieces [${lists.join(", ")}])`
 }
 
+/** How many elements the one list has that {@link jsStringTerm} writes `s` in with the same `longest`; 1 for a text that is no list. */
+export function textElements(s: string, longest: number): number {
+  const elements = isWellFormedUtf16(s) ? textPieces(s, longest).length : s.length
+  return elements <= LIST_WHOLE ? elements : Math.ceil(elements / LIST_PIECE)
+}
+
 /** What a text weighs among the literals of a declaration (`literal-size.ts`), where 10000 is the most. One with a lone surrogate: 5 for 3 units, so that
  * 6000 of them, the most in one declaration, take Lean no longer than the dearest run of a constant may. Any other: 1, and a half for each {@link TEXT_WHOLE}
  * bytes past the first ones. Lean (4.34.0) takes 9 thousand heartbeats for a text in a list, 20 for one of two pieces and 5 for each piece more, so that no
