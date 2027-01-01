@@ -588,8 +588,12 @@ class Stages {
     this.refused = `the first stage is green, and the second one does not begin: ${other.tasks.join(", ")} is judged in ${other.root} too, which began before. A task belongs to one place (PROTOCOL §9.2): take it out of one of the two rounds`
     this.dear.end()
   }
+  /** An earlier gate can have found all of the first stage green. */
+  start() {
+    if (this.open.size === 0) this.#begin()
+  }
+  /** It only makes the second stage begin earlier, so without an answer that one begins at the end of the first. */
   async lookAhead() {
-    if (this.open.size === 0) this.#begin() // an earlier gate found all of the first stage green
     const idle = idleMeter(AHEAD.ms)
     while (this.second.length > 0 && !this.#isOpen && !this.dear.ended) {
       const now = idle()
@@ -668,7 +672,8 @@ async function runAll(jobs) {
     const unprepared = suites.filter(({ check }) => check.leads).map(({ name }) => name)
     if (unprepared.length > 0) say(`${unprepared.join(", ")} runs in the first stage, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare)`)
     if (stages.second.length > 0) say(`second stage, when all others are green: ${stages.second.map(({ name }) => name).join(", ")}`)
-    void stages.lookAhead()
+    stages.start()
+    stages.lookAhead().catch((error) => say(`the second stage does not begin ahead: ${error.message}`))
     return [...built, ...(await run(suites, undefined, true))]
   }
   // They stand in no slot, and the first suites begin in the same second: the queue has to know what they may still take.

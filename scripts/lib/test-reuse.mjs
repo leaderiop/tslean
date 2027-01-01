@@ -231,6 +231,7 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  *
  * - `vitest`: the files for the ordinary run of vitest, or null for all of them, without a list;
  * - `env`: the variables that run of vitest gets beside those of the caller, with a smaller number of workers when its largest files do not fit together (T-P6-587);
+ * - `later`: the files that `only` leaves to another run;
  * - `reused`, `alone`: `Map<file, counts>` of the green files that vitest does not have to run;
  * - `settle(results, { excused, red })`: to call with what vitest did (`resultsOf`, or null when it left no report). `red` says that the caller
  *   calls that run red, for whatever reason; `excused` that every failure was a load flake, and each of these files was green again alone. Resolves to the reasons why the check is red although its tests may be green.
@@ -256,7 +257,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   let whole = () => {}
   const everything = (reason, more = {}, settle = async () => [], gaveWay = () => false) => {
     log(`${NOTHING_REUSED}${reason}`)
-    return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle, gaveWay, endsGreen: () => whole() }
+    return { vitest: null, later: [], env: more, reused: new Map(), alone: new Map(), settle, gaveWay, endsGreen: () => whole() }
   }
   if (directory === null) return everything("there are no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
   if (env.TSL_VITEST_SERIAL === "1") return everything("TSL_VITEST_SERIAL=1 asks for their order")
@@ -624,6 +625,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length + unshared.length === 0 ? "" : `, ${red.length + unshared.length} RED`}`)
   return {
     vitest,
+    later,
     env: fewer(vitest),
     reused,
     alone,

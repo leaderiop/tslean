@@ -179,6 +179,55 @@ describe.runIf(linux)("the commands", () => {
     expect(run("--stage", "third", "packages/q").status).not.toBe(0)
   })
 
+  it.each([
+    ["leaves an error outside the tests", '  void Promise.reject(new Error("outside"))\n  expect(1).toBe(1)'],
+    ["ends its process", '  process.kill(process.pid, "SIGKILL")'],
+  ])("a test file that %s is red in each stage, however often it runs: vitest calls it green then (T-P6-832)", (_, body) => {
+    install()
+    test(GIT, body)
+    // A file of that list runs in vitest. Alone it is red at once.
+    put("tests/known-failures.json", JSON.stringify([{ id: `${GIT} > another test` }]))
+    commit("it")
+    const stages = ["first", "first", "second"].map((stage) => run("--stage", stage, "packages/q"))
+    expect(stages.map(({ status }) => status), stages.map(({ text }) => text).join("\n---\n")).toEqual([1, 1, 1])
+    for (const { text } of stages) {
+      expect(text).toContain(`${GIT} runs in vitest`)
+      expect(text).not.toMatch(new RegExp(`${GIT}.*reused from`))
+    }
+  })
+
+  it("what the first stage ran green does not count with other packages, and a red file stays in that stage though it is dear now (T-P6-832)", () => {
+    install()
+    const first = () => run("--stage", "first", "packages/q")
+    const second = () => run("--stage", "second", "packages/q")
+    expect(first()).toMatchObject({ status: 0 })
+    expect(second().text).toContain("reused from the first stage of this gate")
+    put("node_modules/dep/index.js", "export const seven = 8\n")
+    put("node_modules/.pnpm/lock.yaml", "other\n")
+    const other = second()
+    expect(other, other.text).toMatchObject({ status: 1 })
+    expect(other.text).not.toContain("first stage of this gate")
+    expect(first(), "red now").toMatchObject({ status: 1 })
+    const dear = () => writeRecord(store, { ...readRecord(store, PACKAGE)!, ms: 41_000, aloneMs: 41_000 })
+    dear()
+    const again = first()
+    expect(again, again.text).toMatchObject({ status: 1 })
+    expect(again.text).not.toContain("left to the second stage")
+    put("packages/p/src/deep.ts", "export const deep = 6\n")
+    commit("another tree, as in the search for the branch at fault")
+    expect(first()).toMatchObject({ status: 1 })
+    test(PACKAGE, "  expect(seven).toBe(8)", 'import { seven } from "dep"')
+    commit("the repair")
+    expect(first()).toMatchObject({ status: 0 })
+    dear()
+    test(PACKAGE, "  expect(seven).toBe(8) // and", 'import { seven } from "dep"')
+    commit("green since, so it is dear like any other")
+    expect(first().text).toContain("1 dear test file(s) are left to the second stage")
+    writeFileSync(path.join(store, "OFF"), JSON.stringify({ at: "x", commit: "y", differences: ["z"] }))
+    expect(first(), "without the reuse the second stage runs every file").toMatchObject({ status: 0 })
+    expect(second().text).toContain("every test file runs in vitest")
+  })
+
   it("the vitest phase of the full check: everything when the net is overdue, then the records, and a wrong record makes it red", () => {
     install()
     put("tests/known-failures.json", "[]\n")

@@ -4,11 +4,13 @@
  * had a red that this stage finds.
  *
  * Nothing is dropped, and nothing runs twice: what the first stage of a suite ran green is kept here with the tree of git, and the second stage of that suite runs the other files.
- * It is no record of results (test-record.mjs): it holds for this worktree and this very tree, as the result of a check of the gate does.
+ * It is no record of results (test-record.mjs): it holds for this worktree, this very tree, and the same packages, tools, machine and environment (`sharedPart`).
  */
+import { createHash } from "node:crypto"
 import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { git, readJson, recordsOf } from "./gate-paths.mjs"
+import { sharedPart } from "./test-record.mjs"
 
 /** A test file that took no longer the last time is cheap. */
 export const CHEAP_MS = 40_000
@@ -20,25 +22,34 @@ export const ALSO_FIRST = new Map([
 
 export const STAGES = ["first", "second"]
 
-/** `ms`: how long the file took the last time. One without a time counts as cheap. */
-export const isFirst = (file, ms) => ALSO_FIRST.has(file) || !Number.isFinite(ms) || ms <= CHEAP_MS
+/** `ms`: how long the file took the last time. One without a time counts as cheap, and so does one that was `red` here: else a file near the limit could go to the second stage and its check be green. */
+export const isFirst = (file, ms, red = new Set()) => ALSO_FIRST.has(file) || red.has(file) || !Number.isFinite(ms) || ms <= CHEAP_MS
 
 const fileOf = (root, names) => path.join(recordsOf(root), `first-stage.${names.map((name) => name.replace(/\/$/, "").replaceAll("/", "-")).sort().join("+")}.json`)
-/** The tree of git that the worktree holds, null with an edit in it. */
-const treeOf = (root) => (git(root, "status", "--porcelain") === "" ? git(root, "rev-parse", "HEAD^{tree}") : null)
 
-/** What the first stage of the suite `names` ran green on the tree of now: each file with its counts. */
-export function greenBefore(root, names) {
-  const kept = readJson(fileOf(root, names))
-  return new Map(kept !== null && kept.tree === treeOf(root) ? Object.entries(kept.files) : [])
+/** On what a result of the first stage rests: the tree of git and what every key holds. Null with an edit in the worktree, or when a part is not known: then nothing is kept, and nothing taken. */
+export function standOf(root) {
+  if (git(root, "status", "--porcelain") !== "") return null
+  try {
+    return createHash("sha256").update(JSON.stringify([git(root, "rev-parse", "HEAD^{tree}"), sharedPart(root)])).digest("hex")
+  } catch {
+    return null
+  }
 }
 
-/** Keeps the `files` that were green, `{ [file]: counts }`, when the worktree is still the `tree` that they began with. Those of an earlier first stage on it stay. */
-export function keepGreen(root, names, tree, files) {
-  if (tree === null || treeOf(root) !== tree) return
+/** What the first stages of the suite `names` left here: the files that were `green` on `stand`, each with its counts, and those that were `red` the last time, on whatever tree. */
+export function readFirst(root, names, stand) {
+  const kept = readJson(fileOf(root, names))
+  return { green: new Map(stand !== null && kept?.stand === stand ? Object.entries(kept.files) : []), red: new Set(kept?.red ?? []) }
+}
+
+/** Keeps the files that were green, `[file, counts][]`, when all is still as it was at the `stand` that they began with, and the names of the red ones in any case. */
+export function keepFirst(root, names, stand, green, red) {
+  const before = readFirst(root, names, stand)
+  const holds = stand !== null && standOf(root) === stand
+  const files = holds ? { ...Object.fromEntries(before.green), ...Object.fromEntries(green) } : {}
   const file = fileOf(root, names)
   mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(`${file}.${process.pid}`, JSON.stringify({ tree, files: { ...Object.fromEntries(greenBefore(root, names)), ...Object.fromEntries(files) } }))
+  writeFileSync(`${file}.${process.pid}`, JSON.stringify({ stand: holds ? stand : null, files, red: [...new Set([...before.red, ...red])].filter((each) => !green.some(([name]) => name === each)) }))
   renameSync(`${file}.${process.pid}`, file)
 }
-export { treeOf }

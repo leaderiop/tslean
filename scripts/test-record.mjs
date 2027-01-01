@@ -43,7 +43,7 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { endWith } from "./lib/end-of-output.mjs"
-import { greenBefore, isFirst, keepGreen, STAGES, treeOf } from "./lib/first-stage.mjs"
+import { isFirst, keepFirst, readFirst, STAGES, standOf } from "./lib/first-stage.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import "./lib/memory-limit.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -324,16 +324,19 @@ async function run() {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) stop(signal)
   try {
     const list = path.join(root, "tests/known-failures.json")
-    const tree = stage === undefined ? null : treeOf(root)
-    const reuse = await startReuse({ root, directory, jobs, select, before: stage === undefined || isFresh !== null ? undefined : greenBefore(root, names), only: stage === "first" ? isFirst : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
+    const stand = stage === undefined || isFresh !== null ? null : standOf(root)
+    const earlier = stage === undefined ? undefined : readFirst(root, names, stand)
+    const reuse = await startReuse({ root, directory, jobs, select, before: earlier?.green, only: stage === "first" ? (file, ms) => isFirst(file, ms, earlier.red) : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
     // Without records nothing says what is dear, and the second stage runs every file.
     const left = reuse.vitest ?? (stage === "first" ? [] : files)
     let code = 0
+    let ended = 0 // vitest itself
     let results = new Map()
     if (left.length > 0) {
       const report = path.join(place, "report.json")
       const child = spawn("npx", ["vitest", "run", "--reporter=default", `--reporter=${path.join(import.meta.dirname, "lib/live-reporter.mjs")}`, "--reporter=json", `--outputFile.json=${report}`, ...left], { cwd: root, stdio: "inherit", env: { ...process.env, ...reuse.env } })
       code = await new Promise((resolve, reject) => child.on("error", reject).on("exit", (status) => resolve(status ?? 1)))
+      ended = code
       results = existsSync(report) ? resultsOf(JSON.parse(readFileSync(report, "utf8")), root) : null
     }
     const problems = await reuse.settle(results, { red: code !== 0 })
@@ -341,7 +344,13 @@ async function run() {
       console.error(`test-record: ${problem}`)
       code ||= 1
     }
-    if (stage === "first" && problems.every((problem) => / is red: /.test(problem))) keepGreen(root, names, tree, [...reuse.reused, ...reuse.alone, ...[...(results ?? [])].filter(([, { green }]) => green).map(([file, { counts }]) => [file, counts])])
+    if (stage === "first" && reuse.vitest !== null) {
+      // With an error outside the tests, or a dead worker, vitest ends red and calls each file green: then none of its files has a result.
+      const ofVitest = ended === 0 ? [...(results ?? [])].filter(([, { green }]) => green).map(([file, { counts }]) => [file, counts]) : []
+      const green = problems.every((problem) => / is red: /.test(problem)) ? [...reuse.reused, ...reuse.alone, ...ofVitest] : []
+      const without = new Set([...green.map(([file]) => file), ...reuse.later])
+      keepFirst(root, names, stand, green, files.filter((file) => !without.has(file)))
+    }
     if (code === 0) {
       const counts = [...reuse.reused.values(), ...reuse.alone.values(), ...[...results.values()].map((each) => each.counts)]
       const sum = (state) => counts.reduce((all, each) => all + (each[state] ?? 0), 0)
