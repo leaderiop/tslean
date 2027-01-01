@@ -189,4 +189,4 @@ T-P6-640 (done) has the general question: a module whose loading throws or has n
 - **Not run:** `pnpm check` (the sentinel, §9.2) and mutation tests. Left to the check of main: `tests/declared-inputs.test.ts` and `tests/noted-extractions-traced.test.ts`.
 
 ### 2027-01-01T10:35Z · obj-landing-1 · note, the task stays done
-- **A later repair of its test:** the row of `schema-load.test.ts` about the programs that Node does not load extracts its project once instead of about 98 times (c3b478089). Made by obj-O3, read by a868d9042a7000864, who said yes and ran nothing; the gate under the name of this task judges it. It came up in T-P6-817, which is still in review.
+- **A later repair of its test is under way:** with `TSL_TEST_FRESH=1`, as in the complete check of main, rows of `schema-load.test.ts` extract the whole project once for each file and run past their limit. A first commit (c3b478089, obj-O3) mended one of them and was not enough: a868d9042a7000864 took his yes back, and it did not land. It came up in T-P6-817, which is still in review.
