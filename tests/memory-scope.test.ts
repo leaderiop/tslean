@@ -5,7 +5,7 @@ import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
 import { belowGate, belowLanding, belowPreparation, describeDeath, describeRun, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
-import { readLowWeight } from "../scripts/lib/check-slots.mjs"
+import { ANSWER_MAX_MS, FULL_WEIGHT, readLowWeight } from "../scripts/lib/check-slots.mjs"
 import setupStandBack, { limitFor } from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
@@ -482,6 +482,22 @@ describe("the weight of a run", () => {
     expect(heavy("suite", "--train")).toMatch(/^tsl-run-.* 100$/)
     expect(heavy("full")).toMatch(/^tsl-run-.* 100$/)
   })
+  it.skipIf(!HAS_SYSTEMD)("a full check has half of it while the last answer about main is young, and the whole when that gets old during the run (T-P6-799)", () => {
+    const answered = (ago: number) => writeFileSync(path.join(dir, "slots", "main-answer.json"), JSON.stringify({ at: Date.now() - ago }))
+    mkdirSync(path.join(dir, "slots"), { recursive: true })
+    answered(60_000)
+    expect(heavy("full")).toMatch(new RegExp(`^tsl-run-.* ${FULL_WEIGHT}$`))
+    answered(60_000)
+    expect(heavy("full", "--train"), "a landing waits for this one").toMatch(/^tsl-run-.* 100$/)
+    answered(ANSWER_MAX_MS)
+    expect(heavy("full")).toMatch(/^tsl-run-.* 100$/)
+    // Writes each weight once, until the whole one is there.
+    const follow = `const fs = require("node:fs"); const file = "/sys/fs/cgroup" + fs.readFileSync("/proc/self/cgroup", "utf8").trim().slice(3) + "/cpu.weight"; let last; setInterval(() => { const now = fs.readFileSync(file, "utf8").trim(); if (now !== last) console.log("WEIGHT " + (last = now)); if (now === "100") process.exit() }, 20)`
+    answered(ANSWER_MAX_MS - 5000)
+    const { code, stdout, stderr } = runCommand(process.execPath, [HEAVY, "--kind", "full", "--", process.execPath, "-e", follow], { env: environment({ TSL_HEAVY_WEIGHT_LOOK_MS: "50" }), limitMs: 40_000 })
+    expect([code, stdout.match(/WEIGHT \d+/g)], stderr).toEqual([0, [`WEIGHT ${FULL_WEIGHT}`, "WEIGHT 100"]])
+    expect(stderr).toMatch(/this full check has the weight 50 of 100, until \d\d:\d\d at the latest\n[^]*this full check has the weight of a landing now, 100\n/)
+  }, 60_000)
 
   /**
    * Runs a command that has none of our own starters above it: a gate may wait for these rows themselves, and a scope keeps the parents. The shell that

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, arrange, defaultSlotDir, describeQueue, FULL_YIELD_MS, idleMeter, idleShare, keepReading, keptReadings, LOW_YIELD_MS, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, noteBeside, QUICK_MEMORY, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, arrange, defaultSlotDir, ANSWER_MAX_MS, describeQueue, FULL_BOUND_MS, idleMeter, idleShare, keepReading, keptReadings, lastAnswer, LOW_YIELD_MS, lowerUntil, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, noteBeside, QUICK_MEMORY, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
@@ -29,7 +29,7 @@ const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interv
 
 /** Why the one waiting run of a test waits, from its ticket; "started" when no ticket is left. */
 const reason = () => {
-  const ticket = names("wait-").find((name) => name !== "wait-train")
+  const ticket = [...names("own-"), ...names("wait-")].find((name) => name !== "wait-train")
   return ticket === undefined ? "started" : String(JSON.parse(readFileSync(path.join(slots, ticket, "owner.json"), "utf8")).waitsFor)
 }
 /**
@@ -56,41 +56,25 @@ const heldBackBy = async (expected: RegExp, begin: (stoppable: <A>(read: () => A
 
 describe("which run is next", () => {
   type Run = { kind: string; train?: boolean; token: string }
-  const full: Run = { kind: "full", token: "full" }
   const suite: Run = { kind: "suite", token: "suite" }
-  const train: Run = { kind: "full", train: true, token: "train" }
   const next = (live: string[], waiting: Run[]) => nextInQueue(live, waiting)?.token ?? null
 
-  it("four runs, one full check among them at most (T-P6-433)", () => {
+  it("four suites run, whatever full check is live or waits (T-P6-433, T-P6-799)", () => {
+    const full: Run = { kind: "full", token: "full" }
     expect(next([], [])).toBe(null)
-    expect(next([], [full])).toBe("full")
-    expect(next(["full"], [full])).toBe(null)
     expect(next(["suite", "suite", "suite"], [suite])).toBe("suite")
     expect(next(["suite", "suite", "suite", "suite"], [suite])).toBe(null)
-    expect(next(["full", "suite", "suite"], [suite])).toBe("suite")
-    expect(next(["full", "suite", "suite", "suite"], [suite])).toBe(null)
+    expect(next(["full", "suite", "suite", "suite"], [suite])).toBe("suite")
+    expect(next(["suite", "suite"], [full, suite])).toBe("suite")
+    expect(next([], [full]), "a full check is no suite").toBe(null)
   })
   it("no more than the guard can let start on a machine that does nothing else", () => {
-    expect(RUN_LIMITS.together * MIN_START_IDLE).toBe(1)
+    expect(RUN_LIMITS.suite * MIN_START_IDLE).toBe(1)
   })
-  it("a full check starts beside at most one live suite", () => {
-    expect(next(["suite"], [full])).toBe("full")
-    expect(next(["suite", "suite"], [full])).toBe(null)
-  })
-  it("suites do not pass a full check that waits for suites, so a stream of suites cannot starve it", () => {
-    expect(next(["suite", "suite"], [full, suite])).toBe(null)
-    expect(next(["suite"], [full, suite])).toBe("full")
-  })
-  it("a suite of a gate goes before the runs that came first, a full check too", () => {
+  it("a suite of a gate goes before the runs that came first", () => {
     const gate: Run = { kind: "suite", train: true, token: "gate" }
-    const arrived = [full, suite, gate].map((run, index) => ({ stress: false, startedAt: index, ...run }))
+    const arrived = [suite, gate].map((run, index) => ({ stress: false, startedAt: index, ...run }))
     expect(next(["suite", "suite"], arrange(arrived, 10))).toBe("gate")
-  })
-  it("a suite passes a second full check while the first one runs, and never a waiting train", () => {
-    expect(next(["full"], [full, suite])).toBe("suite")
-    expect(next(["full", "suite", "suite", "suite"], [full, suite])).toBe(null)
-    expect(next(["full"], [train, suite])).toBe(null)
-    expect(next(["suite", "suite", "suite", "suite"], [suite, full])).toBe(null)
   })
 })
 
@@ -109,6 +93,17 @@ describe("a run that stands back holds no place that another run waits for (T-P6
     expect(next(lows(4), ticket("full", 0, { kind: "full" }))).toEqual(["full"])
     expect(next([...lows(4), ...others(3)], ticket("landing", 0, { train: true }))).toEqual(["landing"])
     expect(next(others(4), ticket("landing", 0, { train: true })), "its own sort does hold places").toEqual([])
+  })
+  it("a full check has a place of its own: no landing waits for it, and it waits for no suite (T-P6-799)", () => {
+    const full = (token: string, minutesAgo: number, extra: object = {}) => ticket(token, minutesAgo, { kind: "full", ...extra })
+    const landing = ticket("landing", 0, { train: true })
+    expect(next([...others(1, "full"), ...others(3)], landing), "a live one").toEqual(["landing"])
+    expect(next(others(3), full("full", 200), landing), "one that waits, however long").toEqual(["landing", "full"])
+    expect(next(others(4), full("full", 0), landing)).toEqual(["full"])
+    expect(next(others(1, "full"), full("full", 200), landing), "one full check at a time").toEqual(["landing"])
+    expect(next([], full("second", 1), full("first", 2), full("old", 3, { old: true })), "the first of them, but for one of an older copy, which may wait for suites").toEqual(["first"])
+    expect(next([], full("first", 2), full("of a landing", 0, { train: true }))).toEqual(["of a landing"])
+    expect(next(others(1), full("full", 1), low("low", 0)), "what stands back lets it take its memory first").toEqual(["full"])
   })
   it("a landing does not wait for one that stands back and is before it in the queue", () => {
     const waited = LOW_YIELD_MS / 60_000
@@ -219,62 +214,24 @@ describe("the order of the queue (T-P6-376)", () => {
     expect(order(ticket("early", minutes + 1), ticket("stress", minutes, { stress: true }), ticket("late", minutes - 1))).toEqual(["early", "stress", "late"])
     expect(order(ticket("stress", minutes - 1, { stress: true }), ticket("late", 1))).toEqual(["late", "stress"])
   })
-  it("a full check that has waited long enough goes before the trains, if its ticket is of a copy that knows this (T-P6-433)", () => {
-    const minutes = FULL_YIELD_MS / 60_000
-    const full = (minutesAgo: number, extra: object = { ages: true }) => ticket("full", minutesAgo, { kind: "full", ...extra })
-    const train = ticket("train", minutes + 1, { train: true, ages: true })
-    expect(order(full(minutes), train)).toEqual(["full", "train"])
-    expect(order(full(minutes - 0.01), train)).toEqual(["train", "full"])
-    // Its own copy lets the train go first. If the train let it go first too, neither would start.
-    expect(order(full(minutes * 9, {}), train)).toEqual(["train", "full"])
-    expect(order(ticket("suite", minutes * 9, { ages: true }), train), "a suite does not age").toEqual(["train", "suite"])
-  })
-  it("a stream of gates does not keep the full check out (T-P6-433)", () => {
-    /** Three gate suites live, then a full check, then a new gate suite every minute; each runs for 5 minutes. The minute the full check starts. */
-    const startOfFull = (ages: object): number | null => {
-      let live = [1, 2, 3].map((end) => ({ kind: "suite", end }))
-      let waiting: { token: string; kind: string; startedAt: number }[] = [{ token: "full", kind: "full", startedAt: 0, ...{ train: false, stress: false, ...ages } }]
-      for (let minute = 0; minute < 240; minute++) {
-        live = live.filter(({ end }) => end > minute)
-        waiting.push({ token: `gate-${minute}`, kind: "suite", startedAt: minute * 60_000, ...{ train: true, stress: false, ages: true } })
-        for (;;) {
-          const run = nextInQueue(live.map(({ kind }) => kind), arrange(waiting, minute * 60_000))
-          if (run === null) break
-          if (run.token === "full") return minute
-          live.push({ kind: run.kind, end: minute + 5 })
-          waiting = waiting.filter(({ token }) => token !== run.token)
-        }
-      }
-      return null
+  it("copies from before T-P6-799 and the new ones agree on the one place, and neither waits for the other's ticket", async () => {
+    // What an older copy writes: its slot, then a ticket of its own. It reads the tickets `wait-*` alone.
+    const old = (name: string, token: string) => {
+      mkdirSync(path.join(slots, name), { recursive: true })
+      writeFileSync(path.join(slots, name, "owner.json"), JSON.stringify({ kind: "full", train: false, stress: false, ages: true, token, pid: process.pid, host: os.hostname(), startedAt: 1 }))
     }
-    expect(startOfFull({}), "what the rule is for").toBe(null)
-    const start = startOfFull({ ages: true })!
-    expect(start).toBeGreaterThanOrEqual(FULL_YIELD_MS / 60_000)
-    expect(start, "the suites that were live end first").toBeLessThanOrEqual(FULL_YIELD_MS / 60_000 + 5)
+    old("slot-full-0", "holder")
+    old("wait-old", "waiter")
+    let isIn = false
+    const waiting = acquireSlot({ dir: slots, kind: "full", pollMs: 20 }).then((slot) => ((isIn = true), slot))
+    await until(() => expect(names("own-")).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect([isIn, names("wait-")]).toEqual([false, ["wait-old"]])
+    rmSync(path.join(slots, "slot-full-0"), { recursive: true })
+    const slot = await waiting
+    expect([slot.name, names("own-"), names("slot-")]).toEqual(["slot-full-0", [], ["slot-full-0"]])
+    slot.release()
   })
-  it("a waiting full check marks its ticket, and starts before a waiting train when its time has come", async () => {
-    const now = Date.now
-    let later = 0
-    vi.spyOn(Date, "now").mockImplementation(() => now() + later)
-    try {
-      mkdirSync(path.join(slots, "wait-train"), { recursive: true })
-      writeFileSync(path.join(slots, "wait-train", "owner.json"), JSON.stringify({ kind: "suite", train: true, stress: false, ages: true, token: "train", pid: process.pid, host: os.hostname(), startedAt: Date.now() }))
-      let started = false
-      const waiting = acquireSlot({ dir: slots, kind: "full", pollMs: 20 }).then((slot) => ((started = true), slot))
-      await until(() => expect(names("wait-")).toHaveLength(2))
-      const ticket = names("wait-").find((name) => name !== "wait-train")!
-      expect(JSON.parse(readFileSync(path.join(slots, ticket, "owner.json"), "utf8")).ages).toBe(true)
-      later = FULL_YIELD_MS - 60_000
-      await new Promise((resolve) => setTimeout(resolve, 200))
-      expect(started).toBe(false)
-      later = FULL_YIELD_MS
-      const slot = await waiting
-      expect(slot.name).toBe("slot-full-0")
-      slot.release()
-    } finally {
-      vi.restoreAllMocks()
-    }
-  }, 30_000)
   it("goes by arrival while a waiter does not know the rule: two orders at one time would let two runs wait for each other", () => {
     expect(order(ticket("stress", 9, { stress: true }), ticket("old", 5, { stress: undefined }), ticket("late", 1))).toEqual(["stress", "old", "late"])
   })
@@ -698,7 +655,7 @@ describe("the memory guard (T-P6-157)", () => {
       /^null$/,
       () => {
         mkdirSync(path.join(slots, ".train"))
-        writeFileSync(path.join(slots, ".train", "owner.json"), JSON.stringify({ token: "train", kind: "full", train: true, pid: process.pid, host: os.hostname(), startedAt: Date.now() }))
+        writeFileSync(path.join(slots, ".train", "owner.json"), JSON.stringify({ token: "train", kind: "suite", train: true, pid: process.pid, host: os.hostname(), startedAt: Date.now() }))
         renameSync(path.join(slots, ".train"), train())
       },
       () => rmSync(train(), { recursive: true }),
@@ -854,19 +811,10 @@ describe("the memory beside live suites (T-P6-433)", () => {
     memory.free = 18
     for (const slot of [first, second, await third]) slot.release()
   })
-  it("a full check that has waited 15 minutes, and so goes before the landings, does not hold them back until the machine is idle (T-P6-703)", async () => {
-    mkdirSync(path.join(slots, "slot-suite-0"), { recursive: true })
-    writeFileSync(path.join(slots, "slot-suite-0/owner.json"), "{}")
-    const start = (waited: number, stoppable = (read: () => { idle: number; total: number } | null) => read) =>
-      acquireSlot({ dir: slots, kind: "full", low: false, since: Date.now() - waited, minIdle: 0.25, idleWindowMs: 60, settleMs: 0, pollMs: 20, readCpu: stoppable(processor(0).read), timeoutMs: 15_000 })
-    await heldBackBy(/^0\.0 % of the processor was idle/, (stoppable) => start(FULL_YIELD_MS - 60_000, stoppable))
-    ;(await start(FULL_YIELD_MS)).release()
-  })
-  it("a full check does not: its own amount has room for the one suite that may be live, but not for what a wide suite may still take (T-P6-703)", async () => {
+  it("a full check counts them in the same way (T-P6-799)", async () => {
     live("slot-suite-0")
-    const slot = await guarded("full", () => 10)
-    expect(slot.name).toBe("slot-full-0")
-    slot.release()
+    await heldBackBy(/^13\.9 GiB of memory available, below 14\.0 GiB/, (stoppable) => guarded("full", stoppable(() => 13.9)))
+    ;(await guarded("full", () => 14)).release()
     writeFileSync(path.join(slots, "slot-suite-0/owner.json"), JSON.stringify({ mayTake: 12 }))
     await heldBackBy(/^21\.9 GiB of memory available, below 22\.0 GiB/, (stoppable) => guarded("full", stoppable(() => 21.9)))
   })
@@ -980,5 +928,25 @@ describe("one queue for the machine", () => {
   })
   it("an unknown kind is refused", async () => {
     await expect(acquireSlot({ dir: slots, kind: "huge" })).rejects.toThrow(/run kind must be one of full, suite, got "huge"/)
+  })
+})
+
+describe("the weight of a full check (T-P6-799)", () => {
+  it("is lower for a stated time, and not once the last answer about main is an hour old, or when there is none", () => {
+    const now = 10_000_000_000
+    const minutes = (count: number) => count * 60_000
+    expect(lowerUntil(now, null)).toBeLessThan(now)
+    expect(lowerUntil(now, now)).toBe(now + FULL_BOUND_MS)
+    expect(lowerUntil(now, now - ANSWER_MAX_MS + minutes(10)), "the answer gets old while it runs").toBe(now + minutes(10))
+    expect(lowerUntil(now, now - ANSWER_MAX_MS)).toBe(now)
+    expect([FULL_BOUND_MS, ANSWER_MAX_MS]).toEqual([minutes(30), minutes(60)])
+  })
+  it("a note that cannot be read, or one from the future, is no answer", () => {
+    mkdirSync(slots, { recursive: true })
+    expect(lastAnswer(slots)).toBe(null)
+    for (const [text, now, answer] of [["{", 5, null], ["null", 5, null], ['{"at":"x"}', 5, null], ['{"at":7}', 5, null], ['{"at":3}', 5, 3]] as const) {
+      writeFileSync(path.join(slots, "main-answer.json"), text)
+      expect(lastAnswer(slots, now), text).toBe(answer)
+    }
   })
 })

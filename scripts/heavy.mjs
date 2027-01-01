@@ -7,10 +7,10 @@
  *   node scripts/heavy.mjs --status
  *
  * `full` is a full check (`TSL_CHECK_PROFILE=ci pnpm check`), `suite` a whole package suite. All worktrees share one
- * queue, the slot directory of scripts/lib/check-slots.mjs: four runs at a time, one of them at most a full check, which starts
- * beside at most one suite (T-P6-433). `--train` goes first: every run, full check or suite, that a merge about to happen waits for has it,
+ * queue, the slot directory of scripts/lib/check-slots.mjs: four suites at a time (T-P6-433), and beside them one full check, which has a place of its own (T-P6-799): it starts
+ * as soon as its memory is there, no landing waits for it, and it has half the weight of one until `lowerUntil`. `--train` goes first: every run, full check or suite, that a merge about to happen waits for has it,
  * and no other: it is refused where neither a gate (scripts/gate.mjs, scripts/gate-together.mjs) nor the watcher of main has started this run (T-P6-447).
- * Only a full check that has waited 15 minutes goes before it. It starts as soon as the memory is there, however busy the processor is: the weights share that (T-P6-703). Any other run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
+ * It starts as soon as the memory is there, however busy the processor is: the weights share that (T-P6-703). Any other run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * or used by programs of a low weight (`CPUWeight` of at most 20) in the same slice, which give way to it: their part without what their weights leave them,
  * and not in the 40 s after another start. Every run keeps its readings of the processor and of the memory in the slot directory; one with `--train` counts these 20 s from them and starts at once when they are recent (T-P6-656). Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. A suite without `--train` stands back (T-P6-447): its scope has a low weight, the time it uses is free for the others,
@@ -47,10 +47,10 @@ import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "n
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, KEEP_READING_MS, keepReading, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, WIDE_MEMORY, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, FULL_WEIGHT, heldAdmission, IDLE_WINDOW_MS, idleShare, KEEP_READING_MS, keepReading, lastAnswer, lowerUntil, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, WIDE_MEMORY, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, noteAnswer, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, RUN_WEIGHT, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
 import { endWith, outputTaken } from "./lib/end-of-output.mjs"
 import { isGenerator } from "./lib/generators.mjs"
-import { belowGate, belowPreparation, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { belowGate, belowPreparation, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, setWeight, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { mustRun } from "./lib/net.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
@@ -142,12 +142,12 @@ function processorReader(low) {
   }
 }
 
-/** The guard of this queue for a run of `kind`: the memory, and for one that no landing waits for the processor too (T-P6-703). A load limit that somebody sets replaces all of it. */
+/** The guard of this queue for a run of `kind`: the memory, and for one that nobody waits for the processor too (T-P6-703). A full check has a lower weight instead (T-P6-799). A load limit that somebody sets replaces all of it. */
 function startGuard(kind, train) {
   const maxLoad = knob("TSL_HEAVY_MAX_LOAD", undefined)
   if (maxLoad !== undefined) return { maxLoad }
   return {
-    ...(train ? {} : { minIdle: knob("TSL_HEAVY_MIN_IDLE", MIN_START_IDLE), readCpu: processorReader(kind !== undefined && !waits(kind, train)), maxLoad: MAX_START_LOAD }),
+    ...(waits(kind, train) ? {} : { minIdle: knob("TSL_HEAVY_MIN_IDLE", MIN_START_IDLE), readCpu: processorReader(kind !== undefined), maxLoad: MAX_START_LOAD }),
     idleWindowMs: knob("TSL_HEAVY_IDLE_WINDOW_MS", IDLE_WINDOW_MS),
     minMemory: START_MEMORY[kind],
     memoryPerLiveSuite: MEMORY_PER_LIVE_SUITE,
@@ -387,7 +387,7 @@ function yieldToLandings(group) {
 }
 
 /** Every run reads the processor and the memory while it waits and while its command runs, so that the next run need not measure them again (T-P6-656). */
-const { readCpu, idleWindowMs } = startGuard("full", false)
+const { readCpu, idleWindowMs } = startGuard()
 if (readCpu !== undefined) {
   const keepOne = () => {
     try {
@@ -399,6 +399,22 @@ if (readCpu !== undefined) {
   keepOne()
   setInterval(keepOne, KEEP_READING_MS).unref()
 }
+
+const WEIGHT_LOOK_MS = 30_000
+const clock = (at) => new Date(at).toTimeString().slice(0, 5)
+/** Gives the scope of a full check the weight of a landing once `lowerUntil` has passed (T-P6-799). Returns what stops this. */
+function raiseWeight(unit, startedAt) {
+  const looking = setInterval(() => {
+    if (Date.now() < lowerUntil(startedAt, lastAnswer(dir)) || !setWeight(unit, RUN_WEIGHT)) return
+    clearInterval(looking)
+    console.error(`heavy: this full check has the weight of a landing now, ${RUN_WEIGHT}`)
+  }, knob("TSL_HEAVY_WEIGHT_LOOK_MS", WEIGHT_LOOK_MS))
+  return () => clearInterval(looking)
+}
+
+/** Did the full check of a commit of main end with an answer, green or red? Not one without room, one that cannot start, or one whose memory ran out. */
+const isAnswer = (status) => status !== null && ![NO_ROOM, 6, 126, 127, OUT_OF_MEMORY].includes(status) && headNow() === headAtStart && spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "main"], { stdio: "ignore" }).status === 0
+let headAtStart = null
 
 /** Waits for a place and runs the command. Ends this process with its result; a run that gave way has none, and resolves to true. */
 const runOnce = () => new Promise((resolve, reject) => void queueAndRun(() => resolve(true)).catch(reject))
@@ -423,7 +439,7 @@ async function queueAndRun(again) {
   })
   // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
   const startedAt = Date.now()
-  const head = headNow()
+  const head = (headAtStart = headNow())
   if (head !== headAtFirst) console.error(`heavy: THE WORKTREE HAS MOVED while this run waited, from ${headAtFirst} to ${head}: it judges ${head}`)
   const suite = await lookUp(slot)
   await requireRoom(slot)
@@ -440,7 +456,10 @@ async function queueAndRun(again) {
   if (suite?.key !== undefined) markSuite(records, suite.key, run)
   // A command that is missing starts in no scope: the error of `spawn` below names it.
   const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
-  const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train), command: plain })
+  const until = kind === "full" && !train ? lowerUntil(startedAt, lastAnswer(dir)) : 0
+  const isLower = until > startedAt
+  const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train), ...(isLower ? { weight: FULL_WEIGHT } : {}), command: plain })
+  if (scope !== null && isLower) console.error(`heavy: beside a landing this full check has the weight ${FULL_WEIGHT} of ${RUN_WEIGHT}, until ${clock(until)} at the latest`)
   console.error(`heavy: this run may take ${limit} GiB of memory (${scope === null ? "no scope of systemd here: its processes are added up twice a second" : scope.unit})`)
   if (scope !== null) slot.update({ unit: scope.unit }) // before the command starts: whoever finds this run killed has the name
   const [program, ...programArguments] = [...(scope?.words ?? []), ...plain, ...reportsLive(plain)]
@@ -466,9 +485,11 @@ async function queueAndRun(again) {
     } })
     const stopUse = scope === null ? () => null : watchScope(running.pid, scope.unit)
     slot.update({ group: running.pid, groupStart: processStart(running.pid) })
+    const stopWeight = scope !== null && isLower ? raiseWeight(scope.unit, startedAt) : () => {}
     const stopYielding = givesWay ? yieldToLandings(running.pid) : () => false
     running.on("exit", async (status, signal) => {
       const told = stopYielding()
+      stopWeight()
       const gaveWay = told && !interrupted // whatever its exit code says: some programs end with 0 after a signal
       stopWatchdog()
       const seen = stopWatch()
@@ -499,6 +520,7 @@ async function queueAndRun(again) {
         ended = true
         await endWith(OUT_OF_MEMORY)
       }
+      if (kind === "full" && !interrupted && isAnswer(status)) noteAnswer(dir, headAtStart)
       if (suite !== null) {
         // What the suite left running may hold the pipe open: its last lines are already on the way.
         if (!running.stdout.readableEnded) await Promise.race([once(running.stdout, "end"), setTimeout(2000)])

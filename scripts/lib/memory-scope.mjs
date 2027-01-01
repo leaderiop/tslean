@@ -329,14 +329,17 @@ function lowProperties(weight = STAND_BACK_WEIGHT) {
 /**
  * The words that start a command in a scope of its own with `limit` GiB, or null when the user has no systemd. The command keeps the process id, the
  * folder, the environment and the open files, but for `INVOCATION_ID`,
- * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more. `low`: nobody waits for it. `command`: what will run there, for the journal.
+ * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more. `low`: nobody waits for it; else `weight`, if it is not the one that systemd gives. `command`: what will run there, for the journal.
  */
-export function scoped(limit, { low = false, command = [] } = {}) {
+export function scoped(limit, { low = false, weight, command = [] } = {}) {
   if (!canScope()) return null
   const unit = unitName(low ? LOW : "tsl-run-")
   const { max, swap } = limitsOf(limit)
-  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, `--description=${describeRun(command)}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", ...(low ? lowProperties().flatMap(([name, , value]) => (name === "Slice" ? [`--slice=${value}`] : ["-p", `${name}=${value}`])) : []), "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
+  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, `--description=${describeRun(command)}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", ...(low ? lowProperties().flatMap(([name, , value]) => (name === "Slice" ? [`--slice=${value}`] : ["-p", `${name}=${value}`])) : weight === undefined ? [] : ["-p", `CPUWeight=${weight}`]), "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
 }
+
+/** Gives the scope `unit` another weight while it runs; false when systemd did not do it. */
+export const setWeight = (unit, weight) => systemctl("set-property", "--runtime", unit, `CPUWeight=${weight}`).status === 0
 
 /** `{ peak }` in GiB of a scope that the kernel ended for its memory, `peak` null when systemd does not know it; else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */
 export async function diedOfMemory(unit, killed) {

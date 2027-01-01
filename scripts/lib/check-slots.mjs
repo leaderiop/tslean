@@ -33,7 +33,8 @@
  * `slot-<kind>-<i>`, or to `slot-low-<kind>-<i>` when it stands back (`mayStart`). `nextInQueue` decides who is next from the names of the live
  * slots and the owner records of the tickets; the decision and the rename happen
  * under a one-slot semaphore of this module in `<dir>/gate`, so two waiters never
- * admit themselves on the same picture. Dead tickets, slots and gate holders are
+ * admit themselves on the same picture. The ticket of a full check is `own-<pid>-<rand>`, and its slot is
+ * `slot-full-0` as before, so it is the same place for every copy of this file (T-P6-799). Dead tickets, slots and gate holders are
  * reaped by the rules above. Plain slots (no kind) keep their own capacity.
  *
  * An owner that recorded the process group of its command (`group`) is dead only
@@ -49,7 +50,9 @@ import os from "node:os"
 import path from "node:path"
 
 const SLOT_NAME = /^slot-(low-)?(?:(full|suite)-)?\d+/
-const TICKET_NAME = /^wait-/
+const TICKET_NAME = /^(?:wait|own)-/
+/** The ticket of a full check. A copy of this file from before T-P6-799 does not know the name, so its suites hold nothing back for it. */
+const OWN_TICKET = /^own-/
 const BESIDE_NAME = /^beside-/
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -65,11 +68,10 @@ export function defaultSlotDir(env = process.env) {
 
 export const RUN_KINDS = ["full", "suite"]
 /**
- * How many runs may be live at one time (T-P6-433). What holds a suite back is the guard below: the idle processor and the memory.
- * `together` is its upper bound: each start needs `MIN_START_IDLE` of the processor, so a machine that does nothing else carries this many. One of
- * them at most is a full check, and that starts beside at most `besideStartingFull` suites.
+ * How many runs may be live at one time. Of the suites `suite` is the upper bound (T-P6-433): what holds one back is the guard below, and each start needs `MIN_START_IDLE` of the
+ * processor, so a machine that does nothing else carries this many. The full check has a place of its own beside them (T-P6-799): neither of the two sorts waits for the other.
  */
-export const RUN_LIMITS = { full: 1, together: 4, besideStartingFull: 1 }
+export const RUN_LIMITS = { full: 1, suite: 4 }
 /**
  * PROTOCOL §14, the guard of the heavy-run queue (T-P6-136): a run starts when at least this share of the processor was
  * idle over the last IDLE_WINDOW_MS. The load average is no measure of that: many short threads hold it far above the
@@ -106,6 +108,37 @@ export const idleShare = (from, to) => (to.total > from.total ? (to.idle - from.
 
 /** The weight of a run of the queue: its scope is started without one, and this is what systemd gives it then. */
 export const RUN_WEIGHT = 100
+/**
+ * What a full check has beside them (T-P6-799): half as much as each run of a landing, until `lowerUntil`. Not less: with a part of a core for each worker its tests would
+ * meet their time limits. Measurements: scripts/check-steps/README.md.
+ */
+export const FULL_WEIGHT = 50
+/** A full check has the lower weight for this long at most: main gets its answer, however much runs beside it. */
+export const FULL_BOUND_MS = 30 * 60_000
+/** So old may the last answer about main be. We promise to repair a red main within an hour, so after that its check has the weight of a landing. */
+export const ANSWER_MAX_MS = 60 * 60_000
+const ANSWER = "main-answer.json"
+
+/** When a full check of `main` last ended with an answer, in ms, or null when nobody has noted one. */
+export function lastAnswer(dir, now = Date.now()) {
+  try {
+    const { at } = JSON.parse(readFileSync(path.join(dir, ANSWER), "utf8"))
+    return Number.isFinite(at) && at <= now ? at : null
+  } catch {
+    return null
+  }
+}
+
+/** Notes that a full check of `main` has just ended with an answer, green or red. */
+export function noteAnswer(dir, head, now = Date.now()) {
+  const next = path.join(dir, `.tmp-${unique()}`)
+  writeFileSync(next, JSON.stringify({ at: now, head }))
+  renameSync(next, path.join(dir, ANSWER))
+}
+
+/** Until when a full check that started at `startedAt` has the lower weight; not after `startedAt` when it has the normal one from the start. `answeredAt` is that of `lastAnswer`. */
+export const lowerUntil = (startedAt, answeredAt) => (answeredAt === null ? 0 : Math.min(startedAt + FULL_BOUND_MS, answeredAt + ANSWER_MAX_MS))
+
 /** A group gives way to a run of the queue when its weight is at most this. */
 export const LOW_WEIGHT = RUN_WEIGHT / 5
 /** `cpu.stat` counts microseconds; a tick of `/proc/stat` is a hundredth of a second for every program (USER_HZ). */
@@ -611,12 +644,6 @@ export function noteBeside(mayTake, label, dir = defaultSlotDir(), failed = () =
 export const STRESS_YIELD_MS = 15 * 60_000
 
 /**
- * How long the trains go before a full check that has no `--train` (T-P6-433). Every suite of a gate is a train, and the full check of the sentinel,
- * which is what pushes main, starts beside one suite at most: without an end a stream of gates would keep it out for good.
- */
-export const FULL_YIELD_MS = 15 * 60_000
-
-/**
  * How long a run that stands back lets the others go first (T-P6-447). After that it starts without looking at them, so landings that follow one another
  * for hours cannot keep it out. The first of them needs no idle processor: a scope with a low weight takes little from a landing. Nor does the first of
  * the others, for other users can fill the processor for as long as they like. The memory counts for all.
@@ -624,19 +651,20 @@ export const FULL_YIELD_MS = 15 * 60_000
 export const LOW_YIELD_MS = 30 * 60_000
 
 /**
- * The tickets in the order of the queue: a full check that has waited for `FULL_YIELD_MS`, trains, then by arrival, and behind them the stress parts that have waited for
+ * The tickets in the order of the queue: trains, then by arrival, and behind them the stress parts that have waited for
  * less than `STRESS_YIELD_MS`. Every waiter must see the same order, or two of them could each wait for the other: while the
- * ticket of a `heavy.mjs` from before that rule is there, which goes by arrival alone, all go by arrival. For the full check its own
- * ticket says that it knows the rule (`ages`): one that does not would wait for a train while the train waits for it.
+ * ticket of a `heavy.mjs` from before that rule is there, which goes by arrival alone, all go by arrival.
  */
 export function arrange(tickets, now = Date.now()) {
   const known = tickets.every((run) => typeof run.stress === "boolean")
-  const overdue = (run) => run.kind === "full" && run.ages === true && now - run.startedAt >= FULL_YIELD_MS
-  const rank = (run) => (overdue(run) ? -1 : run.train === true ? 0 : known && run.stress && now - run.startedAt < STRESS_YIELD_MS ? 2 : 1)
+  const rank = (run) => (run.train === true ? 0 : known && run.stress && now - run.startedAt < STRESS_YIELD_MS ? 2 : 1)
   return tickets.toSorted((a, b) => rank(a) - rank(b) || a.startedAt - b.startedAt || (a.token < b.token ? -1 : 1))
 }
 
-/** The queue: every readable ticket, in the order of `arrange`. An unreadable ticket cannot be ordered and never blocks. */
+/**
+ * The queue: every readable ticket, in the order of `arrange`. An unreadable ticket cannot be ordered and never blocks. `old` marks the full check of a copy from before T-P6-799,
+ * which waits by the rule of its time: for all suites but one.
+ */
 function queue(dir) {
   let names
   try {
@@ -644,7 +672,11 @@ function queue(dir) {
   } catch {
     return []
   }
-  return arrange(names.map((name) => readOwner(path.join(dir, name))).filter((owner) => owner !== null && RUN_KINDS.includes(owner.kind) && typeof owner.token === "string"))
+  const ticket = (name) => {
+    const owner = readOwner(path.join(dir, name))
+    return owner?.kind === "full" && !OWN_TICKET.test(name) ? { ...owner, old: true } : owner
+  }
+  return arrange(names.map(ticket).filter((owner) => owner !== null && RUN_KINDS.includes(owner.kind) && typeof owner.token === "string"))
 }
 
 /** Every run waits some 20 s, also on a free machine, while it measures the processor. A run of a landing that waits longer than this is held back. */
@@ -665,22 +697,8 @@ export const landingIsHere = (dir = defaultSlotDir()) => [...queue(dir).filter((
  */
 export const mustGiveWay = (since, dir = defaultSlotDir(), now = Date.now()) => now - since < LOW_YIELD_MS && landingWaits(dir, forLanding)
 
-/**
- * The waiting run that may start next, or null. `live` holds the kind of every live run, `waiting` is the ordered queue.
- *
- * A run that does not fit holds back everything behind it, with one exception: while a full check is live, a suite
- * passes a second waiting full check, which has to wait for the first one anyway. Nothing passes a waiting train run.
- */
-export function nextInQueue(live, waiting, limits = RUN_LIMITS) {
-  const full = live.filter((kind) => kind === "full").length
-  const suite = live.filter((kind) => kind === "suite").length
-  const fits = (kind) => full + suite < limits.together && (kind !== "full" || (full < limits.full && suite <= limits.besideStartingFull))
-  for (const run of waiting) {
-    if (fits(run.kind)) return run
-    if (run.train === true || run.kind !== "full" || full < limits.full) return null
-  }
-  return null
-}
+/** The suite that may start next, or null. `live` holds the kind of every live run, `waiting` is the ordered queue. No full check counts here, live or waiting (T-P6-799). */
+export const nextInQueue = (live, waiting, limits = RUN_LIMITS) => (live.filter((kind) => kind === "suite").length < limits.suite ? (waiting.find((run) => run.kind !== "full") ?? null) : null)
 
 /** A run that stands back has room beside less than `limit` live runs, and always when it is the only one of its sort. */
 const lowFits = (live, limit) => live.length < limit || !live.some((run) => run.low)
@@ -697,16 +715,19 @@ const oneIsEnough = (live, waiting) => live.some((run) => run.low) && [...live, 
  *
  * The preparation of a round, `prepares`, goes before every other run that stands back, however long that one waits, and after the run of a landing that could start now (T-P6-794). It ends none that
  * is live, and has no more places than they have.
+ *
+ * A full check waits for a live one and for those that came before it, and for no suite (T-P6-799). It does not wait for one that is `old`: that one may wait for suites.
  */
 export function mayStart(run, live, waiting, now = Date.now(), limits = RUN_LIMITS) {
   const others = waiting.filter((other) => other.low !== true)
   const kinds = live.filter(({ low }) => !low).map(({ kind }) => kind)
+  if (run.kind === "full") return !kinds.includes("full") && others.find((other) => other.kind === "full" && other.old !== true)?.token === run.token
   const next = nextInQueue(kinds, others, limits)
   if (run.low !== true) return next?.token === run.token
   const preparing = waiting.find((other) => other.prepares === true)
-  if (preparing !== undefined) return preparing.token === run.token && next?.train !== true && (run.generator === true ? !live.some((other) => other.generator) : lowFits(live, limits.together) && !oneIsEnough(live, waiting))
+  if (preparing !== undefined) return preparing.token === run.token && next?.train !== true && (run.generator === true ? !live.some((other) => other.generator) : lowFits(live, limits.suite) && !oneIsEnough(live, waiting))
   if (run.generator === true) return !live.some((other) => other.generator) && waiting.find((other) => other.generator === true)?.token === run.token
-  if (!lowFits(live, limits.together) || oneIsEnough(live, waiting) || waiting.find((other) => other.low === true)?.token !== run.token) return false
+  if (!lowFits(live, limits.suite) || oneIsEnough(live, waiting) || waiting.find((other) => other.low === true)?.token !== run.token) return false
   if (now - run.startedAt >= LOW_YIELD_MS) return true
   // What gave way to a generator would else take the memory back that the generator waits for.
   if (waiting.some((other) => other.generator === true)) return false
@@ -728,7 +749,7 @@ function liveRuns(dir) {
 function noPlace(live, head, waiting) {
   if (head.generator === true) return live.some((run) => run.generator) ? "another generator runs" : null
   if (head.low === true && oneIsEnough(live, waiting)) return "a landing or its generator runs or waits, and beside it one run that stands back is enough: that one is live"
-  if (head.low === true ? lowFits(live, RUN_LIMITS.together) : nextInQueue(live.filter(({ low }) => !low).map(({ kind }) => kind), [head]) !== null) return null
+  if (head.kind === "full" ? !live.some((run) => run.kind === "full") : head.low === true ? lowFits(live, RUN_LIMITS.suite) : nextInQueue(live.filter(({ low }) => !low).map(({ kind }) => kind), [head]) !== null) return null
   const count = (kind) => live.filter((run) => run.kind === kind && (head.low === true || !run.low)).length
   return `no place beside the live runs (full: ${count("full")}, suite: ${count("suite")})`
 }
@@ -742,8 +763,8 @@ const describeOwner = (owner) => (owner === null ? "unreadable owner" : `pid ${o
 export function describeQueue(dir) {
   const waiting = queue(dir)
   const live = liveRuns(dir)
-  // The first run of each sort: a run that stands back is no head for the others.
-  const heads = [waiting.find((run) => run.low !== true), waiting.find((run) => run.generator === true), waiting[0]]
+  // The first run of each sort: a run that stands back is no head for the others, and a full check is none for a suite.
+  const heads = [waiting.find((run) => run.kind === "full" && run.old !== true), waiting.find((run) => run.kind !== "full" && run.low !== true), waiting.find((run) => run.generator === true), waiting[0]]
   const why = (owner) => (heads.includes(owner) ? noPlace(live, owner, waiting) : null) ?? owner.waitsFor
   return [
     ...occupants(dir).map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`),
@@ -770,7 +791,7 @@ export class SlotTimeoutError extends Error {}
  * and only ever removes the directory that carries this call's own token. The slot is also
  * released on process exit, SIGINT and SIGTERM (`signals: false` leaves the two signals to the caller).
  *
- * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head (but see `FULL_YIELD_MS`), `stress: true`
+ * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head, `stress: true`
  * lets the other runs pass for a time (`arrange`). A guard is
  * optional: with `minIdle` the run also waits (but not when `low` is given and no live run has the same value: T-P6-447) until at least that share of the
  * processor was idle, or used by groups that give way to it (`low` of a reading of `readCpu`), over the last `idleWindowMs`, which it takes from the kept readings if it can, as it does with the memory (T-P6-656); with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
@@ -791,7 +812,7 @@ export async function acquireSlot(opts = {}) {
   const dir = opts.dir ?? defaultSlotDir()
   const kind = opts.kind ?? null
   if (kind !== null && !RUN_KINDS.includes(kind)) throw new RangeError(`run kind must be one of ${RUN_KINDS.join(", ")}, got "${kind}"`)
-  const slots = kind === null ? (opts.slots ?? slotCapacity()) : kind === "full" ? RUN_LIMITS.full : RUN_LIMITS.together
+  const slots = kind === null ? (opts.slots ?? slotCapacity()) : kind === "full" ? RUN_LIMITS.full : RUN_LIMITS.suite
   if (!Number.isInteger(slots) || slots < 1) throw new RangeError(`slot capacity must be an integer >= 1, got ${slots}`)
   const sort = opts.low === true ? "low-" : ""
   const log = opts.log ?? (() => {})
@@ -803,7 +824,7 @@ export async function acquireSlot(opts = {}) {
   const token = randomBytes(8).toString("hex")
   let owner = {
     ...(opts.owner ?? {}),
-    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ...(opts.low === undefined ? {} : { low: opts.low }), ...(opts.generator === true ? { generator: true } : {}), ...(opts.prepares === true ? { prepares: true } : {}), ages: true }),
+    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ...(opts.low === undefined ? {} : { low: opts.low }), ...(opts.generator === true ? { generator: true } : {}), ...(opts.prepares === true ? { prepares: true } : {}) }),
     token,
     pid: process.pid,
     host: os.hostname(),
@@ -872,12 +893,11 @@ export async function acquireSlot(opts = {}) {
     shortAt = null
     const live = liveRuns(dir)
     const waiting = queue(dir)
-    const seen = opts.low === true ? waiting : waiting.filter((run) => run.low !== true)
+    const seen = kind === "full" ? waiting.filter((run) => run.kind === "full" && run.old !== true) : opts.low === true ? waiting : waiting.filter((run) => run.kind !== "full" && run.low !== true)
     if (!mayStart(owner, live, waiting)) return `place ${seen.findIndex((run) => run.token === token) + 1} of ${seen.length} in the queue${opts.low === true && opts.generator !== true && oneIsEnough(live, waiting) ? `, ${noPlace(live, owner, waiting)}` : ""}`
     const looksAtProcessor = meter !== null || opts.maxLoad !== undefined
     if (!looksAtProcessor && memory === null && opts.maxPressure === undefined) return null
-    // The amount of a full check has room for an ordinary suite, and not for one with eight files.
-    const suites = live.filter((run) => run.kind === "suite" && (kind === "suite" || run.owner?.mayTake !== undefined))
+    const suites = live.filter((run) => run.kind === "suite")
     const minMemory = suites.reduce((sum, run) => sum + stillToCome(run, opts.memoryPerLiveSuite ?? 0, opts.memoryOf ?? (() => 0)), opts.minMemory + stillToComeBeside(dir, opts.memoryOf ?? (() => 0)))
     const memoryReadings = [
       ...(free === null ? [] : [{ reading: `${gib(free)} of memory available`, lack: free >= minMemory ? "" : `, below ${gib(minMemory)}` }]),
@@ -896,9 +916,7 @@ export async function acquireSlot(opts = {}) {
       processor = `${percent(cpu.share)} of the processor was idle${yielded} over the last ${Math.round(cpu.ms / 1000)} s`
       // A generator does not count the suites of tasks here either.
       const alone = opts.low !== undefined && !live.some((run) => run.low === opts.low && (opts.generator !== true || run.generator))
-      // It goes before the landings by now, and would hold them back until the machine is idle.
-      const overdue = kind === "full" && Date.now() - owner.startedAt >= FULL_YIELD_MS
-      if (cpu.share + cpu.yielded < opts.minIdle && !alone && !overdue) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
+      if (cpu.share + cpu.yielded < opts.minIdle && !alone) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
     }
     const settleMs = opts.settleMs ?? (processor === null ? 0 : cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
     if (Math.abs(Date.now() - lastStart(live)) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
@@ -972,7 +990,7 @@ export async function acquireSlot(opts = {}) {
   }
   try {
     if (kind !== null) {
-      const ticket = path.join(dir, `wait-${unique()}`)
+      const ticket = path.join(dir, `${kind === "full" ? "own" : "wait"}-${unique()}`)
       renameSync(mine, ticket) // the queue sees the ticket with its owner record, or not at all
       mine = ticket
     }
