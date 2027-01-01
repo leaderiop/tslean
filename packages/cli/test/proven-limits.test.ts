@@ -302,7 +302,7 @@ beforeAll(async () => {
 
 const theorem = (name: string): Theorem => report.theorems.find((t) => t.name === `HidProofs.${name}`)!
 const id = (name: string): string => `v:access.ts#${name}`
-const LISTS_ONLY = "an `unknown`: only that no list in it has an empty place or a method of its own"
+const LISTS_ONLY = "an `unknown`: only that no list in it has an empty place or a member of its own, and that it does not contain itself"
 const inNode = (expression: string): unknown =>
   JSON.parse(runCommand(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `import * as a from ${JSON.stringify(join(project, "access.ts"))}; console.log(JSON.stringify(${expression}))`]).stdout)
 
@@ -386,7 +386,7 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
 
     it("the printed report says both", () => {
       expect(printed).toMatch(/HidProofs\.through_outer: PROVEN · for every `u : HidProofs\.User` · rests on .* · every caller of inner, mayEnter, outer passes values of the declared types · about a function never compared with Node/)
-      expect(printed).toContain("verify: assumed of 20 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`, and none has a method of its own, such as a `map`\n")
+      expect(printed).toContain("verify: assumed of 20 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`, and none has a member of its own in place of a built-in one, such as a `map`. No value contains itself: a ring of linked objects, or a child that holds its parent, is not covered, and a statement that a call ends depends on this\n")
       expect(printed).toMatch(/HidProofs\.kept_is_read: PROVEN · .*rests on .*c:callers.* · no wrong value changes kept( · |\n)/)
       expect(printed).toMatch(/verify: a wrong value could also change 3 constants that hold an object \(kept, shown, table\)\. It could come through \d+ declarations, and every theorem .*: .*\bput, run\b.*\n/)
     })

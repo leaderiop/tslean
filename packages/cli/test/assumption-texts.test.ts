@@ -89,7 +89,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   },
   "realm.7": {
     files: one("export const f = (d: Date): number => d.getTime()"), holds: 'return typeof M.f(new Date(0)) === "number"',
-    breaks: 'return typeof M.f(Object.create(Date.prototype)) === "number"', words: "is an object with a [[DateValue]] internal slot", why: "the object has the prototype alone",
+    breaks: 'return typeof M.f(Object.create(Date.prototype)) === "number"', words: "was made by the `Date`, `Map` or `Set` of this realm itself", why: "the object has the prototype alone",
   },
   "realm.8": {
     files: one("export const f = (d: Date, g: () => void): boolean => { const a = d.getHours(); g(); return d.getHours() === a }"), holds: "return M.f(new Date(0), () => {})",
@@ -131,7 +131,19 @@ const ROWS: Readonly<Record<string, Row>> = {
   },
   "realm.7, located": {
     files: one("export const f = (d: Date): number => d.getTime()"), holds: 'return typeof M.f(new Date(0)) === "number"',
-    breaks: 'return typeof M.f(Object.create(Date.prototype)) === "number"', words: "is an object with a [[DateValue]] internal slot", why: "the object has the prototype alone",
+    breaks: 'return typeof M.f(Object.create(Date.prototype)) === "number"', words: "was made by the `Date`, `Map` or `Set` of this realm itself", why: "the object has the prototype alone",
+  },
+  "realm.7, located: a subclass of `Map`": {
+    files: one("export const f = (m: ReadonlyMap<string, number>): boolean => m.has(\"a\") || m.get(\"a\") === undefined"), holds: "return M.f(new Map())",
+    breaks: "return M.f(new (class extends Map { get(k) { return super.get(k) ?? 0 } })())", words: "not by a class that extends it", why: "the class gives 0 for a key that is not there",
+  },
+  "realm.7, located: a `Set` with an iterator of its own": {
+    files: one("export const f = (s: ReadonlySet<string>): boolean => [...s].length === s.size"), holds: 'return M.f(new Set(["a"]))',
+    breaks: 'return M.f(Object.defineProperty(new Set(["a"]), Symbol.iterator, { value: () => [][Symbol.iterator]() }))', words: "or with a well-known symbol as its key", why: "the spread asks the iterator of the object",
+  },
+  "realm.7, located: an `Effect` with an iterator of its own": {
+    files: one('import { Effect } from "effect"\nexport const f = (e: Effect.Effect<number>): Effect.Effect<number> => Effect.gen(function* () { return yield* e })'), usesEffect: true, holds: "return E.runSync(M.f(E.succeed(1))) === 1",
+    breaks: "return E.runSync(M.f(Object.defineProperty(E.succeed(1), Symbol.iterator, { value: () => E.succeed(7)[Symbol.iterator]() }))) === 1", words: "no iterator of its own", why: "`yield*` runs what the iterator gives",
   },
   "realm.10": {
     files: one("declare const top: { readonly Math: { abs: (n: number) => number } }\nexport const f = (n: number): number => Math.abs(n)\nexport function other(): void { top.Math.abs = () => 7 }"),
@@ -289,6 +301,42 @@ export const evil = (at: string, k: string): void => { const code = "imp" + "ort
   },
   callers: {
     files: one("export const f = (n: number): boolean => n * 0 === 0"), holds: "return M.f(1)", breaks: 'return M.f("x")', words: "every caller passes values of the declared types", why: "the argument is a text",
+  },
+  "callers: a list with its own `map`": {
+    files: one("export const f = (xs: readonly number[]): boolean => xs.map((x) => x).length === xs.length"), holds: "return M.f([1])", breaks: "return M.f(Object.assign([1], { map: () => [] }))",
+    words: "it has no own member with the name of a built-in one, or with a well-known symbol as its key", why: "Node calls the `map` of the list",
+  },
+  "callers: a list with its own `constructor`": {
+    files: one("export const f = (xs: readonly number[]): boolean => xs.map((x) => x).length === xs.length"), holds: "return M.f([1])", breaks: "return M.f(Object.assign([1], { constructor: { [Symbol.species]: class { get length() { return 9 } } } }))",
+    words: "it has no own member with the name of a built-in one, or with a well-known symbol as its key", why: "`map` asks the list for the constructor of the new one",
+  },
+  "callers: a list with its own iterator": {
+    files: one("export const f = (xs: readonly number[]): boolean => [...xs].length === xs.length"), holds: "return M.f([1])", breaks: "return M.f(Object.assign([1], { [Symbol.iterator]: () => [][Symbol.iterator]() }))",
+    words: "it has no own member with the name of a built-in one, or with a well-known symbol as its key", why: "the spread asks the iterator of the list",
+  },
+  "callers: a list that is not spread": {
+    files: one("export const f = (xs: readonly number[]): boolean => [0].concat(xs).length === xs.length + 1"), holds: "return M.f([1, 2])", breaks: "return M.f(Object.assign([1, 2], { [Symbol.isConcatSpreadable]: false }))",
+    words: "it has no own member with the name of a built-in one, or with a well-known symbol as its key", why: "`concat` takes it as one element",
+  },
+  "callers: a list of a class": {
+    files: one("export const f = (xs: readonly number[]): boolean => xs.map((x) => x).length === xs.length"), holds: "return M.f([1])", breaks: "return M.f(new (class extends Array { map() { return [] } })(1, 2))",
+    words: "its prototype is the `Array.prototype` of this realm", why: "Node calls the `map` of the class",
+  },
+  "callers: a list in a record": {
+    files: one("export const f = (o: { readonly xs: readonly number[] }): boolean => o.xs.map((x) => x).length === o.xs.length"), holds: "return M.f({ xs: [1] })", breaks: "return M.f({ xs: Object.assign([1], { map: () => [] }) })",
+    words: "Each list in them is an ordinary one", why: "the list is a part of the value",
+  },
+  "callers: a list that a function gives back": {
+    files: one("export const f = (g: () => readonly number[]): boolean => g().map((x) => x).length === g().length"), holds: "return M.f(() => [1])", breaks: "return M.f(() => Object.assign([1], { map: () => [] }))",
+    words: "Each list in them is an ordinary one", why: "the list is an answer",
+  },
+  "callers: a list in a list, in a union and in a dictionary": {
+    files: one('export const f = (o: Readonly<Record<string, readonly (string | readonly string[])[]>>): boolean => { const x = (o["a"] ?? [])[0]; return x === undefined || typeof x === "string" || x.map((y) => y).length === x.length }'),
+    holds: 'return M.f({ a: [["b"]] })', breaks: 'return M.f({ a: [Object.assign(["b"], { map: () => [] })] })', words: "Each list in them is an ordinary one", why: "the list is a part of a part",
+  },
+  "callers: a ring": {
+    files: one("export interface Link { readonly v: number; readonly next: Link | null }\nexport const f = (l: Link, most: number): boolean => { let c = l; let n = 0; while (c.next !== null && n < most) { c = c.next; n += 1 } return c.next === null }"), holds: "return M.f({ v: 1, next: { v: 2, next: null } }, 1000)", breaks: "const ring = { v: 1, next: null }; ring.next = ring; return M.f(ring, 1000)",
+    words: "a ring of linked objects, or a child that holds its parent, is not covered, and a statement that a call ends depends on this", why: "the walk never comes to an end",
   },
   schema: {
     files: one('import { Schema } from "effect"\nexport const Port = Schema.Number.check(Schema.isGreaterThan(0))\nexport const f = (p: typeof Port.Type): boolean => p > 0'), usesEffect: true,

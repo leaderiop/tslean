@@ -79,6 +79,7 @@
     "packages/front/src/ownership/external.ts",
     "packages/front/src/ownership/identity.ts",
     "packages/front/src/ownership/integrate.ts",
+    "packages/front/src/ownership/library-object.ts",
     "packages/front/src/ownership/local.ts",
     "packages/front/src/ownership/made-by-program.ts",
     "packages/front/src/ownership/params.ts",

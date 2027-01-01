@@ -12,10 +12,9 @@ import { forEachNode } from "@ts-lean/tsir"
 // reported — every verification report states them verbatim. The sixth is
 // what a first-position spread over a non-exact value relies on (spec 007
 // §6): each declaration that does carries its own located `a:realm.6.…`
-// reliance besides the module-wide `a:realm.6`. The seventh is what a member call
-// on a `Date` that is not a fresh `new Date(…)`, and (T-P6-57) each test
-// `x instanceof Date`, relies on: each such call or test carries a located
-// `a:realm.7.…` reliance besides the module-wide `a:realm.7`. The eighth
+// reliance besides the module-wide `a:realm.6`. The seventh is what each use
+// of a `Date`, a `Map`, a `Set` or an `Effect` that the program did not make relies on: it carries a located
+// `a:realm.7.…` reliance besides the module-wide `a:realm.7` (`library-object.ts`). The eighth
 // is what every local-time read relies on (a local getter, `getTimezoneOffset`, a
 // local setter): each carries a located `a:realm.8.…` besides the module-wide
 // `a:realm.8`. The fifth is located where a `try` can
@@ -30,6 +29,11 @@ import type { Assumption, DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { builtinRef, formOfValue } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, CallForm } from "@ts-lean/tsir/builtins"
 
+/** The two parts of realm assumption 7 (T-P6-846). A located reliance names the one that it is about. */
+export const LIBRARY_OBJECTS =
+  "a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others)"
+export const EFFECT_ITERATOR = "an `Effect` has the iterator that the library `effect` gives it, and no iterator of its own"
+
 /** The ten realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
   "builtins unmodified, and no native code that is loaded into the process, whichever way it got in, changes them or a value of the program",
@@ -38,7 +42,7 @@ export const REALM_ASSUMPTIONS: readonly string[] = [
   "no cross-`await` shared mutable state",
   "bounded recursion depth (no `RangeError` stack overflow)",
   "declared properties are own, enumerable data properties",
-  "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+  `${LIBRARY_OBJECTS}; ${EFFECT_ITERATOR}`,
   "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned; Node 26 breaks this by itself where a zone changes its offset twice within 19 days: its answer in between can depend on the dates read before), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
   "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
   "the program runs in Node: its global object has the names that Node gives it, and none that only a browser has (e.g. `top` or `document.defaultView`)",
@@ -53,62 +57,11 @@ export const REALM_SEVEN = "a:realm.7"
 /** The module-wide id of realm assumption 8 (T-P6-54); a located reliance is `a:realm.8.<name>.<n>`. */
 export const REALM_EIGHT = "a:realm.8"
 
-/** One member call or test that relies on realm assumption 7 (spec 007 §10): a `Date` instance member (the number-hint
- * coercion's `valueOf` included) called on a receiver that is not a fresh intrinsic `Date` of verified code, or a test
- * `x instanceof Date` (T-P6-57). */
-export interface DateReliance {
+/** One place that relies on a realm assumption. */
+export interface LocatedReliance {
   readonly decl: DeclId
   readonly span: SourceSpan
   readonly note: string
-}
-
-/** Whether an expression is a fresh `new Date(…)` of verified code: the constructor's `libCall` itself, whose result is
- * the intrinsic Date the constructor allocated (§21.4.2.1), never a value from elsewhere. */
-function isFreshDate(expr: unknown): boolean {
-  if (expr === null || typeof expr !== "object") return false
-  const node = expr as { readonly k?: unknown; readonly model?: unknown }
-  if (node.k !== "libCall" || typeof node.model !== "string") return false
-  const ref = builtinRef(node.model as never)
-  return ref !== undefined && ref.owner === "Date" && ref.placement === "constructor"
-}
-
-/** The realm.7 reliances of a program (T-P6-52, spec 007 §10): every `libCall` of a `Date` instance member whose receiver
- * is not a fresh `new Date(…)`, per declaration (function or constant) in source order. A call on a fresh Date reads the
- * slot the constructor just wrote through the intrinsic member (realm.1 suffices); any other receiver is a `Date`-typed
- * value whose slot and prototype chain realm.7 assumes. `new Date(d)` reads `d`'s slot directly and relies on nothing.
- * Every `x instanceof Date` (the `typeTest` `instanceof`, T-P6-57) relies on it too: the model answers `true` for a value
- * typed `Date` because %Date.prototype% is assumed on its prototype chain (a `Date` of another realm answers `false`). */
-export function dateReliances(program: TsirProgram): DateReliance[] {
-  const out: DateReliance[] = []
-  for (const module of program.modules) {
-    const decls: { readonly id: DeclId; readonly body: unknown }[] = [
-      ...module.functions.map((fn) => ({ id: fn.id as DeclId, body: fn })),
-      ...module.constants.map((c) => ({ id: c.id as DeclId, body: c })),
-    ]
-    for (const decl of decls) {
-      const found: { readonly span: SourceSpan; readonly what: string }[] = []
-      forEachNode(decl.body, (node) => {
-        if (node["k"] === "libCall" && typeof node["model"] === "string") {
-          const ref = builtinRef(node["model"] as never)
-          if (ref !== undefined && ref.owner === "Date" && ref.placement === "instance" && !isFreshDate(node["receiver"])) {
-            found.push({ span: node["span"] as SourceSpan, what: `\`Date#${ref.member}\` is called on a \`Date\` that is not a fresh \`new Date(…)\`, so its [[DateValue]] slot and intrinsic member are assumed` })
-          }
-        }
-        if (node["k"] === "typeTest" && node["op"] === "instanceof") {
-          found.push({ span: node["span"] as SourceSpan, what: "`instanceof Date` is `true` for a value typed `Date`, so %Date.prototype% of this realm is assumed on its prototype chain" })
-        }
-      })
-      found.sort((a, b) => a.span.start - b.span.start)
-      for (const f of found) {
-        out.push({
-          decl: decl.id,
-          span: f.span,
-          note: `${decl.id} relies on realm assumption 7 (${REALM_ASSUMPTIONS[6]}): ${f.what} (spec 007 §10)`,
-        })
-      }
-    }
-  }
-  return out
 }
 
 /** How a reliance note names a local-time call: the member, or for the string parse the call itself (T-P6-55), spelled
@@ -124,8 +77,8 @@ function localTimeCall(reads: NonNullable<CallForm["readsLocalTime"]>, model: st
  * (the row's `readsLocalTime`: the local getters and setters of `Date`; T-P6-55: the string parse), on any
  * receiver, per declaration (function or constant) in source order. Each reads the host offset function through `LocalTime` / `UTC` (ECMA-262 §21.4.1.25-26), which realm.8 assumes is one function
  * for the whole run; the model takes it as a parameter (`TsLean.JsDate.Zone`), so no theorem fixes a zone. */
-export function localTimeReliances(program: TsirProgram): DateReliance[] {
-  const out: DateReliance[] = []
+export function localTimeReliances(program: TsirProgram): LocatedReliance[] {
+  const out: LocatedReliance[] = []
   for (const module of program.modules) {
     const decls: { readonly id: DeclId; readonly body: unknown }[] = [
       ...module.functions.map((fn) => ({ id: fn.id as DeclId, body: fn })),

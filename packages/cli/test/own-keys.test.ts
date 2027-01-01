@@ -81,7 +81,7 @@ describe("own keys that the model does not hold (T-P6-839)", () => {
     expect([node[functionOf(name)]!(...given), node[functionOf(name)]!(...held)]).toEqual([answer, model])
     expect(theorem!.assumptions).toContain(entry)
     // The words that exclude the value, and not an entry of another reason.
-    expect(report.assumptions.find((a) => a.id === entry)?.statement).toContain(given[0] === hidden ? "no own key of it is hidden (not enumerable)" : given[0] === match ? "no own key but its elements and `length`" : "has a method of its own")
+    expect(report.assumptions.find((a) => a.id === entry)?.statement).toContain(given[0] === hidden ? "no own key of it is hidden (not enumerable)" : given[0] === match ? "no own key but its elements and `length`" : "has its own `map`")
   })
 
   it("the model stops at the `in` of a list, which needs no entry: the theorem that rests on the stop says so itself", () => {
@@ -92,8 +92,8 @@ describe("own keys that the model does not hold (T-P6-839)", () => {
 
   it("the entry of the callers says it of a method, also for an `unknown`", () => {
     const entry = report.assumptions.find((a) => a.id === CALLERS_ID)!
-    expect(entry.statement).toContain("No list, `Map` or `Set` in them has a method of its own")
-    expect(entry.statement).toContain("These two alone are assumed of a value typed `unknown`.")
+    expect(entry.statement).toContain("Each list in them is an ordinary one: its prototype is the `Array.prototype` of this realm, and it has no own member with the name of a built-in one")
+    expect(entry.statement).toContain("Of a value typed `unknown` only these three are assumed: no empty place, ordinary lists, and that it does not contain itself.")
   })
 
   it.each(["ofMatch", "ofExec", "ofTyped", "ofMatchAll"])("%s: no caller, 4 in Node: refused", (name) => {

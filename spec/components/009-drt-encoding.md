@@ -1565,6 +1565,10 @@ failure, §8.1):
   the fields of a record alone (a first-position spread) excludes no such value, so the case is run. The worker makes the value, since no copy
   keeps a function, and gives back the record wherever the result holds it. Not for a record with a field that functions or lists have themselves, and not for a declaration that
   writes an argument or is given a function, an Effect function, and a member that is called on an object of the program.
+- **Library objects are ordinary ones (T-P6-846).** A `Map`, a `Set` and a `Date` among the arguments is made by the constructor of the realm, without a
+  member of its own. No case hands in an object of a subclass or one made by hand, and none a value that contains itself. Node answers such
+  a value otherwise, and the report says so by the entries that exclude it: `a:realm.7.<name>.<n>` at each place that asks a library object
+  (EL-COMP-007 §10), and `c:callers` for a list and for a value that contains itself (EL-COMP-013 §4).
 - **Functions that a caller hands in (T-P6-610).** A function value has no form (§7.3). For
   a parameter that is a function, or a function or `undefined`, the request holds three answers and a text,
   which are an ordinary value (a tuple). Both sides call the declaration with a function that gives one of them.

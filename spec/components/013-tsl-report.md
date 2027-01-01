@@ -1449,9 +1449,18 @@ A list with an empty place is wrong too, although TypeScript takes one (T-P6-764
 `xs.every((v) => v !== undefined)` stands against `true`. The front end refuses each
 form that makes such a list (EL-COMP-014 §1), so one comes from a caller only.
 
-So is a list, a `Map` or a `Set` with a method of its own (T-P6-839): TypeScript takes `Object.assign(["a"], { map: () => [] })` for a
-`string[]`, and an object of a class that extends `Array`. Node calls that `map`, and the model the built-in one. No accepted program makes one
-(EL-COMP-007 §10).
+So is a list that is no ordinary one (T-P6-839, T-P6-846): TypeScript takes `Object.assign(["a"], { map: () => [] })` for a
+`string[]`, and an object of a class that extends `Array`. Node calls that `map`, and the model the built-in one. The statement says what an ordinary list is: its
+prototype is the `Array.prototype` of this realm, and it has no own member with the name of a built-in one, or with a well-known symbol as its
+key. `constructor` is such a name, since `map` and `slice` ask the list for it, and `Symbol.isConcatSpreadable` such a symbol. It holds for each list
+in the value and for one that a function in it gives back. No accepted program makes such a list (EL-COMP-007 §10). A `Map`, a `Set`, a `Date` and an `Effect` of a caller
+have a located entry where they are asked (`a:realm.7.<name>.<n>`); for a list that would stand at nearly half of all theorems, so the one sentence holds for all.
+
+A value that contains itself is wrong as well (T-P6-846). A type of the model is a finite tree. TypeScript takes `ring.next = ring` for
+`interface Link { readonly v: number; readonly next: Link | null }`, and a function that walks `next` until `null` never returns in Node, where
+"it ends for every `l`" is PROVEN. An equation between two values rests on it too. No program that the front end accepts makes a ring: a field or an element that is written
+later (`TSL-E314`), a `push` into a list that something holds (`TSL-E313`), a getter (`TSL-E214`), a closure over the name itself (`TSL-E213`), a field of `this` and a
+write at the top of a module (`TSL-E121`, `TSL-E244`) are refused. The same value held twice, `{ a: x, b: x }`, is no ring, and no answer depends on it, since `===` of two objects is refused (`TSL-E303`).
 
 The entry has `state: { constants, through }` too (T-P6-560), for a wrong value can
 change a constant that holds an object. With `f = (s: null) => JSON.stringify(K, s)`,
@@ -1473,10 +1482,10 @@ is one, it lists `c:callers` and needs right values from all of `through`. The
 printed report has one line with the number and the names. Both lists are empty where
 one would be. The row of `read` does not list the entry.
 
-A parameter of the type `unknown` can be wrong by a list alone, one with an empty place or a method of its own. The own keys of a value, which the
+A parameter of the type `unknown` can be wrong by a list, one with an empty place or a member of its own in the place of a built-in one, or by containing itself. The own keys of a value, which the
 model does not hold either, are no matter of its type: they have an entry of their own where they are asked (§3, `a:own-keys.<name>.<n>`).
 Its name in `takes` is followed by "(an `unknown`: only that no list in it has an
-empty place or a method of its own)", and so are `the arguments of the functions it gives back` where one of
+empty place or a member of its own, and that it does not contain itself)", and so are `the arguments of the functions it gives back` where one of
 them is an `unknown`. For `state` such a value counts as right, since no program
 writes through it. A declaration that takes nothing is not there and does not list the
 entry.

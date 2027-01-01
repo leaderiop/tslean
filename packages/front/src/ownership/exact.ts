@@ -4,7 +4,7 @@ import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, write
 import { writtenType } from "../lower/receiver-mutation.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 import { PROTOTYPE_KEYS } from "../prototype-keys.ts"
-import { lambdaReturns, localDefinitions, madeByProgram, returnValues } from "./made-by-program.ts"
+import { followsOperandCall, holdsMade, lambdaReturns, localDefinitions, madeByProgram, returnValues } from "./made-by-program.ts"
 import { ASKED_BY, holdsNothing, kindAnswers, kindsAsked, kindsGivenUp, PLAIN_NAMES, testedBy, type KindAsked } from "./value-kind.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
@@ -484,14 +484,6 @@ function functionGap(value: TsirExpr, to: TsirType, first: string, shallow: Exac
   const open = unexcusedGap(gap, (nested) => returns.every((ret) => flowExact(ret, src.result, nested ? deep : shallow)))
   if (open === undefined) return undefined
   return open === gap.path ? first : `(result).${open}`
-}
-
-/** Whether the pass-through positions of `expr` reach a library or external call that returns one of its operands.
- * A cast on the way counts too: the cast is refused as a leaf either way, so the answer for it is the same. */
-function followsOperandCall(expr: TsirExpr): boolean {
-  const identical = valueShape(expr).sources.flatMap((source) => (source.k === "is" ? [source] : []))
-  if (identical.length === 0) return false
-  return expr.k === "libCall" || expr.k === "extCall" || identical.some((source) => followsOperandCall(source.of))
 }
 
 /** A spread construction flowing into `target` keeps its own type's key set
@@ -2056,14 +2048,6 @@ export function analyzeExactness(
       direct.push({ decl, span, note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): ${asks} ${ANSWERED_BY_TYPE}, so a value typed \`${type}\` is ${is} (spec 007 §6)` })
     }
     const isMade = (value: TsirExpr): boolean => isFromProgram(decl, value)
-    /** Whether `each` holds for every element of the list `value`: the ones of a literal, and what the function of a `map` gives back. A built-in that
-     * gives the list itself back (`fill`) may have put another element into it. */
-    const holdsMade = (value: TsirExpr, each: (item: TsirExpr) => boolean): boolean =>
-      !followsOperandCall(value) && identitySources(value, { acrossRetyping: false }).every((leaf) => {
-        if (leaf.k === "array") return leaf.items.every((item) => (item.k === "spread" ? holdsMade(item.value, each) : each(item.value)))
-        const callback = leaf.k === "libCall" && builtinCallOf(leaf)?.ref.member === "map" ? leaf.args[0] : undefined
-        return callback?.k === "lambda" && lambdaReturns(callback).every(each)
-      })
     /** Whether the program makes `value` and all that is in it. */
     const isWhollyMade = (value: TsirExpr): boolean => {
       const own = unaliased(value.type, decls)

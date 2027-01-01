@@ -1,0 +1,91 @@
+import { resolveDecl, unaliased, walkExpr, walkStmts, type DeclId, type DeclTable, type TsirExpr, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
+import { builtinCallOf, isDateValueType, type BuiltinRef } from "@ts-lean/tsir/builtins"
+import { holdsMade, holdsType, madeByProgram } from "./made-by-program.ts"
+import { EFFECT_ITERATOR, LIBRARY_OBJECTS, type LocatedReliance } from "./realm.ts"
+
+/* A library object that the program did not make (T-P6-846, EL-COMP-007 §10). The model answers `m.get(k)`, `[...m]` and `d.getTime()` by the content of
+ * the object. JavaScript asks the object: one of `class Counts extends Map { get(k) { … } }` has the type `Map` for TypeScript, and so has an object made
+ * by hand with the same members. So each place where such an object is asked has a located entry, unless the program makes it. A write of `m.get = …` by
+ * somebody who was handed the object is no case of this: `a:function-input` and `a:unwritten` exclude it. */
+
+type LibraryObject = "Date" | "Map" | "Set"
+
+/** The kind of library object that `type` is; a dictionary is none. */
+const libraryObject = (type: TsirType): LibraryObject | undefined => (type.k === "map" && type.plain !== true ? "Map" : type.k === "set" ? "Set" : isDateValueType(type) ? "Date" : undefined)
+
+/** The model of `Effect<A, E, R>`. */
+const isEffect = (type: TsirType): boolean => type.k === "lib" && type.model === "pkg:effect/Effect#Effect"
+
+/** What keeps an argument as it is, and asks it nothing. Any other built-in may ask: `xs.concat(m)` asks `m` whether it is to be spread. */
+const KEEPS_ARGUMENTS: ReadonlySet<string> = new Set(["add", "fill", "of", "push", "set", "splice", "toSpliced", "unshift", "with"])
+
+const nameOf = (ref: BuiltinRef): string => (ref.placement === "instance" ? `\`${ref.owner}#${ref.member}\`` : ref.placement === "constructor" ? `\`new ${ref.owner}\`` : `\`${ref.owner}.${ref.member}\``)
+
+/** The kinds of library object that a value of `type` can be itself: the value, or a member of a union. */
+function kindsOf(type: TsirType, decls: DeclTable): readonly LibraryObject[] {
+  const own = unaliased(type, decls)
+  if (own.k === "option") return kindsOf(own.some, decls)
+  const union = resolveDecl(own, decls)
+  if (union?.k === "typeofUnion") return [...new Set(union.members.flatMap((member) => kindsOf(member, decls)))]
+  const kind = libraryObject(own)
+  return kind === undefined ? [] : [kind]
+}
+
+/** Every place of `program` that asks a library object which the program did not make, per function and constant in the order of the source. */
+export function libraryObjectReliances(program: TsirProgram): LocatedReliance[] {
+  const functions = program.modules.flatMap((m) => m.functions)
+  const constants = program.modules.flatMap((m) => m.constants)
+  const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
+  const isMade = madeByProgram(functions, constants, decls)
+  const ofDecl = (decl: DeclId, visit: (visitor: TsirVisitor) => void): LocatedReliance[] => reliancesOf(decl, visit, decls, (value) => isMade(decl, value))
+  return [
+    ...functions.flatMap((fn) => ofDecl(fn.id, (visitor) => {
+      walkStmts(fn.body, visitor)
+      for (const spec of [...(fn.specs?.requires ?? []), ...(fn.specs?.ensures ?? [])]) walkExpr(spec, visitor)
+    })),
+    ...constants.flatMap((constant) => ofDecl(constant.id, (visitor) => walkExpr(constant.value, visitor))),
+  ]
+}
+
+function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls: DeclTable, isMade: (value: TsirExpr) => boolean): LocatedReliance[] {
+  const found: LocatedReliance[] = []
+  const rely = (at: TsirExpr, assumed: string, what: string): void => void found.push({ decl, span: at.span, note: `${decl} relies on realm assumption 7 (${assumed}): ${what} (spec 007 §10)` })
+  /** The kinds of library object in a value of `type`, at any depth. */
+  const kindsWithin = (type: TsirType): readonly LibraryObject[] => (["Date", "Map", "Set"] as const).filter((kind) => holdsType(type, decls, (part) => libraryObject(part) === kind))
+  /** Whether the program makes each library object that is in `value`. */
+  const isMadeThroughout = (value: TsirExpr): boolean => {
+    const own = unaliased(value.type, decls)
+    if (kindsWithin(own).length === 0) return true
+    if (own.k === "array") return holdsMade(value, isMadeThroughout)
+    return isMade(value) && ((own.k === "map" && kindsWithin(own.key).length + kindsWithin(own.value).length === 0) || own.k === "set" || isDateValueType(own))
+  }
+  /** The kinds of library object that `value` is, unless the program makes it. */
+  const given = (value: TsirExpr): readonly LibraryObject[] => {
+    const kinds = kindsOf(value.type, decls)
+    return kinds.length === 0 || isMade(value) ? [] : kinds
+  }
+  const asksFor = (at: TsirExpr, by: string, kinds: readonly LibraryObject[]): void => {
+    if (kinds.length > 0) rely(at, LIBRARY_OBJECTS, `${by} asks a ${[...new Set(kinds)].map((kind) => `\`${kind}\``).join(" or a ")} that may come from outside the program`)
+  }
+  const ofCall = (call: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>): void => {
+    const ref = builtinCallOf(call)?.ref
+    if (ref === undefined) return
+    const keeps = KEEPS_ARGUMENTS.has(ref.member)
+    const asked = [...(call.receiver ? [call.receiver] : []), ...(keeps ? [] : call.args)]
+    // A built-in without a model may ask all that is in what it is given: `ds.join()` asks each date for its text.
+    const kinds = call.k === "libCall" || keeps ? asked.flatMap(given) : asked.filter((value) => value.type.k !== "fn" && !isMadeThroughout(value)).flatMap((value) => kindsWithin(value.type))
+    asksFor(call, nameOf(ref), kinds)
+  }
+  visit({
+    expr: (expr) => {
+      if (expr.k === "libCall" || expr.k === "extCall") ofCall(expr)
+      // `m.size`
+      else if (expr.k === "field") asksFor(expr, `\`${expr.name}\``, given(expr.obj))
+      else if (expr.k === "typeTest" && expr.op === "instanceof") asksFor(expr, "`instanceof`", given(expr.arg))
+      else if (expr.k === "array") for (const { k, value } of expr.items) { if (k === "spread") asksFor(value, "a spread", given(value)) }
+      else if (expr.k === "yieldStar" && isEffect(unaliased(expr.arg.type, decls)) && !isMade(expr.arg)) rely(expr, EFFECT_ITERATOR, "`yield*` asks an `Effect` for its iterator, and the `Effect` may come from outside the program")
+    },
+    stmt: (stmt) => { if (stmt.k === "forOf") asksFor(stmt.iterable, "`for…of`", given(stmt.iterable)) },
+  })
+  return found.sort((a, b) => a.span.start - b.span.start)
+}

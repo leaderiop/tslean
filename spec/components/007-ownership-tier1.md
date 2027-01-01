@@ -1490,17 +1490,20 @@ Every verification report states the following realm assumptions verbatim:
 > builtins unmodified, and no native code that is loaded into the process, whichever way it got
 > in, changes them or a value of the program; no Proxies; no accessors/`valueOf` on data types; no
 > cross-`await` shared mutable state; bounded recursion depth (no `RangeError` stack overflow);
-> declared properties are own, enumerable data properties; a value typed `Date` is an object with
-> a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype%
-> (`instanceof Date` holds); every local-time operation of a run reads one host time-zone offset
-> function, which does not change during the run (e.g. `process.env.TZ` is not reassigned; Node 26
-> breaks this by itself where a zone changes its offset twice within 19 days: its answer in
-> between can depend on the dates read before), and LocalTime and UTC are computed from it as
-> ECMA-262 §21.4.1.25-26 specify; no text, list, `Map`, `Set` or `bigint` grows past the greatest
-> size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has
-> at most 536870888 UTF-16 code units in Node); the program runs in Node: its global object has
-> the names that Node gives it, and none that only a browser has (e.g. `top` or
-> `document.defaultView`).
+> declared properties are own, enumerable data properties; a value typed `Date`, `Map`,
+> `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm
+> itself, not by a class that extends it and not by hand: its prototype is the one of that
+> constructor, and it has no own member with the name of a built-in one, or with a well-known
+> symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the
+> others); an `Effect` has the iterator that the library `effect` gives it, and no iterator of its
+> own; every local-time operation of a run reads one host time-zone offset function, which does
+> not change during the run (e.g. `process.env.TZ` is not reassigned; Node 26 breaks this by
+> itself where a zone changes its offset twice within 19 days: its answer in between can depend on
+> the dates read before), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26
+> specify; no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript
+> engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888
+> UTF-16 code units in Node); the program runs in Node: its global object has the names that Node
+> gives it, and none that only a browser has (e.g. `top` or `document.defaultView`).
 
 Two of the ten are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf`/`toString`/`[Symbol.toPrimitive]`
@@ -1861,7 +1864,7 @@ model (`TSL-E512`). What a package answers is a value from outside.
 assumption, `a:own-keys.<name>.<n>`, of the declaration `<name>` it comes into. It says that no list in the value, however deep, has an own key
 but its elements and `length`, and, where `Object.hasOwn` asks, that no plain object in it has a hidden key. That of an `in` and of a
 read by key is in `a:prototype.<name>.<n>`. A list that is handed in as `[...xs]` has no entry, nor has a dictionary that `Object.keys`, `values` or
-`entries` asks: a hidden key is in none of them. A list with a method of its own is in `c:callers` (EL-COMP-013 §4).
+`entries` asks: a hidden key is in none of them. A list with a member of its own in the place of a built-in one is in `c:callers` (EL-COMP-013 §4).
 
 > Counterexample: JS prints `4`; the model proved `1`, with no caller to break an assumption.
 >
@@ -1969,15 +1972,22 @@ The tenth (T-P6-514) says for which environment the results hold. It is module-w
 the project changes rests on it (*Where the program runs*): in a browser `(top as any).Math.abs = f` changes `Math.abs`, and
 nothing in the source shows it.
 
-The seventh (human gate H-17, D-17 decision 3; T-P6-52) is what admits a `Date` object. Method
-identity comes from the first ("builtins unmodified") and is not repeated; the seventh says that a
-value typed `Date` HAS the slot and the intrinsic prototype chain those members read.
+The seventh (human gate H-17, D-17 decision 3; T-P6-52, T-P6-846) is what admits a `Date`, a `Map` and a `Set`. The model
+answers what is asked of one by its content, and Node asks the object: it calls the member that the object has. TypeScript
+gives the type to an object of a class that extends `Map`, to one with an own member, and to one that is written by hand,
+each without a cast. With `class Counts extends Map<string, number> { override get(k: string) { return super.get(k) ?? 0 } }`,
+`m.has(k) || m.get(k) === undefined` is `false` in Node, and the model proves `true` for every `m`. So the seventh says who made
+the object: a constructor of this realm, so that its prototype is the one of that constructor, and nobody has given it an own
+member in the place of a built-in one. A well-known symbol counts also where the prototype has no such member: a `Map` with an own
+`Symbol.isConcatSpreadable` is spread by `concat`.
 
-- *Coverage by origin only.* It covers the types that resolve, by origin, to the ES-lib `Date`
-  interface (ADR-EL-005): every declaration of the type's symbol is in a lib file. A user type
+- *Coverage by origin only.* It covers the types that resolve, by origin, to the ES-lib `Date`, `Map`, `ReadonlyMap`, `Set` and
+  `ReadonlySet` (ADR-EL-005): every declaration of the type's symbol is in a lib file. A user type
   named `Date`, a program's augmentation of the global `Date`, an interface extending it and a
-  class extending it are no `Date` (`TSL-E230`, `TSL-E121`). The model of such a value is the
-  time-value cell `TsLean.JsDate.Cell` of `lean/TsLean/Lib/Date.lean` (EL-COMP-006 §4).
+  class extending it are no `Date` (`TSL-E230`, `TSL-E121`). The model of a `Date` is the
+  time-value cell `TsLean.JsDate.Cell` of `lean/TsLean/Lib/Date.lean` (EL-COMP-006 §4). Other objects of the
+  library (`WeakMap`, `Error`, `RegExp`, a typed array, `ArrayLike`, `Iterable`, `PromiseLike`) have no model that a member is asked of, and
+  are refused.
 - *No other value becomes one.* Inside verified code a flow into `Date` from a value that is not
   one is refused: a cast `o as Date` of another type (`TSL-E305`, as §6 refuses a non-record value
   flowing into a declared record, T-P3-15), an object literal (no record type maps to `Date`,
@@ -1985,21 +1995,31 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
   and `Date` (`string | Date`, T-P6-57; EL-COMP-005 §3): a cast into it of a value that is neither
   a primitive nor typed `Date` or such a union (an `object`, an `unknown`, a record, a
   `string | string[]`) is `TSL-E305`; a cast into it of a primitive or of a `Date` is admitted.
-- *Located reliances.* A member call on a `Date`-typed receiver that is not a fresh intrinsic
-  `Date` of verified code (`new Date(…)`, which builds its slot directly, §21.4.2.1, and never
-  calls an overridable member) relies on the seventh: the declaration carries a located
-  `a:realm.7.<name>.<n>` at the call (n from 1 in source order), in the module's assumptions next
+  A subclass of `Map`, `Object.create(Map.prototype)`, `Object.assign` or `Object.defineProperty` on one and a write of one of its members are
+  refused too, so such an object comes from a caller only.
+- *Located reliances.* Each place that asks such an object, which may come from outside the program, relies on the seventh: its
+  declaration carries a located `a:realm.7.<name>.<n>` there (n from 1 in source order), in the module's assumptions next
   to the module-wide `a:realm.7`, and in `ExtractResult.realmReliances`, the same way the sixth's
-  spreads do. The number-hint coercion of a `Date` (below) is a call of its `valueOf` and relies on
-  it likewise. So does every test `x instanceof Date` (T-P6-57; the `typeTest` `instanceof` of
-  EL-COMP-005 §6), whatever its operand, a fresh `Date` included: the model answers `true` for the
-  `Date` value because %Date.prototype% of this realm is assumed on its prototype chain. The
-  declaration carries a located `a:realm.7.<name>.<n>` at the test, and tests and member calls share
-  one numbering, in source order: `a instanceof Date`, then `a.getTime()`, then `b instanceof Date`
-  are `.1`, `.2` and `.3`. A `typeof` test on a union with a `Date` member relies on nothing, and
-  neither does `new Date(d)`, which reads `d`'s slot directly. These calls and tests are the
-  assumption's whole trusted surface: realm.7 is not falsifiable by the DRT (a generator only
-  produces real Dates, and `tsl-value/0` carries one as its time value), so they are kept exact.
+  spreads do. A place that asks is
+  - a member (`m.get(k)`, `m.size`, `d.getTime()`), and the number-hint coercion of a `Date` (below), which is a call of its `valueOf`;
+  - what asks for the iterator: `for…of`, a spread in a list, `new Map(m)`, `new Set(s)`, `Array.from`, `Object.fromEntries`;
+  - another built-in that is given one: `new Date(d)`, which asks an object without the slot for its `valueOf`, and, of a built-in without a model,
+    one somewhere in the value too: `ds.join()` asks each date for its text;
+  - `x instanceof Date` (T-P6-57; the `typeTest` `instanceof` of EL-COMP-005 §6): the model answers `true` for the `Date` value.
+
+  They share one numbering. A place that keeps the object and asks nothing has none: `xs.push(d)`, `m.set(k, d)`, a field, a `return`; nor has a
+  `typeof` test on a union with a `Date` member.
+- *Where the program makes it.* `new Date(…)`, `new Map(…)` and `new Set(…)` make an ordinary object. So no entry stands where the value
+  is made by the program, by the closed list of §6 (*The program makes the value*): a local that is only given such values, each way of a conditional,
+  the result of a function of the program that gives one. Where the value comes out of something, an element, a field, a value of a `Map`, the result of a
+  function that is handed in, the entry stands. What the program hands out can come back changed: that is in the entry of the place where it goes out
+  (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, §9).
+- *An `Effect`.* `yield* e` asks `e` for its iterator, and `Effect.map(e, f)` does not. An `Effect` is an object that TypeScript also takes with an own
+  `Symbol.iterator`, and then Node runs another effect at the `yield*`. The last part of the seventh excludes it, with a located entry at each `yield*` of an
+  `Effect` which the program does not make. A list has no located entry: it is in `c:callers` (EL-COMP-013 §4).
+- *What differential testing sees.* It hands in ordinary objects only (EL-COMP-009 §8.7), so it cannot find a place without its entry. The closed list
+  of the places is tested value by value (`packages/front/test/library-object-kind.test.ts`): each is called with a subclass, with an own member, with
+  a well-known symbol and with an object made by hand, and the part of the sentence that excludes it is named there.
 - *Coercion.* Date's `valueOf` and `[Symbol.toPrimitive]` are ES-lib declarations, so `TSL-E310`'s
   user-type rule already skips them (1.8). Only number-hint coercion is modelled: unary `+` and
   `-`, the relational operators and every arithmetic operator but binary `+` read the time value
@@ -2015,14 +2035,12 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
   local's rebinding; everywhere else `TSL-E313` (`const a = d; a.setTime(5); d.getTime()` is refused,
   never modelled as a copy). The local-time members and `new Date(s)` are the eighth's and `new Date()` is a
   clock read (both below); `new Date(y, m, …)` reads local fields and stays refused (`TSL-E214`).
-- *Excluded inputs.* At the program's boundary the assumption excludes, in Node: a subclass
-  instance whose override is reached without a copy (`class S extends Date { getTime() { return 7 } }`);
-  `Object.create(Date.prototype)`, whose `getTime()` throws a `TypeError` (no slot); a cross-realm
-  Date, `vm.runInNewContext("new Date(0)") instanceof Date === false`; a Date whose prototype was
-  changed by `Object.setPrototypeOf`. On a member call Node throws, or calls a member that is not
-  this realm's intrinsic, and the model returns a value. On the test `x instanceof Date`, Node answers `false` for a cross-realm
-  Date and for one whose changed prototype chain no longer holds %Date.prototype%, where the model
-  answers `true`.
+- *Excluded inputs.* At the program's boundary the assumption excludes, in Node: an object of a subclass
+  (`class S extends Date { getTime() { return 7 } }`); `Object.create(Date.prototype)`, whose `getTime()` throws a
+  `TypeError` (no slot); an object of another realm, `vm.runInNewContext("new Date(0)") instanceof Date === false`; one whose
+  prototype was changed by `Object.setPrototypeOf`; one with an own `get`, `size`, `getTime`, `Symbol.iterator`, `Symbol.toPrimitive`
+  or `Symbol.isConcatSpreadable`. There Node throws, or calls a member that is not this realm's intrinsic, and the model returns a value. An
+  own member with another name changes no answer, and is not excluded.
 
 The eighth (human gate H-17, D-17; T-P6-54) is what admits LOCAL time. ECMA-262 leaves the host's
 offset function implementation-defined (§21.4.1.25 LocalTime(t) = t + offset(t), §21.4.1.26 UTC(x)
@@ -2196,8 +2214,7 @@ transitively. Refusing can change another declaration's verdict (a call site dis
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
 into every surviving function's `ownership` field, and every module receives the ten realm
 assumptions of §10, then the per-declaration reliances on the sixth, those on the seventh (one per
-`Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52, and one per test
-`x instanceof Date`, T-P6-57), those on the eighth
+place that asks a `Date`, a `Map`, a `Set` or the iterator of an `Effect` which the program did not make, T-P6-846), those on the eighth
 (one per local-time member call, T-P6-54) and the declared exact
 boundaries of its surviving functions (§6).
 

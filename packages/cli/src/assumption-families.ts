@@ -26,7 +26,7 @@ const REALMS = [
   [4, "nothing else changes shared data while an `await` waits"],
   [5, "the stack never gets full"],
   [6, "the fields of an object are plain data of its own"],
-  [7, "a value typed `Date` is a real `Date` of this program"],
+  [7, "a `Date`, a `Map`, a `Set` or an `Effect` of a caller is an ordinary one, without a class or members of its own"],
   [8, "the time zone of the host does not change during the run"],
   [9, "no text, list, map, set or `bigint` grows past the greatest size of the engine"],
   [10, "the program runs in Node, not in a browser"],

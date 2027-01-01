@@ -110,8 +110,8 @@ verify: build: pass — lake build TsLeanProject MyProofs: ok
 verify: audit: pass — check-lean-axioms TsLeanProject MyProofs: clean
 verify: theorems: pass — 1 theorems in MyProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of 28 declarations ok
   v:index.ts#double: extracted · translated · built · 1 PROVEN / 1 theorems · never compared with Node: the project has no DRT report · assumptions a:realm.1 … c:callers
-    double_two: PROVEN · rests on a:realm.1 … (the program runs as the model takes it to: …), c:callers (every caller passes values of the declared types, and no list with an empty place or a method of its own) · every caller of double passes values of the declared types · the model may stop where Node does not, and says nothing of Node there (double) · about a function never compared with Node: …
-verify: assumed of 1 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`, and none has a method of its own, such as a `map`
+    double_two: PROVEN · rests on a:realm.1 … (the program runs as the model takes it to: …), c:callers (every caller passes values of the declared types, and no list with an empty place or a member of its own, and no value that contains itself) · every caller of double passes values of the declared types · the model may stop where Node does not, and says nothing of Node there (double) · about a function never compared with Node: …
+verify: assumed of 1 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`, and none has a member of its own in place of a built-in one, such as a `map`. No value contains itself: a ring of linked objects, or a child that holds its parent, is not covered, and a statement that a call ends depends on this
 verify: verdict pass
 ```
 
@@ -138,6 +138,20 @@ on. What the report says of a function holds for a module that has loaded:
 where the loading throws, nobody gets the function. `a:realm.1.age.Date.vitest` means: `age` uses `Date`, and another file of
 your project hands `Date` to the package `vitest`, as
 `expect(x).toBeInstanceOf(Date)` does. The package is assumed not to change it.
+
+Look for your own case in `c:callers` and in `a:realm.7`. Take
+
+```ts
+interface Link { readonly v: number; readonly next: Link | null }
+const last = (l: Link): number => { let c = l; while (c.next !== null) c = c.next; return c.v }
+```
+
+"`last` ends for every `l`" is proven, and it is true of every chain. TypeScript also
+takes `ring.next = ring`, and there `last` never returns. A child that holds its parent
+is such a value too. The theorem does not speak of them, and `c:callers` says so. In the
+same way a `Map` can come from a class that extends `Map` and has another `get`. Where your
+function asks a `Map`, a `Set` or a `Date` of a caller, the row has an
+`a:realm.7.<name>.<n>`, which says that it is an ordinary one.
 
 Read the end of the row too. The model stops at what it does not hold, such as
 `xs[0]!` of an empty list, where Node throws and may go on in a `catch`. So a

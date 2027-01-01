@@ -913,9 +913,9 @@ member, or an option of either. The test is `false` for a primitive, `undefined`
 and `null` (ECMA-262 §7.3.21 step 3) and `true` for the `Date` value: that value has
 this realm's %Date.prototype% on its prototype chain by realm assumption 7
 (EL-COMP-007 §10), so the declaration carries a located `a:realm.7.<name>.<n>` at
-each such test, counted in source order with those of its `Date` member calls. A
-`Date` of another realm, for which Node answers `false`, is an input the assumption
-excludes. `typeof x === "string"` and `typeof x === "object"` on the same union read
+each such test of a value that the program did not make, counted in source order with
+those of the other places that ask a `Date`, a `Map` or a `Set`. A `Date` of another realm,
+for which Node answers `false`, is an input the assumption excludes. `typeof x === "string"` and `typeof x === "object"` on the same union read
 its members' tags and rely on nothing.
 
 On a union with a record member (`tsir/0.18`, §3) the tests answer for the record as
@@ -923,7 +923,7 @@ the static type says: `typeof` is `"object"`, `instanceof Date` and `isArray` ar
 `false`. Node answers for the value, so each of the three relies on the value typed as
 the record being an object record (EL-COMP-007 §6, *The record member of a union*): the
 declaration carries a located `a:realm.6.<name>.<n>` at each, and `instanceof` its
-`a:realm.7.<name>.<n>` too. Every other `instanceof` is refused
+`a:realm.7.<name>.<n>` too, where the program did not make the value. Every other `instanceof` is refused
 (`TSL-E213`: its constructor is no value of the program).
 
 `spreadMerge.sources` is an ordered list of `props` (a group of explicit

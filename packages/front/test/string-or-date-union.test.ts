@@ -88,13 +88,13 @@ describe("`x instanceof Date` (T-P6-57)", () => {
       const [test] = testsOf(e, name)
       expect(relying(e, name), name).toMatchObject([{ id: `a:realm.7.${name}.1`, k: "realm", span: test!.span }])
     }
-    expect(relying(e, "isDate")[0]!.note).toContain("`instanceof Date` is `true` for a value typed `Date`")
+    expect(relying(e, "isDate")[0]!.note).toContain("`instanceof` asks a `Date` that may come from outside the program")
     expect(relying(e, "byTypeof")).toEqual([])
     // `a instanceof Date`, `a.getTime()`, `b instanceof Date`
     const three = relying(e, "twoTests")
     expect(three.map((a) => a.id)).toEqual(["a:realm.7.twoTests.1", "a:realm.7.twoTests.2", "a:realm.7.twoTests.3"])
-    expect(three.map((a) => a.note!.includes("`instanceof Date` is `true`"))).toEqual([true, false, true])
-    expect(three[1]!.note).toContain("`Date#getTime` is called on a `Date`")
+    expect(three.map((a) => a.note!.includes("`instanceof` asks"))).toEqual([true, false, true])
+    expect(three[1]!.note).toContain("`Date#getTime` asks a `Date`")
     expect(testsOf(e, "twoTests").map((t) => t.span)).toEqual([three[0]!.span, three[2]!.span])
     expect(e.realmReliances.filter((r) => r.decl === `v:${INPUT}#twoTests`).map((r) => [r.id, r.assumption])).toEqual(three.map((a) => [a.id, "a:realm.7"]))
   })

@@ -1,5 +1,6 @@
 import { pushAll, stmtParts, typeTable, unaliased, walkExpr, walkStmts, type DeclId, type DeclTable, type LocalId, type TsirConst, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
-import { identitySources, isFreshStorage } from "../value-sources.ts"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { identitySources, isFreshStorage, valueShape } from "../value-sources.ts"
 import { partsDeclared, partsWithin } from "../unknown-holders.ts"
 
 /* Where a value comes from (T-P6-843, EL-COMP-007 §6). The program makes a value only where each expression that can give it is on the list below. What is
@@ -58,24 +59,44 @@ export function lambdaReturns(lambda: Extract<TsirExpr, { readonly k: "lambda" }
   return returns
 }
 
+/** Whether the pass-through positions of `expr` reach a library or external call that returns one of its operands.
+ * A cast on the way counts too: the cast is refused as a leaf either way, so the answer for it is the same. */
+export function followsOperandCall(expr: TsirExpr): boolean {
+  const identical = valueShape(expr).sources.flatMap((source) => (source.k === "is" ? [source] : []))
+  if (identical.length === 0) return false
+  return expr.k === "libCall" || expr.k === "extCall" || identical.some((source) => followsOperandCall(source.of))
+}
+
+/** Whether `each` holds for every element of the list `value`: the ones of a literal, and what the function of a `map` gives back. A built-in that
+ * gives the list itself back (`fill`) may have put another element into it. */
+export const holdsMade = (value: TsirExpr, each: (item: TsirExpr) => boolean): boolean =>
+  !followsOperandCall(value) && identitySources(value, { acrossRetyping: false }).every((leaf) => {
+    if (leaf.k === "array") return leaf.items.every((item) => (item.k === "spread" ? holdsMade(item.value, each) : each(item.value)))
+    const callback = leaf.k === "libCall" && builtinCallOf(leaf)?.ref.member === "map" ? leaf.args[0] : undefined
+    return callback?.k === "lambda" && lambdaReturns(callback).every(each)
+  })
+
+/** Whether `type` is one that `is` names, or a value of it can hold one. */
+export function holdsType(type: TsirType, decls: DeclTable, is: (part: TsirType) => boolean): boolean {
+  const met = new Set<string>()
+  const open = [type]
+  for (let at = open.pop(); at !== undefined; at = open.pop()) {
+    if (is(at)) return true
+    if (at.k !== "ref") pushAll(open, partsWithin(at))
+    else if (!met.has(at.decl)) {
+      met.add(at.decl)
+      pushAll(open, partsDeclared(typeTable(decls).decl(at.decl)))
+    }
+  }
+  return false
+}
+
 export type MadeByProgram = (owner: DeclId, value: TsirExpr) => boolean
 
 /** Whether the program makes the value of an expression in the declaration `owner`. Every name, constant and function is looked at once, at the first question. */
 export function madeByProgram(functions: readonly TsirFunction[], constants: readonly TsirConst[], decls: DeclTable): MadeByProgram {
   /** Whether a value of `type` holds one of a library, or is one. */
-  const holdsLibrary = (type: TsirType): boolean => {
-    const met = new Set<string>()
-    const open = [type]
-    for (let at = open.pop(); at !== undefined; at = open.pop()) {
-      if (at.k === "lib") return true
-      if (at.k !== "ref") pushAll(open, partsWithin(at))
-      else if (!met.has(at.decl)) {
-        met.add(at.decl)
-        pushAll(open, partsDeclared(typeTable(decls).decl(at.decl)))
-      }
-    }
-    return false
-  }
+  const holdsLibrary = (type: TsirType): boolean => holdsType(type, decls, (part) => part.k === "lib")
   /** What has to be made by the program for `value` to be so, each by its key. Absent: it comes from outside. */
   const needs = (owner: string, value: TsirExpr): readonly string[] | undefined => all(identitySources(value, { acrossRetyping: true }).map((leaf) => needsOfLeaf(owner, leaf)))
   const needsOfLeaf = (owner: string, leaf: TsirExpr): readonly string[] | undefined => {

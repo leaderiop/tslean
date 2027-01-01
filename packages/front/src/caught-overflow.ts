@@ -1,7 +1,7 @@
 import { addReaching, idName, partsOfType, programTypeTable, stronglyConnected, walkExpr, walkStmts } from "@ts-lean/tsir"
 import type { SourceSpan, TsirExpr, TsirParam, TsirProgram, TsirStmt, TsirType, TsirTypeDecl, TsirVisitor, TypeTable } from "@ts-lean/tsir"
 import { REALM_ASSUMPTIONS } from "./ownership/realm.ts"
-import type { DateReliance } from "./ownership/realm.ts"
+import type { LocatedReliance } from "./ownership/realm.ts"
 import { answersOf } from "./function-sources.ts"
 import type { Body, FunctionSources, Source } from "./function-sources.ts"
 import { completesNormally } from "./tsir-completion.ts"
@@ -102,7 +102,7 @@ interface Holder {
  * leads to a function that calls itself, or where its code runs inside such a function, at any depth: then any call can be the one too many, and
  * `for...of` over a list calls its iterator. A function that is only named counts as called. A local that can hold a function leads to what each value
  * that it is given names, also by a call that writes it (`push`, `set`), and a parameter to what the calls give it, so closures that a loop puts into each other are a recursion too. Two locals of one name count as one. */
-export function caughtOverflows(program: TsirProgram, sources: FunctionSources): DateReliance[] {
+export function caughtOverflows(program: TsirProgram, sources: FunctionSources): LocatedReliance[] {
   const holdsFunction = functionHolders(programTypeTable(program.modules))
   const holders = new Map<string, Holder>()
   const decls = program.modules.flatMap((module) => [
@@ -205,7 +205,7 @@ export function caughtOverflows(program: TsirProgram, sources: FunctionSources):
   for (const key of inside) for (const next of named(key)) if (holders.has(next)) inside.add(next)
   const triesInside = new Set([...inside].flatMap((key) => [...holders.get(key)!.tries]))
 
-  const out: DateReliance[] = []
+  const out: LocatedReliance[] = []
   for (const { id, walk } of decls) {
     const found: { readonly span: SourceSpan; readonly what: string }[] = []
     walk({

@@ -9,8 +9,8 @@ import { extractCached, type Extraction } from "./support/extract-cache.ts"
  * coercions (`+d`, `-d`, `<`), the UTC getters and the `setTime` / `setUTC*` setters on a fresh receiver are call forms;
  * the default- and string-hint coercions, identity, the string conversions, the clock and string parsing
  * stay refused, and so does a setter on any receiver that is not a fresh `new Date(…)` (`TSL-E313`, spec 007 §4a) and a
- * flow into `Date` from a value that is not one. Every module states realm.1 to realm.8, and every member call on a
- * `Date` that is not a fresh `new Date(…)` carries a located `a:realm.7.<name>.<n>`. */
+ * flow into `Date` from a value that is not one. Every module states the realm assumptions, and every place that asks a
+ * `Date` which the program did not make carries a located `a:realm.7.<name>.<n>` (T-P6-846). */
 const TSCONFIG = "packages/front/test/fixtures/date-objects/tsconfig.json"
 const FILE = "packages/front/test/fixtures/date-objects/input.ts"
 
@@ -151,11 +151,11 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     for (const m of extraction.program.modules) {
       const realm = m.assumptions.filter((a) => /^a:realm\.\d+$/.test(a.id))
       expect(realm.map((a) => a.id)).toEqual(REALM_ASSUMPTIONS.map((_, i) => `a:realm.${i + 1}`))
-      expect(realm[6]?.note).toBe("a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)")
+      expect(realm[6]?.note).toBe("a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` has the iterator that the library `effect` gives it, and no iterator of its own")
     }
   })
 
-  it("a member call on a `Date` that is not a fresh `new Date(…)` carries a located a:realm.7.<name>.<n>; a fresh one and `new Date(d)` rely on nothing", () => {
+  it("each place that asks a `Date` of a caller carries a located a:realm.7.<name>.<n>; one that the program makes relies on nothing", () => {
     expect(relying("timeOf")).toEqual(["a:realm.7.timeOf.1"])
     expect(relying("plus")).toEqual(["a:realm.7.plus.1"])
     expect(relying("neg")).toEqual(["a:realm.7.neg.1"])
@@ -164,13 +164,14 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     expect(relying("utcHours")).toEqual(["a:realm.7.utcHours.1"])
     expect(relying("sameDay")).toHaveLength(6)
     expect(relying("maybeTime")).toEqual(["a:realm.7.maybeTime.1"])
-    for (const name of ["fromTime", "copyOf", "freshSet", "copySet"]) expect(relying(name), name).toEqual([])
+    for (const name of ["copyOf", "copySet"]) expect(relying(name), name).toEqual([`a:realm.7.${name}.1`])
+    for (const name of ["fromTime", "freshSet"]) expect(relying(name), name).toEqual([])
     // located at the call, named, and listed in the manifest's reliances
     const reliance = extraction.realmReliances.find((r) => r.id === "a:realm.7.utcHours.1")
     expect(reliance).toMatchObject({ decl: `v:${FILE}#utcHours`, assumption: "a:realm.7", span: { file: FILE } })
     const call = (fn("utcHours")!.body as unknown as { k: string; value: { span: unknown } }[])[0]!.value
     expect(reliance?.span).toEqual(call.span)
-    expect(reliance?.note).toContain("`Date#getUTCHours` is called on a `Date` that is not a fresh `new Date(…)`")
+    expect(reliance?.note).toContain("`Date#getUTCHours` asks a `Date` that may come from outside the program")
     expect(module.assumptions.find((a) => a.id === "a:realm.7.utcHours.1")).toMatchObject({ k: "realm", span: reliance?.span })
     // in source order
     const less = module.assumptions.filter((a) => a.id.startsWith("a:realm.7.less."))
