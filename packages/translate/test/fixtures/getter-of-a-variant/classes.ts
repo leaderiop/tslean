@@ -13,3 +13,8 @@ export interface AskX { readonly v: number; readonly x?: number }
 export const made = (n: number): A | B => (n > 0 ? new A() : new B())
 export const field = (r: A | B): number => (r.tag === "a" ? r.v : r.w)
 export const both = (c: C & Z): number => c.v + c.z
+abstract class Shape { readonly tag = "s"; readonly v: number = 1; abstract get x(): number }
+export class Point extends Shape { readonly x: number = 3 }
+const isPoint = (r: Point | B): { readonly tag: "s"; readonly v: number; readonly x: number } | B => r
+export const ofPoint = (r: Point | B): number => { const p = isPoint(r); return p.tag === "s" ? p.x + p.v : p.w }
+export const withPoint = (c: Point & Z): number => c.v + c.x * 10 + c.z

@@ -1,4 +1,4 @@
-import { A, B, C, CZ, Priv, Sub, T, both, field, made } from "./classes.ts"
+import { A, B, C, CZ, Priv, Sub, T, both, field, made, ofPoint, withPoint } from "./classes.ts"
 import type { AskX, Plain, Z } from "./classes.ts"
 // Accepted, and what Node gives.
 export const ofNew = (n: number): number => field(made(n))
@@ -24,3 +24,5 @@ export const twoViews = (n: number): number => { const a = new A(); const u: A |
 export const ofThree = (n: number): number => { const r: A | T | B = n > 1 ? new A() : n > 0 ? new T() : new B(); return r.tag === "a" ? r.v : r.tag === "t" ? r.twice : r.w }
 const privately = (r: Priv | B): number => (r.tag === "p" ? r.v : r.w)
 export const ofPrivate = (n: number): number => privately(n > 0 ? new Priv() : new B())
+// The subclass implements the abstract getter with a field, which the record holds.
+export const implemented = (n: number): number => withPoint({ tag: "s", v: n, x: 3, z: 2 }) + ofPoint(new B())

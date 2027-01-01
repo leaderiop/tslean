@@ -55,3 +55,12 @@ const sameTogether = (c: C & Z, d: C & Z): number => (Equal.equals(c, d) ? 1 : 2
 export const equalTogether = (_: number): number => sameTogether(new CZ(), new CZ())
 const sameText = (r: A | B, s: A | B): number => (JSON.stringify(r) === JSON.stringify(s) ? 1 : 2)
 export const equalText = (_: number): number => sameText(new A(), new A())
+// A generic function reads the member of its constraint. The front end extracts it, and the translator finds no field in the record.
+const optional = <K extends { readonly x?: number | undefined }>(k: K): number => k.x ?? 7
+export const byOptional = (_: number): number => { const k: C & Z = new CZ(); return optional(k) }
+const required = <K extends { readonly x: number }>(k: K): number => k.x
+export const byRequired = (_: number): number => { const k: C & Z = new CZ(); return required(k) }
+const tagged = <K extends { readonly tag: string; readonly twice: number }>(k: K): number => k.twice
+export const byUnion = (n: number): number => { const r: A | T = n > 0 ? new A() : new T(); return tagged(r) }
+const needsX = (p: { readonly x: number }): number => p.x
+export const toRequired = (_: number): number => { const k: C & Z = new CZ(); return needsX(k) }

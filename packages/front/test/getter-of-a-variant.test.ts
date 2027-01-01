@@ -16,6 +16,10 @@ class FZ { readonly tag = "f"; readonly v: number = 1; readonly z: number = 4; g
 class SF extends F { readonly s: number = 3 }
 class SetOnly { readonly tag = "s"; readonly v: number = 1; set m(n: number) { Math.abs(n) } }
 class MV { readonly v: number = 1; get m(): number | undefined { return 5 } }
+abstract class AbstractGetter { readonly tag = "a"; readonly v: number = 1; abstract get m(): number }
+class AsField extends AbstractGetter { readonly m: number = 3 }
+abstract class AbstractField { readonly tag = "a"; readonly v: number = 1; abstract readonly m: number }
+class AsGetter extends AbstractField { get m(): number { return 3 } }
 interface V { readonly v: number }
 interface Z { readonly z: number }
 type Asks = { readonly tag: "f"; readonly v: number; readonly m?: number | undefined } | { readonly tag: "h"; readonly w: number }
@@ -64,6 +68,16 @@ const PROGRAMS: readonly (readonly [written: string, code: string | null])[] = [
   [`(r: SF | H): number => (r.tag === "f" ? (r.m ?? 2) : 0)`, "TSL-E310"],
   [`(r: SF | H): number => (r.tag === "f" ? r.v + r.s : 0)`, null],
   [`(r: SetOnly | H): number => (r.tag === "h" ? r.w : r.v)`, "TSL-E310"],
+  // A field that implements an abstract getter is a field of the record; a getter that implements an abstract field is refused, as its class is.
+  [`(c: AsField & Z): number => c.m + c.z`, null],
+  [`(r: AsField | H): { readonly tag: "a"; readonly v: number; readonly m: number } | H => r`, null],
+  [`(r: AsField | H): { readonly tag: "a"; readonly v: number; readonly m?: number } | H => r`, null],
+  [`(r: AbstractGetter | H): number => (r.tag === "a" ? r.v : r.w)`, null],
+  [`(r: AbstractGetter | H): number => (r.tag === "a" ? r.m : r.w)`, "TSL-E310"],
+  [`(c: AbstractGetter & Z): number => c.m`, "TSL-E310"],
+  [`(r: AbstractGetter | H): { readonly tag: "a"; readonly v: number; readonly m?: number } | H => r`, "TSL-E305"],
+  [`(r: AsGetter | H): number => (r.tag === "a" ? r.v : r.w)`, "TSL-E310"],
+  [`(c: AsGetter & Z): number => c.v`, "TSL-E310"],
   [`(r: F | H): boolean => "m" in r`, "TSL-E201"],
   [`(r: F | G, s: F | G): boolean => r === s`, "TSL-E303"],
 ]

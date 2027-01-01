@@ -1412,7 +1412,9 @@ assumption stands, and a value of the type `C` is not taken for one (`TSL-E512`)
 
 **A class with a getter (T-P6-813).** A class of the program that the lowering admits is the record of its fields, and its getters are none of them: where it stands alone,
 as a member of a union with a tag, and as a member of an intersection. So the record does not say all that JavaScript finds at the value: a read of the getter by its name is refused
-`TSL-E310` through each of them, a pattern and a fixed key that name it `TSL-E214`, and a conversion to a type with an optional field of its name `TSL-E305` (§6). A
+`TSL-E310` through each of them, a pattern and a fixed key that name it `TSL-E214`, and a conversion to a type with an optional field of its name `TSL-E305` (§6). A generic function
+whose constraint has the name reads the member of the constraint; for a union or an intersection the translator refuses it, `TSL-E500`, and a conversion to a type that
+requires the field `TSL-E512`. Where a subclass gives an abstract getter its value with a field, the object has the field, and so has the record. A getter that implements an abstract field is refused. A
 getter that is the tag of the union is refused, and so is one whose name another member of the intersection declares (`C & { readonly x: number }`): that member says that the
 value has a field `x`. An interface or an object type with a getter has no class that says what its value holds, and stays refused.
 

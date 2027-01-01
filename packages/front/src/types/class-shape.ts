@@ -381,10 +381,13 @@ export function isErrorClassShape(shape: RecordClassShape | ErrorClassShape | Re
 }
 
 /** The keys of the get accessors, own and inherited, of the class that `type` is an instance of, when the class lowering admits it (T-P6-813): its
- * record holds its fields and none of these. `undefined` for any other type: one that is no class of the program, or a refused class. */
+ * record holds its fields and none of these. A key that is a field of the class too is not among them: a field gives the abstract accessor of a base
+ * its value, or an accessor an abstract field. `undefined` for any other type: one that is no class of the program, or a refused class. */
 export function gettersOfClass(env: ClassShapeEnv, type: TypeRef): ReadonlySet<string> | undefined {
   const symbol = certain(() => env.adapter.typeSymbol(type))
   const program = symbol === undefined || !env.adapter.symbolFacts(symbol).has("class") ? undefined : programClassOf(env, symbol)
   const shape = program === undefined ? undefined : recordClassShape(program.file, program.declaration, env)
-  return shape === undefined || isErrorClassShape(shape) || isRecordClassRefusal(shape) || shape.getters.length === 0 ? undefined : new Set(shape.getters.map(({ key }) => key))
+  if (shape === undefined || isErrorClassShape(shape) || isRecordClassRefusal(shape)) return undefined
+  const getters = new Set(shape.getters.map(({ key }) => key)).difference(new Set(shape.fields.map(({ key }) => key)))
+  return getters.size === 0 ? undefined : getters
 }
