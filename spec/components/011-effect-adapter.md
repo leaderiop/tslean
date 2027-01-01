@@ -356,6 +356,9 @@ corpus use.
   schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
   a getter or an iterator that the declared type of a value does not show, for a constant of
   another file that an import cycle reads before it has its value.
+- **Known gap, SILENT: an import cycle among schema constants.** The modules fail to load in Node,
+  and no constant has a code, while the same cycle among plain constants is refused TSL-E249.
+  Before T-P6-288 some spellings had a code: with `import * as S` every such constant.
 - **Known gap, SILENT, until T-P6-801:** a function that `Struct.get` reads from a schema may be
   called while the module loads. In Node the module fails to load, and the tool says nothing. With
   `odd = S.String.check(S.makeFilter((s: string): boolean => { throw new Error("ran " + s) }))`,

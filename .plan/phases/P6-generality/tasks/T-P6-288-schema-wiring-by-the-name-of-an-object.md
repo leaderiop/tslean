@@ -145,3 +145,13 @@ The last three are `typeOnly` when the namespace is called `Schema`. The types `
 - Silent with and without this task: `Schema.Literal(pipe(odd, get("make"), apply("abc")))`, `Schema.Literal(get(odd, "make")("abc"))`, `Schema.Literal(apply("abc")(get(odd, "make")))`, and the first of these inside `Schema.Struct({ a: … })`.
 - No program that we hold uses `Struct.get` or `Record.get` on a schema (searched by the reviewer).
 - By decision of the coordinator this task lands as it is, and **T-P6-801** closes the gap at the head of the next round. Found by a4acaf9379d5cf3d7.
+
+### 2027-01-01T03:25Z · obj-O6 · correction of the handoff: an import cycle among schema constants is SILENT
+- **The limit "an import cycle" above is a gap without a word, and for some spellings worse than main.** The reviewer's program: `a.ts` has `export const baseA = Schema.String` and `export const x = Schema.Struct({ a: fromB })`, `b.ts` has `export const fromB = Schema.Struct({ a: baseA })`, and each imports the other. The modules fail to load in Node, and with this task no constant has a code. Main gives `baseA` TSL-E401 with `import { Schema }`, and all three constants a code with `import * as S` (measured by the reviewer). In a cycle of two constants that I ran myself, Node fails to load both spellings; main refuses both constants under `import * as S` (TSL-E214) and is silent under `import { Schema }`; with this task both are silent. The same cycle of two numbers is refused TSL-E249 on both sides.
+- By decision of the coordinator this task lands as it is. A task of its own, directly after T-P6-801, asks TSL-E249 of constants that hold a schema too.
+
+### 2027-01-01T03:25Z · obj-O6 · the figures of qadi
+- **15 constants of its core move, and nothing else,** in the census and in the end-to-end figures: refused 503 → 506 and 509 → 512, types 371 → 368 and 312 → 309. Extracted, translated and accepted by Lean stay as they were.
+- Refused → `typeOnly`, six that hold a schema: `RoleName`, `ActionName`, `EventName`, `RelationName`, `LabelName`, `Policy`.
+- `typeOnly` → refused, nine that hold a function: `sameFields`, `sameObligations`, `toJson`, `decodePolicyUnknown`, `toJsonValue`, `decodeReply`, `isSecurityLabel`, `encodeWire`, `decodeWire`.
+- The census was made on f87f1b8e3. The end-to-end figures and the two texts with them were made by the gate of place 1 on 960a8b101. The census of the generality corpus was made again on f87f1b8e3 and did not move; the Lean scenarios were green in the gate.
