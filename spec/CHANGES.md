@@ -9,6 +9,8 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.632 | 2026-12-31 | [CCR-EL-800](changes/CCR-EL-800.md) | T-P6-347 | components/007-ownership-tier1 | |
+| 1.631 | 2026-12-31 | [CCR-EL-799](changes/CCR-EL-799.md) | T-P6-346 | components/005-tsir-v0, components/016-construct-coverage, process/definitions-of-done | |
 | 1.630 | 2026-12-31 | [CCR-EL-780](changes/CCR-EL-780.md) | T-P6-312 | components/007-ownership-tier1, components/013-tsl-report | |
 | 1.629 | 2027-01-01 | [CCR-EL-805](changes/CCR-EL-805.md) | T-P6-355 | components/007-ownership-tier1, components/008-tsl-diagnostics, components/013-tsl-report | |
 | 1.628 | 2026-12-31 | [CCR-EL-795](changes/CCR-EL-795.md) | T-P6-792 | components/008-tsl-diagnostics, components/015-jscollections-semantics | |
