@@ -44,13 +44,13 @@ No theorem speaks of a value that the importing file does not get, or of a file 
 Measured in Node 22.22.0 and 26.13.0, with the front end of T-P6-847:
 - **G0-11, a wrong value.** A CommonJS file that loads an ES module with an export named "module.exports" gets that value in place of the exports. Node gives 8, and 3 is accepted: by `import { rate }`, `import * as`, `import m = require`, through `export *` of the ES module, and through a CommonJS file that hands the name on. An ES module between the two takes the effect away.
 - **G0-12, never loads.** `require` of an ES module with an `await` at its top, its own or one below it, ends with ERR_REQUIRE_ASYNC_MODULE. `for await` and `await using` count too; `import()` does not.
-- **The other way round.** An ES module that imports a name from a CommonJS file gets only the names that Node finds in the text. `export = n` of another module and `export *` of an ES module give none: the import ends with a SyntaxError, and the function is accepted.
+- **The other way round holds already.** An ES module that imports a name from a CommonJS file gets only the names that Node finds in the text. `export = n` of another module and `export *` of an ES module give none, and TSL-E016 (T-P6-826) refuses the project.
 - **G0-13, uneven.** A `throw` at the top refuses the whole file. `export const r = BigInt("x")` and a rejected `await` refuse only `r`; the functions beside it, and those of each file that imports it, are PROVEN.
 
 ## Instructions
 1. G0-11: refuse the import, located, in every file that gets the value by `require`, unless the exact model is simple.
 2. G0-12: refuse at the import, by the one graph of who loads whom.
-3. The names of a CommonJS file for an ES module: refuse those that Node does not find, in the check that exists for names without a value.
+3. The other way round: a row for each form that is missing, and no second check beside TSL-E016.
 4. Where the top level of a file, or of one that it surely loads, surely throws, nothing of the file is proven.
 5. Where something at the top that could throw was not read or was refused, each theorem that rests on that load has one located entry, short on screen. Where everything at the top is known to end normally, there is none.
 6. Count first, over the corpus, qadi and the outside projects, how many theorems get that entry. If most of them do, the coordinator decides before the words are built.
