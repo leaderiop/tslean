@@ -3,9 +3,9 @@ id: T-P6-505
 title: "The move to TypeScript 7.1.2: the paths and three calls of its API have changed"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2027-01-01T07:29Z
 size: M
 priority: normal
 depends_on: [T-P6-504]
@@ -14,7 +14,7 @@ touches:
   - "package.json"
   - "pnpm-lock.yaml"
   - "packages/front/package.json"
-  - "packages/front/src/**"
+  - "packages/front/src/tsapi.ts"
   - "packages/front/test/**"
   - "scripts/ts-canary-known.txt"
 kpis: []
