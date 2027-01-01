@@ -77,3 +77,7 @@ It changes `lean/`, so it lands in one round with other work on `lean/`.
 - **Mutants by hand:** 12 of 12 killed on the head joined with 039dde16b, with a control run that passes, on the rows that the change touches.
 - **Run on that head:** `lake build` with the proofs, the corpus (161) and the goldens (54) byte-identical, six test files (396 tests). After it only the spec row, CCR-EL-831 and plan files changed.
 - **Not run:** the whole suites of the translator and the cli. `record-tsir` neither: the task changes nothing in the front end.
+- **Found in the review** (a7fb9eca0ca867727, yes at c49487435; 24 shapes at their largest admitted size in Lean, the budget promises at most 18):
+  - The smallest limit of a `Set` of different numbers is 1115, in the worst order for a merge. All tables of different numbers stay within the promise, the dearest at 16.2 (1501 falling numbers).
+  - Negative literals in the source stop at 196, by the 400 steps of a `do` block; before, the budget stopped them at 112.
+  - **Open, older than this task:** one and the same number 2030 times takes 19.9, above the promise (21.4 for 2274 before). `NUMBER_KEY_COST` is too small for a long list with few different keys.
