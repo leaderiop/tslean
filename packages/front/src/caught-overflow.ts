@@ -1,5 +1,5 @@
 import { addReaching, idName, partsOfType, programTypeTable, stronglyConnected, walkExpr, walkStmts } from "@ts-lean/tsir"
-import type { SourceSpan, TsirExpr, TsirProgram, TsirStmt, TsirType, TsirVisitor, TypeTable } from "@ts-lean/tsir"
+import type { SourceSpan, TsirExpr, TsirProgram, TsirStmt, TsirType, TsirTypeDecl, TsirVisitor, TypeTable } from "@ts-lean/tsir"
 import { REALM_ASSUMPTIONS } from "./ownership/realm.ts"
 import type { DateReliance } from "./ownership/realm.ts"
 import { completesNormally } from "./tsir-completion.ts"
@@ -21,21 +21,36 @@ const namesOf = (walk: Walk): Set<string> => {
 /** Whether the statement answers for an error of its body: it has a `catch`, or a `finally` that always leaves. */
 const swallows = (s: Extract<TsirStmt, { readonly k: "try" }>): boolean => s.handler !== null || (s.finalizer !== null && !completesNormally(s.finalizer))
 
-/** Whether a value of the type can hold a function: a read of a number that a recursion gave does not run it again. */
-function holdsFunction(type: TsirType, types: TypeTable, met: Set<string> = new Set()): boolean {
-  const part = (of: TsirType): boolean => holdsFunction(of, types, met)
-  const of = types.resolve(type)
-  if (of.k === "type") return of.ty.k === "fn" || partsOfType(of.ty).some(part)
-  // A type that nobody knows can hold anything.
-  if (of.k === "unresolved") return true
-  const { decl } = of
-  if (met.has(decl.id)) return false
-  met.add(decl.id)
+/** Whether a value of a type can hold a function: a read of a number that a recursion gave does not run it again. Each type is looked at once, however
+ * often the others mention it, and a type that holds none is not asked again. */
+type HoldsFunction = (type: TsirType) => boolean
+type Declared = Exclude<TsirTypeDecl, { readonly k: "alias" }>
+function functionHolders(types: TypeTable): HoldsFunction {
+  const without = new Set<TsirType | Declared>()
+  return (type) => {
+    // The set is walked with what is added to it on the way.
+    const met = new Set<TsirType | Declared>([type])
+    for (const at of met) {
+      if (without.has(at)) continue
+      for (const part of "id" in at ? partsOfDeclaration(at) : [at]) {
+        const of = types.resolve(part)
+        // A type that nobody knows can hold anything.
+        if (of.k === "unresolved" || (of.k === "type" && of.ty.k === "fn")) return true
+        if (of.k === "type") for (const inner of partsOfType(of.ty)) met.add(inner)
+        else met.add(of.decl)
+      }
+    }
+    for (const at of met) without.add(at)
+    return false
+  }
+}
+/** The types that a value of a declared type is made of. */
+function partsOfDeclaration(decl: Declared): readonly TsirType[] {
   switch (decl.k) {
-    case "record": return decl.fields.some((field) => part(field.type))
-    case "union": return decl.variants.some((variant) => part({ k: "ref", decl: variant.record }))
-    case "typeofUnion": return decl.members.some(part)
-    case "enum": return false
+    case "record": return decl.fields.map((field) => field.type)
+    case "union": return decl.variants.map((variant) => ({ k: "ref", decl: variant.record }))
+    case "typeofUnion": return decl.members
+    case "enum": return []
   }
 }
 
@@ -46,7 +61,7 @@ const CHAIN = "closures that hold each other"
 /** The closures of a body that can come to hold each other, however the program hands them on (a loop, `reduce`, a list, a field, a function that wraps
  * its argument): each that has a function from around it, `(k) => h(k) + 1`. Not one whose every such function is a `const` that is written as a function,
  * since the names of that one say what it calls, and none that a built-in only calls (`xs.map((x) => h(x))` of numbers). */
-function chainedClosures(walk: Walk, types: TypeTable): Lambda[] {
+function chainedClosures(walk: Walk, holdsFunction: HoldsFunction): Lambda[] {
   const written = new Set<string>()
   const onlyCalled = new Set<TsirExpr>()
   const lambdas: Lambda[] = []
@@ -54,7 +69,7 @@ function chainedClosures(walk: Walk, types: TypeTable): Lambda[] {
     stmt: (s) => void (s.k === "let" && !s.mutable && (s.init?.k === "lambda" || (s.init?.k === "var" && s.init.ref.startsWith("v:"))) && written.add(s.id)),
     expr: (e) => {
       if (e.k === "lambda") lambdas.push(e)
-      if ((e.k === "extCall" || e.k === "libCall") && !holdsFunction(e.type, types) && writeCallOf(e) === undefined) for (const arg of e.args) onlyCalled.add(arg)
+      if ((e.k === "extCall" || e.k === "libCall") && !holdsFunction(e.type) && writeCallOf(e) === undefined) for (const arg of e.args) onlyCalled.add(arg)
     },
   })
   return lambdas.filter((lambda) => {
@@ -62,7 +77,7 @@ function chainedClosures(walk: Walk, types: TypeTable): Lambda[] {
     const captured = new Set<string>(lambda.captures)
     let hasOne = false
     const meets = (name: string): void => void (hasOne ||= captured.has(name) && !written.has(name))
-    inValue(lambda)({ expr: (e) => void (e.k === "call" ? meets(e.callee) : e.k === "var" && holdsFunction(e.type, types) ? meets(e.ref) : undefined) })
+    inValue(lambda)({ expr: (e) => void (e.k === "call" ? meets(e.callee) : e.k === "var" && holdsFunction(e.type) ? meets(e.ref) : undefined) })
     return hasOne
   })
 }
@@ -79,11 +94,11 @@ interface Holder {
  * `for...of` over a list calls its iterator. A function that is only named counts as called. A local that can hold a function leads to what each value
  * that it is given names, also by a call that writes it (`push`, `set`), so closures that a loop puts into each other are a recursion too. Two locals of one name count as one. */
 export function caughtOverflows(program: TsirProgram): DateReliance[] {
-  const types = programTypeTable(program.modules)
+  const holdsFunction = functionHolders(programTypeTable(program.modules))
   const holders = new Map<string, Holder>()
   const decls = program.modules.flatMap((module) => [
     ...module.functions.map((fn) => ({ id: fn.id, isCode: true, walk: inBody(fn.body) })),
-    ...module.constants.map((constant) => ({ id: constant.id, isCode: holdsFunction(constant.type, types), walk: inValue(constant.value) })),
+    ...module.constants.map((constant) => ({ id: constant.id, isCode: holdsFunction(constant.type), walk: inValue(constant.value) })),
   ])
   /** A name in the code of `owner`: a local is one of that declaration. */
   const keyIn = (owner: string, name: string): string => (name.startsWith("l:") ? `${owner} ${name}` : name)
@@ -96,7 +111,7 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
     walk({ stmt: (s) => void (s.k === "try" && swallows(s) && holder.tries.add(s)) })
   }
   // Looked for in the whole code of a declaration: a part of it does not show how each name in it is written.
-  for (const { id, walk } of decls) for (const closure of chainedClosures(walk, types)) {
+  for (const { id, walk } of decls) for (const closure of chainedClosures(walk, holdsFunction)) {
     chained.add(closure)
     add(CHAIN, id, inValue(closure))
   }
@@ -104,21 +119,21 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
     if (isCode) add(id, id, walk)
     walk({
       stmt: (s) => {
-        if (s.k === "let" && s.init !== null && holdsFunction(s.type, types)) add(keyIn(id, s.id), id, inValue(s.init))
-        else if (s.k === "assign" && s.target.k === "local" && holdsFunction(s.value.type, types)) add(keyIn(id, s.target.local), id, inValue(s.value))
-        else if (s.k === "forOf" && holdsFunction(s.iterable.type, types)) add(keyIn(id, s.binding), id, inValue(s.iterable))
+        if (s.k === "let" && s.init !== null && holdsFunction(s.type)) add(keyIn(id, s.id), id, inValue(s.init))
+        else if (s.k === "assign" && s.target.k === "local" && holdsFunction(s.value.type)) add(keyIn(id, s.target.local), id, inValue(s.value))
+        else if (s.k === "forOf" && holdsFunction(s.iterable.type)) add(keyIn(id, s.binding), id, inValue(s.iterable))
       },
       expr: (e) => {
         if (e.k !== "extCall" && e.k !== "libCall") return
         // The parameter of a callback leads to what the call has beside the callback: `[down].map((h) => h(n))`.
         for (const callback of e.args) {
           if (callback.k !== "lambda") continue
-          for (const param of callback.params) if (holdsFunction(param.type, types)) for (const given of [e.receiver ?? null, ...e.args]) if (given !== null && given !== callback) add(keyIn(id, param.id), id, inValue(given))
+          for (const param of callback.params) if (holdsFunction(param.type)) for (const given of [e.receiver ?? null, ...e.args]) if (given !== null && given !== callback) add(keyIn(id, param.id), id, inValue(given))
         }
         const written = writeCallOf(e)?.operand
         if (written === undefined || written === null) return
         const locals = [...namesOf(inValue(written))].filter((name) => name.startsWith("l:"))
-        for (const arg of e.args) if (holdsFunction(arg.type, types)) for (const local of locals) add(keyIn(id, local), id, inValue(arg))
+        for (const arg of e.args) if (holdsFunction(arg.type)) for (const local of locals) add(keyIn(id, local), id, inValue(arg))
       },
     })
   }
