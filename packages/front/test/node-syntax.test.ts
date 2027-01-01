@@ -106,7 +106,7 @@ describe("a form that the compiler leaves and Node does not read: the project is
 
   const OLD = (place: string, what: string, hint: string): string => refusal(place, what, hint).replace("Node loads", "Node 22 loads")
   const USING = ["a `using` declaration", LOWER] as const
-  const SOURCE = ["`import.source(…)`", "Use `import(…)`."] as const
+  const SOURCE = ["`import.source(…)`", "Use an import without a phase."] as const
   const PATTERN = ["a regular expression with flags for a group, or with one name for two groups", "Give the flags to the whole expression, and each group its own name."] as const
   it.each<[string, string, string, readonly [string, string], object?]>([
     ["using", "using x = null\n", "1:1", USING],

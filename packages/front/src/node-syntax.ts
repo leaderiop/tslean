@@ -3,7 +3,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { fieldsDefined } from "./compiler-options.ts"
 import { hasValue } from "./declared-twice.ts"
 import { exactLiteralText } from "./literal-text.ts"
-import { hasModifier, isFunctionLike } from "./lower/syntax-shape.ts"
+import { hasModifier, isFunctionLike, textOf } from "./lower/syntax-shape.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind, bindingKind, isTypeNode } from "./tsapi.ts"
 
@@ -46,7 +46,7 @@ export function isErased(node: Node): boolean {
 
 const phaseOf = (node: Node): SyntaxKind | undefined => (node.kind === SyntaxKind.ImportClause ? (node as Node & { readonly phaseModifier?: SyntaxKind }).phaseModifier : undefined)
 /** `import.defer`, `import.source`. */
-const isMetaProperty = (node: Node, name: string): boolean => node.kind === SyntaxKind.MetaProperty && (node as Node & { readonly name: { readonly text: string } }).name.text === name
+const isMetaProperty = (node: Node, name: string): boolean => node.kind === SyntaxKind.MetaProperty && textOf((node as Node & { readonly name: Node }).name) === name
 const always = (): boolean => true
 // ScriptTarget.ESNext is 99. Without a target TypeScript 7 takes ES2025.
 const isNewest = ({ target }: Options): boolean => target === 99
@@ -64,14 +64,16 @@ function boundName(node: Node): string | undefined {
   while (whole.kind === SyntaxKind.BindingElement) whole = whole.parent.parent
   const statement = whole.kind === SyntaxKind.VariableDeclaration ? whole.parent.parent : whole
   if (IN_OBJECT.has(statement.kind) && statement.parent.kind === SyntaxKind.ModuleBlock && hasModifier(statement, SyntaxKind.ExportKeyword)) return undefined
-  const { name } = node as Node & { readonly name?: Node & { readonly text?: string } }
-  return name?.kind === SyntaxKind.Identifier ? name.text : undefined
+  const { name } = node as Node & { readonly name?: Node }
+  return name?.kind === SyntaxKind.Identifier ? textOf(name) : undefined
 }
 const CLASSES: readonly SyntaxKind[] = [SyntaxKind.ClassDeclaration, SyntaxKind.ClassExpression]
 const OBJECTS: readonly SyntaxKind[] = [...CLASSES, SyntaxKind.EnumDeclaration, SyntaxKind.ModuleDeclaration, SyntaxKind.ImportEqualsDeclaration]
 const BINDS: ReadonlySet<SyntaxKind> = new Set([
   ...OBJECTS, SyntaxKind.Parameter, SyntaxKind.VariableDeclaration, SyntaxKind.BindingElement, SyntaxKind.FunctionDeclaration, SyntaxKind.FunctionExpression,
 ])
+/** What strict code cannot bind, and the code of a class, of an ES module and of `strict` is strict. */
+const OF_STRICT_CODE: ReadonlySet<string> = new Set(["eval", "arguments"])
 const EXPORT_NAMES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ExportSpecifier, SyntaxKind.ImportSpecifier, SyntaxKind.NamespaceExport])
 const IN_OBJECT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.VariableStatement, SyntaxKind.ImportEqualsDeclaration])
 /** What has one statement for its body. TypeScript reports a declaration after a label itself (TS1344). */
@@ -106,14 +108,14 @@ const FORMS: readonly Form[] = [
     what: "the name `await` in a module",
     hint: "Give it another name.",
     text: /\bawait\b|\\u/,
-    is: (node, isEsModule) => isEsModule && (boundName(node) === "await" || (node.kind === SyntaxKind.LabeledStatement && (node as Node & { readonly label: { readonly text: string } }).label.text === "await")),
+    is: (node, isEsModule) => isEsModule && (boundName(node) === "await" || (node.kind === SyntaxKind.LabeledStatement && textOf((node as Node & { readonly label: Node }).label) === "await")),
     stays: always,
   },
   {
     what: "a class, an enum, a namespace or an `import … =` with the name `eval` or `arguments`",
     hint: "Give it another name.",
     text: /\b(?:eval|arguments)\b|\\u/,
-    is: (node) => OBJECTS.includes(node.kind) && ["eval", "arguments"].includes(boundName(node)!),
+    is: (node) => OBJECTS.includes(node.kind) && OF_STRICT_CODE.has(boundName(node)!),
     stays: always,
   },
   {
@@ -150,7 +152,7 @@ const FORMS: readonly Form[] = [
   },
   {
     what: "`import.source(…)`",
-    hint: "Use `import(…)`.",
+    hint: "Use an import without a phase.",
     text: /\bsource\b/,
     is: (node) => isMetaProperty(node, "source"),
     stays: always,
