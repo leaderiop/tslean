@@ -3,7 +3,7 @@ id: T-P6-807
 title: "A brand of Effect is recognised by a file path: not from a folder of another name, and from a release that we do not support too"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T05:46Z
 size: S
@@ -95,3 +95,9 @@ ccr: CCR-EL-820
 - Deviations: none
 - Open: a search for such numbers elsewhere. No recording and no golden holds one. A probe of 22 programs with members keyed by a symbol or private (`#p`) found one place, older than this task and in no message: an intersection of a class that has a private member with a record makes a record with a field `__#7@#p`, and the number goes into its name. Told to the coordinator.
 - Next: lands after T-P6-803.
+
+### 2027-01-01T09:45Z · obj-O7 · review → done (head c6daa4595)
+- Read: the two code commits (ebd085baf, 5cbbd5c76) have the patches that I accepted at 593be3075 (equal patch ids, tests included). Of c6daa4595, one line of the sweep of panics: the pair stood for the one read in `isEffectBrand`, which is gone, and a lost answer of the new reads makes a member no brand, so the type is refused. Read, not run by me.
+- Own checks at 593be3075 and before: 38 programs on the head and on its base, type check, 167 tests in seven files, the checks of the spec. Not repeated: the author's mutants and his comparison of qadi.
+- Whole suites: by landing place 1 on c6daa4595 with main 2a63bd4cd, not by me, every check of the gate green: front 371 files run and 29 reused; translate 27 and 433; cli 64 and 63; drt 2 and 49. `lower-panic-fixtures`, red in the round before, is among the green ones. Not run there: the files that the gate leaves to the check of main.
+- Open: none here.
