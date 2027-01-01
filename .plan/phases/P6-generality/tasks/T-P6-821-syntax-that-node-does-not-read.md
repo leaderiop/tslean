@@ -20,9 +20,11 @@ touches:
   - "packages/front/src/project.ts"
   - "packages/front/test/node-syntax.test.ts"
   - "packages/front/test/silenced-errors.test.ts"
+  - "packages/front/test/syntax-against-node.test.ts"
   - "packages/front/test/support/changed-built-in-project.ts"
   - "packages/front/test/support/refusal-projects.ts"
   - "spec/changes/CCR-EL-834.md"
+  - "spec/changes/CCR-EL-838.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
@@ -71,3 +73,9 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
 - Did: TSL-E015, 653c168d3 on tsl/O5-import-phase. `record-tsir --check`: 626 recordings, none changes. The four lower-panic files are green (693 tests).
 - **Open, found by the reviewer and accepted wrongly until the second part lands under this task:** (1) an import with the name `eval` or `arguments` (`import { m as eval } from "./m.ts"`, also default and `* as`); (2) an assignment through what disappears in the JavaScript, such as `(eval as any) = 1` or `[(arguments)] = …`, where TypeScript says nothing. Node loads nothing of such a file. The second part closes both as a class: each place that binds a name, and each place that writes to a target.
 - Changed since the first report: the way out of `import.source(…)` reads "Use an import without a phase."
+
+### 2027-01-01T12:35Z · obj-O5 · the second part: each place that binds a name, and each place that writes
+- Did: a81089536 on tsl/O5-names-of-strict-code, on top of the first part (CCR-EL-838). One rule reads what is left of a target when the types are gone. Also a comma behind the rest of a pattern, a `delete` of a variable or of a private field under an assertion, and a class under an assertion at the start of a statement. `syntax-against-node.test.ts` compares some 20,000 generated programs with Node in both directions.
+- Refused on purpose although Node reads it: `(class Q {} as any)[0]` at the start of a statement, which the compiler turns into another program.
+- **Still accepted wrongly, T-P6-826:** a file that asks another, or itself, for a name that has no value in the JavaScript (`declare const w: number; export { w }`).
+- Review, mutants and the check of the recordings are under way.
