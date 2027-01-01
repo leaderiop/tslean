@@ -669,6 +669,14 @@ field that no such member supplies, a static member of the name included, keeps 
 an exact instance is admitted there. A spread of the instance (`{ ...new C() }`) copies its own keys
 only: the result has no such member, and the rule above decides it.
 
+*The type need not name the class (T-P6-812).* An exact value may be an instance that is held at another
+type: `const k: N = new C()` with `interface N { readonly n: number }` has the keys of `N`, so `k` is exact,
+and a conversion of `k` to `I` would give the absent value where JavaScript finds the method. An exact value
+is built in the program, so its locals, the functions that return it and the arms of a choice lead to every class
+that can have built it. The rule above is asked of each of them as well, and of what a function that is
+converted returns. Only these are refused: an instance whose class has no such member stays admitted, at
+whatever type it is held, and so does every read of own keys (`Object.keys`, a spread).
+
 *Non-record values (T-P3-15).* Structural typing lets a value whose runtime kind is not an
 object record — an array or tuple, a string, a number, a boolean, a bigint, an enum member, a
 `Map`, a `Set`, a function, a library or opaque value — flow into a declared record type (or a

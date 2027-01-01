@@ -671,36 +671,39 @@ function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean,
   return fns
 }
 
-/** The class with a `toJSON` that an exact value may be an instance of, or `undefined` (T-P6-395). `JSON.stringify` writes what
- * that method answers (ECMA-262 §25.5.2.2 step 2), not the fields, and the type the value is held at does not name it. An
- * exact value is built in the program, so its locals and its calls lead to every constructor that can have built it; a value
- * nested in a literal is never a call or a name (`nestedExact`), and a spread copies own keys only. `owner` has the locals of
- * `value`. A refused method counts too: it leaves no function in the program, so `notePrototypeKeys` says it. */
-function builtWithToJson(value: TsirExpr, owner: TsirFunction | undefined, functions: ReadonlyMap<string, TsirFunction>, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): string | undefined {
-  const follow = (values: readonly TsirExpr[], from: TsirFunction | undefined, key: string): string | undefined => {
-    if (met.has(key)) return undefined
-    met.add(key)
-    for (const next of values) {
-      const found = builtWithToJson(next, from, functions, decls, met)
-      if (found !== undefined) return found
+/** The records of the classes that an exact value may be an instance of (T-P6-395, T-P6-812): the type the value is held at does not
+ * name them, and its methods and get accessors are no keys of the value. An exact value is built in the program, so its locals and its
+ * calls lead to every constructor that can have built it; a value nested in a literal is never a call or a name (`nestedExact`), and a
+ * spread copies own keys only. `owner` has the locals of `value`. */
+function classesOfExact(value: TsirExpr, owner: TsirFunction | undefined, functions: ReadonlyMap<string, TsirFunction>, decls: ReadonlyMap<string, TsirTypeDecl>): readonly RecordTypeDecl[] {
+  const built = new Set<RecordTypeDecl>()
+  const met = new Set<string>()
+  const follow = (from: TsirExpr, within: TsirFunction | undefined): void => {
+    const once = (key: string, values: () => readonly TsirExpr[], of: TsirFunction): void => {
+      if (met.has(key)) return
+      met.add(key)
+      for (const next of values()) follow(next, of)
     }
-    return undefined
-  }
-  for (const source of identitySources(value, { acrossRetyping: false })) {
-    let found: string | undefined
-    if (source.k === "var" && owner !== undefined) found = follow(localDefinitions(owner).defs.get(String(source.ref) as LocalId) ?? [], owner, `${owner.id} ${String(source.ref)}`)
-    const callee = source.k === "call" ? functions.get(String(source.callee)) : undefined
-    if (callee !== undefined) {
-      const built = callee.id.endsWith(".constructor") ? recordOf(callee.result, decls) : undefined
-      if (built?.span !== undefined && PROTOTYPE_KEYS.get(built.span)?.has("toJSON") === true) return built.name
-      const returns: TsirExpr[] = []
-      returnValues(callee.body, returns)
-      found = follow(returns, callee, callee.id)
+    for (const source of identitySources(from, { acrossRetyping: false })) {
+      if (source.k === "var" && within !== undefined) once(`${within.id} ${String(source.ref)}`, () => localDefinitions(within).defs.get(String(source.ref) as LocalId) ?? [], within)
+      const callee = source.k === "call" ? functions.get(String(source.callee)) : undefined
+      if (callee === undefined) continue
+      const record = callee.id.endsWith(".constructor") ? recordOf(callee.result, decls) : undefined
+      if (record !== undefined) built.add(record)
+      once(callee.id, () => {
+        const returns: TsirExpr[] = []
+        returnValues(callee.body, returns)
+        return returns
+      }, callee)
     }
-    if (found !== undefined) return found
   }
-  return undefined
+  follow(value, owner)
+  return [...built]
 }
+
+/** Whether an instance of the class with this record finds `key` on its prototype. A refused method counts too: it leaves no function in
+ * the program, so `notePrototypeKeys` says it. */
+const inheritsKey = (record: RecordTypeDecl, key: string): boolean => record.span !== undefined && PROTOTYPE_KEYS.get(record.span)?.has(key) === true
 
 /** One spread source as the R-Exact check sees it: its value, whether nothing
  * precedes it in the literal, and the names every path sets explicitly AFTER
@@ -952,7 +955,7 @@ function* widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: Rea
     const own = source.fields.find((f) => f.name === slot.name)
     if (own === undefined) {
       if (allFields(source).some((f) => f.name === slot.name)) continue
-      const counts = position === "prototype" ? source.span !== undefined && PROTOTYPE_KEYS.get(source.span)?.has(slot.name) === true : position !== "passed"
+      const counts = position === "prototype" ? inheritsKey(source, slot.name) : position !== "passed"
       if (counts && fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
       continue
     }
@@ -1936,11 +1939,21 @@ export function analyzeExactness(
     // Two lookups, not one merged map: a copy of the program's constants per declaration is quadratic.
     const own = localTypes(params, visit, decls)
     const locals = { get: (id: string): TsirType | undefined => own.get(id) ?? constantTypes.get(id) }
+    const classesOf = (value: TsirExpr): readonly RecordTypeDecl[] => classesOfExact(value, functionsById.get(decl), functionsById, decls)
+    /** The field of `to` that one of these exact values finds on the prototype of the class that built it. */
+    const suppliedByClass = (values: readonly TsirExpr[], to: TsirType): string | undefined => {
+      for (const record of values.flatMap(classesOf)) {
+        const found = inheritedOnWidening({ k: "ref", decl: record.id }, to, decls)
+        if (found !== undefined) return found
+      }
+      return undefined
+    }
+    const resultOf = (type: TsirType): TsirType => ((fn) => (fn.k === "fn" ? fn.result : type))(unaliased(type, decls))
     const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
       if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) {
-        const built = deep ? builtWithToJson(value, functionsById.get(decl), functionsById, decls) : undefined
+        const built = deep ? classesOf(value).find((record) => inheritsKey(record, "toJSON")) : undefined
         if (built !== undefined) {
-          violations.push({ decl, code: "TSL-E305", message: `${what} on ${describeValue(value)}, which may be an instance of ${built}: \`JSON.stringify\` writes what its \`toJSON\` answers, not its fields, and the type it is held at does not say so (spec 007 R-Exact)` })
+          violations.push({ decl, code: "TSL-E305", message: `${what} on ${describeValue(value)}, which may be an instance of ${built.name}: \`JSON.stringify\` writes what its \`toJSON\` answers, not its fields, and the type it is held at does not say so (spec 007 R-Exact)` })
         }
         return
       }
@@ -2007,16 +2020,22 @@ export function analyzeExactness(
       }
       const missing = missingOnWidening(from, site.to, decls)
       if (missing === undefined) continue
+      const target = describeType(site.to, decls)
+      const inherits = (inherited: string): void => report(`widening of ${describeValue(site.value)} to ${target} reads \`${inherited}\`, which the record of the value's class does not hold: a method or a get accessor of the class supplies it from the prototype (spec 007 R-Exact)`)
       const inherited = inheritedOnWidening(from, site.to, decls)
       if (inherited !== undefined) {
-        report(`widening of ${describeValue(site.value)} to ${describeType(site.to, decls)} reads \`${inherited}\`, which the record of the value's class does not hold: a method or a get accessor of the class supplies it from the prototype (spec 007 R-Exact)`)
+        inherits(inherited)
         continue
       }
       const open = unexcusedGap(missing, (nested) => flowExact(site.value, undefined, nested ? deepCtx : shallowCtx) || keepsItsKeys(site.value, site.to, nested ? deepCtx : shallowCtx))
       const gap = open === undefined ? undefined : lambdaResultGap(site.value, site.to, open, shallowCtx, deepCtx)
-      if (gap === undefined) continue
-      const target = describeType(site.to, decls)
-      report(`widening of ${describeValue(site.value)} to ${target} reads \`${gap}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
+      if (gap !== undefined) {
+        report(`widening of ${describeValue(site.value)} to ${target} reads \`${gap}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
+        continue
+      }
+      // The value is exact, or what the function gives is: its type need not be that of its class (T-P6-812).
+      const supplied = open !== undefined && site.value.k === "lambda" ? suppliedByClass(lambdaReturns(site.value), resultOf(site.to)) : suppliedByClass([site.value], site.to)
+      if (supplied !== undefined) inherits(supplied)
     }
     // The fields whose presence is tested, noted at the comparison, which the walk visits before its operands.
     const tests = new Set<TsirExpr>()
