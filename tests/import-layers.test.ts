@@ -18,12 +18,12 @@ const LAYERS: Layers = {
   // Of a TSIR value, type or name alone.
   values: { files: ["lower/node-global-members.ts", "lower/node-globals.ts", "ownership/identity.ts", "ownership/realm.ts", "prototype-keys.ts", "tsir-completion.ts", "tsir-scope.ts", "types/record-shape.ts", "unknown-holders.ts", "value-sources.ts"], below: [] },
   source: {
-    files: ["adapters/node-resolve.ts", "builtin-at.ts", "comments.ts", "compiler-options.ts", "declared-twice.ts", "diagnostics.ts", "documented-contracts.ts", "export-names.ts", "form-names.ts", "imported-files.ts", "literal-text.ts", "lower/file-kind.ts", "lower/function-through-a-key.ts", "lower/package-types.ts", "lower/packages-alone.ts", "lower/project-code.ts", "lower/shown-value.ts", "lower/syntax-shape.ts", "lower/text-harmless.ts", "lower/typeof-test.ts", "lower/visible-calls.ts", "lower/written-names.ts", "nesting.ts", "node-file.ts", "origin.ts", "predicate-proof.ts", "predicate-uses.ts", "project-references.ts", "project.ts", "registry/", "script-files.ts", "span.ts", "tsapi.ts", "type-predicates.ts", "types/declared-values.ts", "types/plain-types.ts"],
+    files: ["adapters/node-resolve.ts", "builtin-at.ts", "comments.ts", "compiler-options.ts", "declared-twice.ts", "diagnostics.ts", "documented-contracts.ts", "export-names.ts", "form-names.ts", "imported-files.ts", "literal-text.ts", "lower/file-kind.ts", "lower/function-through-a-key.ts", "lower/package-types.ts", "lower/packages-alone.ts", "lower/project-code.ts", "lower/shown-value.ts", "lower/syntax-shape.ts", "lower/text-harmless.ts", "lower/typeof-test.ts", "lower/visible-calls.ts", "lower/written-names.ts", "nesting.ts", "node-file.ts", "origin.ts", "predicate-proof.ts", "project-references.ts", "project.ts", "registry/", "script-files.ts", "span.ts", "tsapi.ts", "types/declared-values.ts", "types/plain-types.ts"],
     below: [],
   },
   types: {
     files: [
-      "adapters/effect-syntax.ts", "adapters/effect-types.ts", "literal-range.ts", "mono.ts", "types.ts",
+      "adapters/effect-syntax.ts", "adapters/effect-types.ts", "literal-range.ts", "mono.ts", "predicate-uses.ts", "type-predicates.ts", "types.ts",
       ...["alias-target", "brand", "class-shape", "classes", "codes", "collect", "context", "detached", "exact-text", "map-type", "mapped-once", "mapper", "member-order", "names", "naming", "other-modules", "structural", "substitution", "union-aliases"].map((name) => `types/${name}.ts`),
     ],
     below: ["values", "source"],

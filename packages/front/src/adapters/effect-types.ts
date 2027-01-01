@@ -101,8 +101,13 @@ function effectNameOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefin
   if (symbol === undefined) return undefined
   const path = adapter.declarationPaths(symbol)[0]
   if (typeof path !== "string") return undefined
+  const module = governedModuleAt(adapter, path)
+  return module === undefined ? undefined : { module, name: adapter.symbolName(symbol) }
+}
+
+function governedModuleAt(adapter: CheckerAdapter, path: string): string | undefined {
   const declared = effectDeclarationAt(adapter, path)
-  return declared?.module === undefined || declared.ungoverned !== undefined ? undefined : { module: declared.module, name: adapter.symbolName(symbol) }
+  return declared?.ungoverned === undefined ? declared?.module : undefined
 }
 
 /** The found version of an un-governed `effect` package a symbol is declared in, `undefined` for every other symbol
@@ -822,6 +827,20 @@ const EFFECT_UNIONS: readonly { readonly model: LibModelId; readonly module: str
   { model: RESULT_TYPE, module: "result", members: ["Success", "Failure"] },
   { model: OPTION_TYPE, module: "option", members: ["Some", "None"] },
 ]
+
+/** The types whose content the model knows from their type arguments, by module: what {@link mapEffectType} gives a `lib` type. */
+const MODELLED: ReadonlyMap<string, readonly string[]> = new Map([
+  ["effect", ["Effect"]],
+  ["layer", ["Layer"]],
+  ...EFFECT_UNIONS.map(({ module, members }) => [module, members] as const),
+])
+
+/** A module of the governed `effect` package declares at `path`. */
+export const isOfEffect = (adapter: CheckerAdapter, path: string): boolean => governedModuleAt(adapter, path) !== undefined
+
+/** `name`, declared at `path`, is a type of Effect that the model knows. Any other type of that package is known as little as one of any package
+ * (T-P6-803). */
+export const isModelledType = (adapter: CheckerAdapter, path: string, name: string): boolean => MODELLED.get(governedModuleAt(adapter, path) ?? "")?.includes(name) === true
 
 /** The `Result` or the `Option` a union is, given by its members without the nils: exactly the two members `effect` declares for it,
  * of the same channels. The members decide it, never the name the type is reached by: the checker gives the union the alias

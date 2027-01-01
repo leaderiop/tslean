@@ -1,4 +1,5 @@
-import { declarationPackage, isEsLibraryPath } from "./origin.ts"
+import { dataClassOfType, isModelledType, isOfEffect } from "./adapters/effect-types.ts"
+import { isEsLibraryPath } from "./origin.ts"
 import { bindingKind, certain, CheckerPanicError, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type SymbolRef, type TypeRef } from "./tsapi.ts"
 
 /* Where extracted code rests on a type predicate that no body shows (T-P6-592): a function value has it by its type alone, or a value that holds
@@ -71,10 +72,15 @@ export class PredicateUses {
       return [...(claims.length === 0 ? [] : [{ at: callee, says: has(spoken(claims)), symbol }]), ...given.flatMap((one) => this.#handed(one, true))]
     }
     // The library, and a package that the front end models (Effect), asks a function that it is given (`xs.every(p)` takes parts away where `p` is
-    // `false`), and looks into nothing else for one. It gives that function what it has, though: `xs.map(g)`, `Effect.map(e, g)`.
+    // `false`), and looks into nothing else for one. It gives that function what it has, though: `xs.map(g)`, `Effect.map(e, g)`. The module in front of `map` is none of that.
     const isPassedOn = given.some((one) => this.#isUnseen(one))
-    const receiver = isPassedOn && callee.kind === SyntaxKind.PropertyAccessExpression ? this.#handed(view(callee).expression, true) : []
+    const receiver = isPassedOn && callee.kind === SyntaxKind.PropertyAccessExpression && !this.#isModule(view(callee).expression) ? this.#handed(view(callee).expression, true) : []
     return [...receiver, ...given.flatMap((one) => this.#handed(one, isPassedOn))]
+  }
+
+  #isModule(node: Node): boolean {
+    const symbol = certain(() => this.#adapter.symbolAt(node))
+    return symbol !== undefined && certain(() => this.#adapter.declarationsOf(this.#adapter.canonicalSymbol(symbol))).some(({ kind }) => kind === SyntaxKind.SourceFile)
   }
 
   /** A function that the program is given. */
@@ -156,13 +162,16 @@ export class PredicateUses {
     if (!facts.has("object")) return certain(() => this.#adapter.typeText(type)) === "object" ? [] : undefined
     const elements = certain(() => this.#adapter.tupleElements(type))
     if (elements !== undefined) return elements.map((one, i) => [`[${i}]`, one.type])
-    // What a type of the library or of Effect holds is what is given to it, `Map<string, V>`, `Effect<A, E, R>`, and what others add to it, as
-    // `@types/node` does to every list. A mapped type (`Record<string, V>`) has its members, though the library declares it, and so has an
-    // interface of any other package.
+    // What a type of the library holds, or one of Effect that the model knows, is what is given to it, `Map<string, V>`, `Effect<A, E, R>`, and
+    // what others add to it, as `@types/node` does to every list. A mapped type (`Record<string, V>`) has its members, though the library declares
+    // it, and so has every other type of a package, one of Effect too.
     const symbol = facts.has("mapped") ? undefined : certain(() => this.#adapter.typeSymbol(type))
-    const isOwn = symbol !== undefined && this.#adapter.declarationPaths(symbol).some((path) => this.#isKnown(path))
-    if (isOwn && this.#isOutside(symbol)) return this.#given(type)
-    const members = certain(() => this.#adapter.properties(type)).filter((member) => !isOwn || !this.#isOutside(member)).map((member) => [this.#adapter.symbolName(member), certain(() => this.#adapter.typeOfSymbol(member))] as const)
+    const known = symbol === undefined ? [] : this.#adapter.declarationPaths(symbol).map((path) => isEsLibraryPath(path) || isModelledType(this.#adapter, path, this.#adapter.symbolName(symbol)))
+    const isOwn = known.includes(true)
+    if (isOwn && !known.includes(false)) return this.#given(type)
+    // A class of the program on `Data.TaggedError` has the members of Effect beside its fields, which the model knows.
+    const fields = isOwn ? new Set<string>() : dataClassOfType(this.#adapter, type)?.fields
+    const members = certain(() => this.#adapter.properties(type)).filter((member) => fields === undefined || fields.has(this.#adapter.symbolName(member)) || !this.#isOutside(member)).map((member) => [this.#adapter.symbolName(member), certain(() => this.#adapter.typeOfSymbol(member))] as const)
     const indexed = isOwn ? this.#given(type) : certain(() => this.#adapter.indexInfos(type)).map(({ value }) => ["[…]", value] as const)
     const results = certain(() => this.#adapter.callSignatures(type)).map((signature) => ["()", certain(() => this.#adapter.signatureShape(signature).returnType)] as const)
     const all = [...members, ...indexed, ...results]
@@ -173,15 +182,11 @@ export class PredicateUses {
     return (certain(() => this.#adapter.typeArguments(type)) ?? []).map((one) => ["[…]", one])
   }
 
-  /** Every declaration is in the library of TypeScript or in Effect, which the front end models. No other package is known. */
+  /** Every declaration of the function, or of the member, is in the library of TypeScript or in Effect: the front end refuses a call that it does not model. */
   #isOutside(symbol: SymbolRef | undefined): boolean {
     if (symbol === undefined) return false
     const paths = this.#adapter.declarationPaths(certain(() => this.#adapter.canonicalSymbol(symbol)))
-    return paths.length > 0 && paths.every((path) => this.#isKnown(path))
-  }
-
-  #isKnown(path: string): boolean {
-    return isEsLibraryPath(path) || declarationPackage(this.#adapter, path)?.manifest?.name === "effect"
+    return paths.length > 0 && paths.every((path) => isEsLibraryPath(path) || isOfEffect(this.#adapter, path))
   }
 
   /** The expression is a function that stands there, or names one that keeps its own type: its body is looked at where it stands. */

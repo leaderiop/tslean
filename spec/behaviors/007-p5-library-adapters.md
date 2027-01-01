@@ -100,6 +100,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   CCR-EL-327), `packages/front/src/no-prototype.ts` (the way of an object
   without a prototype follows a function a row only calls, `effectOnlyCalls`,
   and the success and error channels of a computation, T-P6-432),
+  `packages/front/src/predicate-uses.ts` (which types of Effect the model
+  knows is asked of the adapter, `isModelledType`; a type predicate in any
+  other type of the package is assumed, T-P6-803),
   `packages/front/src/index.ts` (the package barrel re-exports
   the adapter's `schemaInputDomains`, so the CLI records each schema input
   domain, T-P5-12), `packages/front/src/extract.ts` (every surviving

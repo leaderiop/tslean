@@ -1459,6 +1459,12 @@ what they have (`xs.map(g)`, `Effect.map(e, g)`), so what they are called on and
 given is looked into there as well. Numbers, texts, records of them and functions
 without a predicate have no entry.
 
+Of Effect only the types that the adapter models are known by their type
+arguments alone: `Effect`, `Layer`, `Option` and `Result` (CCR-EL-813). A class of the program
+on `Data.TaggedError` and its like is known by its declared fields. Every other
+type that the package `effect` declares is looked into, member by member, like a
+type of any other package.
+
 A value of the type `unknown`, `object` or `{}` has none either, because it
 claims nothing. An entry names a claim of the program that nobody has shown. To
 ask such a value, the code behind the call takes a step of its own that
