@@ -92,3 +92,9 @@ export const viaName = (n: number): number[] => { const o = { length: n }; retur
 - **Runs on 89785d13c:** type checks clean; `record-tsir --check` 606 recordings; six near test files 204/204.
 - **The reviewer:** nothing more that changes the source.
 - **Open:** the whole suites of tsir and front, once on this source: in the queue, or in the gate of the landing place that takes the head (order of the coordinator). Which run it was and its numbers follow in the next entry; `done` waits for them.
+
+### 2027-01-01T02:10Z · obj-O7-rev-421 · review (head 6990550b6; the numbers of the two whole suites)
+- **One commit more, in a test only:** in `array-like-by-name.test.ts` Lean chooses the absent element by its type. `value-printer-guard` was red, since the test wrote the word itself. The reviewer has read it. All 24 guard test files: 465/465.
+- **The whole suites of tsir and front:** they ran once, in the gate of landing place 2 (a7951d5ea849e3dc6), as the coordinator ordered, and not by me. Its head is 2976c191f: main 46b0d716f with this task and T-P6-312. As that place reports: tsir 2,709 of 2,709 (62 files), front 22,907 of 22,907, all recordings fresh.
+- **Still running there at this entry:** translate, cli and drt.
+- **Next:** `done` by ae7abec53ee039d37.
