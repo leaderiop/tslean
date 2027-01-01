@@ -47,6 +47,21 @@ Real Effect code such as qadi extracts.
 1. Rank the operations by their use in qadi, and take them in that order. Never change `../qadi`.
 2. `pipe` is an ordinary generic function once generics land.
 
+## Counted on 2027-01-01 (obj-O7)
+Source: `.reports/tsl/census/qadi.json` of that day, 73 files of qadi core at e0365e0d, 65 with a refusal. That census holds codes and no messages, so the cause was read from the text of each refused declaration, and single entries can be wrong. Only the first reason of a declaration is known.
+
+`Match` is not part of this task: it has gone to objective O5 (unions), by order of the coordinator (37 declarations in 15 files).
+
+| Cause | Files | Declarations | Files where it is the only cause | Example in `packages/core/src` |
+|---|---|---|---|---|
+| A Schema used as a value: `Schema.is`, `encodeEffect`, objects of schemas (E401, E107) | 12 | 19 | `SecurityLabel.ts`, `PortSpan.ts` | `SecurityLabel.ts:85` `isSecurityLabel` |
+| `Effect.fn("name")(function* …)`, `Effect.fnUntraced` (E251, E401) | 10 | 19 | `GuardHealthCheck.ts`, `EncodeRefusalReport.ts` | `GuardHealthCheck.ts:94`; behind it stand `Effect.timed`, `Effect.result`, `annotateCurrentSpan`, `Clock` |
+| Small pure helpers: `Arr`, `Equal`, `Order`, `Predicate`, `Record.keys` (E401) | 10 | 11 | none | `Obligation.ts:76` `unionObligations` |
+| A port outside its admitted shape (E403) | 7 | 7 | none | `AttributeResolver.ts:163`; behind it stand `Cause.squash` and a Schema used as a value |
+| `Metric` constants (E401) | 5 | 18 | `HydrationMetrics.ts` | `HydrationMetrics.ts:219` |
+
+The next candidate after `Match` is a Schema used as a value.
+
 ## Acceptance criteria
 - [ ] the count of qadi declarations end to end, before and after
 - [ ] `npx vitest run packages/front/test/effect-api.test.ts packages/translate/test/effect-api.test.ts` → exit 0, red before the change
