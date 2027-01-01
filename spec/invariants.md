@@ -534,6 +534,7 @@ builds it), and it imports only core modules.
 the adapter: `packages/front/src/adapters/effect.ts`,
 `packages/front/src/adapters/effect-syntax.ts`, `packages/front/src/adapters/effect-types.ts`,
 `packages/front/src/adapters/effect-release.ts`,
+`packages/front/src/adapters/effect-match.ts`, `packages/front/src/adapters/effect-match-place.ts`,
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
 `packages/translate/src/effect.ts`, `packages/translate/src/effect-types.ts`, `packages/drt/src/effect.ts`,
 `packages/drt/src/effect-gate.ts`, `lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason

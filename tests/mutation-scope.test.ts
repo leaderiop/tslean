@@ -31,8 +31,11 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/text-makers.ts` and `lower/text-harmless.ts` (T-P6-585, new code), `lower/node-globals.ts` (T-P6-533, new code),
  * `lower/typeof-test.ts` (T-P6-574, out of `function-through-a-key.ts`), `export-names.ts` (T-P6-643, new code), `form-names.ts` (T-P6-330, new code),
  * `lower/exports-object.ts` and `lower/file-kind.ts` (T-P6-609, new code), `lower/unread-code.ts` and `lower/node-global-members.ts` (T-P6-521, new code),
- * `adapters/effect-schema.ts` (T-P6-802, new code), `node-syntax.ts` (T-P6-505, new code). */
+ * `adapters/effect-schema.ts` (T-P6-802, new code), `adapters/effect-match.ts` and `adapters/effect-match-place.ts` (T-P6-825, new code),
+ * `lower/case-label.ts` (T-P6-825, out of `lower/stmt.ts`). */
 const FRONT_CORE = front([
+  "adapters/effect-match-place.ts",
+  "adapters/effect-match.ts",
   "adapters/effect-release.ts",
   "adapters/effect-schema.ts",
   "adapters/effect-syntax.ts",
@@ -62,6 +65,7 @@ const FRONT_CORE = front([
   "lower/built-in-unshown.ts",
   "lower/built-in-writes.ts",
   "lower/call-flows.ts",
+  "lower/case-label.ts",
   "lower/changed-built-in.ts",
   "lower/claimed-results.ts",
   "lower/closure.ts",
