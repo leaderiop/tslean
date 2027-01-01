@@ -17,6 +17,8 @@ touches:
   - "docs/getting-started.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/**"
+  - "packages/translate/test/recorded/cc5265cfe0edbb4ae5b56ff2de3290656803c3403ee997c883369c896bceed6c.json.gz"
+  - "packages/translate/test/recorded/31b73736d0926988889e9818dde05e2f151c29ac252252290f993ce47798f143.json.gz"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
