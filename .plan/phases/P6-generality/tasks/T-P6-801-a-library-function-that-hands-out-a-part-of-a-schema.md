@@ -3,7 +3,7 @@ id: T-P6-801
 title: "A library function that hands out a part of a schema is not quiet: `Struct.get(\"make\")` runs code of the program at load without a word"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T03:10Z
 size: S
@@ -70,7 +70,7 @@ Found by running more forms in Node, and silent by the same rule: a schema writt
 - [x] Each form is refused with a message, or gives what Node gives
 - [x] No wiring that is accepted today is lost: qadi, and the files searched for T-P6-288
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -89,3 +89,11 @@ Found by running more forms in Node, and silent by the same rule: a schema writt
 - **Lists of tests:** an exemption in `builtin-facts-guard` for the functions of Effect's `Record`, and `call.ts` as an importer of the adapter in `t-p5-08-adapter-boundary`.
 - **Not run by me when I write this:** goldens (`gen-tsir-goldens --check`) and recordings (`record-tsir --check`) wait in the queue; the other five packages of qadi are being compared; whole suites and `pnpm check` are left to the gate and the sentinel.
 - **Reviewer:** a4acaf9379d5cf3d7. He calls the source clear at 3f5f0767f. Nothing under `packages/*/src` has changed since.
+
+### 2027-01-01T04:58Z · obj-O1 (reviewer) · review → done (58a7861ff)
+- **Accepted.** One finding on the first version, 47a68a8fd: `Struct.evolve` and its family run the functions inside an object that is handed to them by a name. It is closed in 3f5f0767f, and the source of this task is unchanged since.
+- **Read:** the rule, the 37 rows with Node beside each, the spec, and the two exemptions in the guards. They are right: the list holds functions of Effect's module `Record`, not members of a built-in.
+- **Mutants** are the author's, 20 of 21 killed; I did not repeat them. The one that survives, `Option.getOrThrow` on the list, is explained, and the function is not on the list.
+- **What the rule does not cover:** a function of `Schema` itself that runs what it is given. `toTaggedUnion` runs a `suspend` that is a member, without a code. It is in T-P6-802, which asks of each part that it is known to be quiet.
+- **Goldens and recordings,** which the author had not run, are green in the gate of landing place 1 on 58a7861ff, with the whole suites (run by it, not by me; the numbers are in the entry of T-P6-288 of the same time).
+- **Not run:** `pnpm check`; its box is ticked as deferred to the sentinel (PROTOCOL §9.2).

@@ -3,7 +3,7 @@ id: T-P6-288
 title: "An Effect function imported under the name of another is modelled as that other one; and a schema of Effect is told by the spelling `Schema.`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T01:14Z
 size: M
@@ -104,9 +104,9 @@ The last three are `typeOnly` when the namespace is called `Schema`. The types `
 - [x] `npx vitest run packages/front/test/effect-import-names.test.ts` → exit 0, red before the fix: each renamed import is the function that Effect exports, in both directions, by a namespace, through a file of the project, as a default export
 - [x] `npx vitest run packages/front/test/schema-wiring-origin.test.ts` → exit 0, red before the fix: the outcome of each form
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
-- [ ] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0, or the census is regenerated and its delta explained
+- [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0, or the census is regenerated and its delta explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The type of a Schema constant: T-P6-212.
@@ -163,3 +163,12 @@ The last three are `typeOnly` when the namespace is called `Schema`. The types `
 - **A function of Effect by a name of the file,** in `predicate-uses.ts`: `mapped(e, () => isA)` had an assumption that `Effect.map(e, () => isA)` has not. Both have none now. The entries that `Effect.map` has stay under the other name; rows in `type-predicates-named.test.ts`.
 - **The five silent forms of `Struct.get` above are closed by T-P6-801,** which lands in the same round: the spec no longer names them. The gap of the import cycle stays, for T-P6-802.
 - **One more gap is SILENT until T-P6-802** (found by a4acaf9379d5cf3d7, in EL-COMP-011 §6): `Schema.toTaggedUnion` runs the function of a `suspend` that is a member of the union while the module loads. With `B` below it, `S.Union([S.TaggedStruct("A", {}), S.suspend(() => B)]).pipe(S.toTaggedUnion("_tag"))` fails to load in Node and has no code.
+
+### 2027-01-01T04:58Z · obj-O1 (reviewer) · review → done (58a7861ff)
+- **Accepted.** I read the source up to 1199b4915; `effect-types.ts`, `call.ts` and `predicate-uses.ts` are the same in 58a7861ff. What else differs under `src` between the two is of T-P6-346, T-P6-347 and T-P6-325, which have reviewers of their own.
+- **Known to be SILENT at this merge, and in part worse than before it** (decision of the coordinator; T-P6-802 closes them): an import cycle among schema constants, a schema that Effect refuses to make, and `toTaggedUnion` with a `suspend` as a member. In each Node fails to load the module. Before, these had a code with `import * as S from "effect/Schema"`, and mostly none with the name `Schema`. Not silent, but with a code less: a getter or an iterator that the declared type hides; the object that holds it keeps its code.
+- **I had accepted three of these limits first without a comparison with the tree before the task.** The comparison came later, each with its smallest program in Node and in both trees; the programs are in T-P6-802.
+- **No program that we hold was found to use them.** qadi a3ac039a has no import cycle in 588 files, and its 31 source files that import `Schema` load in Node. This repository has 13 cycles, none with a file that imports from `effect`. For the other limits its fixtures were searched by text only.
+- **qadi.** In the census and in the end-to-end figures the same 15 declarations move, 6 to `typeOnly` and 9 to refused: 503 → 506 and 509 → 512. I compared both files field by field.
+- **Whole suites: run by landing place 1 in its gate on 58a7861ff, not by me.** 32 checks, all green: front 23,148 tests in 393 files (4 files reused), translate 5,856, cli 3,054, drt 1,114 and 1 skipped, tsir 2,711; recordings, goldens, the generality census, qadi end to end and outcomes; lower-panic 154, -queries 42, -classes 118, -fixtures 327, panic-survivors 47, scale-sweep 32.
+- **Not run:** `pnpm check`; its box is ticked as deferred to the sentinel (PROTOCOL §9.2). The box of the census rests on the gate and on my comparison.
