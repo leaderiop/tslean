@@ -49,8 +49,9 @@ either that it has the code of the published release that the rows were written 
 every module that they reach, or that it is not a copy that was compared with them. Nothing is refused for it.
 
 - *What is compared.* `package.json`, and by name and content each file that is no
-  declaration and no source map in the folders that hold the code behind `dist/index.js`.
-  For `4.0.0-rc.117` these are 203 files and the others beside them. Every module that a
+  declaration and no source map in the folders that hold the code behind `dist/index.js` and
+  behind `HttpApiSchema`, the one module with a row that `index.js` does not reach. For
+  `4.0.0-rc.117` these are 207 files and the others beside them. Every module that a
   row can be in is one of them. A file that is missing, added or changed makes it another
   copy. Declarations and the rest of `effect/unstable/…` are not compared, and no row is
   there: a copy that differs from the release only in those is called the same.
@@ -397,10 +398,19 @@ corpus use.
   of any other module, as `Config.schema`, is given no schema, by name or written in place.
   A function of a module that is none of these counts by its name only when it gives what a call
   of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`. The
-  modules under `effect/unstable` are not read, so a constant that calls one is refused.
+  modules under `effect/unstable` are not read, so a constant that calls one is refused, but for
+  `HttpApiSchema.status`, which keeps its number in an annotation (T-P6-810).
+- **A schema that is read from a table needs the table to be made, not to be accepted** (T-P6-810).
+  `TABLE.Denied.schema` is wiring where the initializer of `TABLE` is quiet and each schema in it is known to
+  be made, though `TABLE` itself, which holds a schema as a value, keeps its code. A function of the program
+  that makes an entry may have `const` lines before its `return`: each is read in its order, used or not, and
+  has no value above its own line. A key that is not written out, `STATUS[tag]`, is taken where the key is known to
+  be a text or a number, whose reading runs no `toString`; the object is read where it is made, and has no getter there.
+  `S extends Schema.Top` counts as a schema by its constraint.
 - **`Struct.omit(x, [...])` and `Struct.pick(x, [...])` read `x` as `{ ...x }` does** (T-P6-809): they copy
   members and run nothing but a getter. So `x` may be a name of the program, as the parameter of the function
-  that `mapFields` is given, where its own initializer shows no getter. With only one argument, as
+  that `mapFields` is given, where its own initializer shows no getter. The keys have to be a list of texts that are known, in place or held
+  by a constant, because Effect calls a method of that list. With only one argument, as
   `mapFields(Struct.omit([...]))`, each was taken before.
 - **Effect itself must be known to make the schema** (T-P6-802). Effect throws for some schemas while
   the module loads: `S.Tuple([S.optionalKey(S.String), S.String])`, a check on a `suspend`, a
@@ -437,7 +447,7 @@ corpus use.
   an iterator that the type hides is refused. So is a schema that reads an object or a list which
   the code of a file writes: the file that holds it, or the one that reads it. A use that only reads
   it, or hands it to a function of Effect that writes nothing, is no write; any other use counts as
-  one. If a file exports it, its parts are only known where it is written `as const`. So
+  one. If a file exports it, its parts are only known where it is written `as const`, with or without `satisfies`. So
   `S.Literals(names)` is refused where `names` is exported with a type instead. A write in a third
   file, or through another name (`Object.assign(X.fields, …)`), is not looked for: the schema constant
   then has no code; in the forms that were tried, the place that writes has one. The members of an enum with two declarations are
@@ -447,13 +457,32 @@ corpus use.
   is accepted, the schema stays wiring, though a condition on its value still needs the value, which
   is computed for the operators of numbers and texts. If it is refused, the schema is refused
   TSL-E217, and the message names that constant and its code.
-- **Known gaps, silent** until T-P6-810:
-  a value whose type says that it is a schema is believed, where its source does not say what it is or says
-  that it is none. Without a type assertion: `{ a: S.String, ...p }` with
-  `const p: { readonly a?: S.Top } = { a: undefined }`, or with an object of a wider type that holds a number.
-  With one that is not true: a method that is called of an object which the program wrote itself,
-  `({ annotate() { throw … } } as unknown as S.String).annotate(…)`, or of `null` or an absent member; such a value
-  in a field of a struct; keys for `Struct.omit` that are no list; and the promise of an `async` function.
+- **A part that Effect needs has to be known, or the constant is refused TSL-E401** (T-P6-810). Where a
+  function of Effect takes a schema, a list, an object or a check, what it is given is followed to where it
+  is made. A value that is not known there, and one that is known to be something else, is refused, whatever
+  its type says: the type may be asserted, `{ a: S.String, ...p }` has `a: undefined` for a
+  `p: { readonly a?: S.Top }` that holds it, and an object may hold more than a wider type shows. The same
+  counts for the value before the dot of a method, the list that `...` hands out, the function that is called,
+  a parameter that is given nothing (it holds `undefined`) and the value of an `async` function or a generator.
+  The type alone is believed only of an expression whose own value the source does not show, as the result of a
+  built-in; it is not at a name, a member or a result that leads to where the value is made. A member that an object or
+  a list which is known does not have is `undefined`.
+  Of a value that Effect made, as a constant of its `Schema` module, and of one that another file may write, no
+  more is said than whether it is a schema.
+- **A name that only one release exports** (T-P6-810). 4.1.2 has no `isStartsWith`, `isEndsWith`, `isIncludes`,
+  `isLengthBetween`, `isSizeBetween` and `isPropertiesLengthBetween`; 4.0.0-rc.117 has no `Port`. They need no
+  condition for the other release: the types of the installed one do not have the name, so the project is
+  refused `TSL-E001` before any rule of this section. Where the program silences that error
+  (`@ts-expect-error`, `@ts-ignore`) or asserts another type, the constant has a code all the same.
+- **Refused, though both releases of Effect make them** (T-P6-810). Of the programs of
+  `packages/front/test/support/schema-load-programs.ts` these five:
+  a table with a getter next to the entry that is read (`tab_sat_get`), because an object with a getter is not
+  quiet, whether somebody reads it or not;
+  keys for `Struct.pick` that are objects with a `toString`, behind a type assertion (`pick_keys_obj`), for the same reason: they hold a method;
+  a field that is there only where an argument is, `...(b === undefined ? {} : { b })` (`opt_par`), because a comparison is none of the
+  expressions that may stand there, and because of two different objects it is not known which one is spread;
+  and a constant whose type is a union of two schemas, made by `c === undefined ? S.String : S.Number` (`wide_key`) or
+  by `{ a: S.String, b: S.Number }[k].pipe(…)` (`rest_first`): such a type is not taken for that of a schema. In a field of a struct it is.
 - **An import cycle** (T-P6-802): a schema constant that reads a name of another file before that
   name has a value is refused TSL-E249, and what names it TSL-E217, as any constant is. A function
   that a `Schema` function keeps does not read while the modules load, so a cycle through

@@ -2,6 +2,7 @@
 import { pipe } from "effect"
 import * as S from "effect/Schema"
 import { away } from "./away.ts"
+import * as Parts from "./away.ts"
 
 enum Size { Small = "s", Large = "l" }
 enum Odd { A = 1 / 0 }
@@ -55,3 +56,14 @@ export const ofTwice = S.Enum(Twice)
 const day = 24 * 60
 export const below = S.Number.check(S.isLessThan(day))
 export const fromAway = S.Number.check(S.isLessThan(away))
+
+// What a function is given, what it holds before its `return`, and a name of a namespace (T-P6-810).
+const titled = <Q extends S.Top & { readonly Type: string }>(schema: Q) => { const title = "a"; const own = schema.annotate({ title }); return { title, schema: own } }
+export const fromBody = titled(S.String).schema
+export const fromBodyThrows = titled(null as never).schema
+export const fromNamespace = S.Number.check(S.isLessThan(Parts.away))
+const keyed = (key: "a" | "key") => S.Tuple([S.String, shape[key]])
+export const byKey = keyed("key")
+const opened = <Q extends S.Top & { readonly Type: string }>(schema: Q) => pipe(schema, S.NullOr)
+export const fromPiped = opened(S.String)
+export const fromPipedThrows = opened(null as never)

@@ -100,7 +100,7 @@ describe("the comparison of a copy with the release", () => {
       for (const [, from] of readFileSync(join(INSTALLED, file), "utf8").matchAll(/^(?:import|export)\b[^"';]*?["'](\.[^"']+)["']/gm)) open.push(join(dirname(file), from!))
     }
     expect([...new Set([...reached].map((file) => dirname(file)))].filter((at) => !RELEASE.folders.includes(at))).toEqual([])
-    expect(reached.size).toBe(203)
+    expect(reached.size).toBe(207)
   })
 })
 

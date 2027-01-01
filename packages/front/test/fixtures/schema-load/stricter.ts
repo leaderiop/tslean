@@ -16,3 +16,5 @@ export const recordMutable = S.Record(S.String, S.mutableKey(S.optional(S.String
 export const withRest = S.StructWithRest(S.Struct({ a: S.String }), [S.Record(S.String, S.optional(S.String))])
 export const withRestDefault = S.StructWithRest(S.Struct({ a: S.String }), [S.Record(S.String, S.String.pipe(S.withDecodingDefaultKey(Effect.succeed("a") as never)))])
 export const recordOfAUnion = S.Record(S.Union([S.String]), S.optional(S.String))
+export const defaultIsNull = S.Struct({ a: S.String.pipe(S.withDecodingDefault(null as never)) })
+export const typeDefaultIsNull = S.Struct({ a: S.String.pipe(S.withDecodingDefaultType(null as never)) })

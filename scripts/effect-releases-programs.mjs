@@ -176,6 +176,10 @@ const ARRANGING = {
 
 /** What a transformation is made of keeps its arguments, so each is only made. */
 const KEEPING = {
+  HttpApiSchema: [
+    ...[403, 0, -1, NaN, "Forbidden", "none", "__proto__"].map((code) => ({ name: "status", text: shown(code), make: (module, { Schema: S }) => S.String.pipe(module.status(code)) })),
+    ...PARTS.map((part, i) => ({ name: "status", text: `403, ${PART_NAMES[i]}`, make: (module, release) => part(release).pipe(module.status(403), module.status(404)) })),
+  ],
   SchemaGetter: [
     ...each(["Boolean", "BigInt", "Date", "Number", "String", "capitalize", "camelToSnake", "omit", "passthrough", "passthroughSubtype", "passthroughSupertype", "snakeToCamel", "toLowerCase", "toUpperCase", "trim", "uncapitalize"], [[]]),
     ...each(["checkEffect", "transform", "transformEffect", "transformOptional", "transformOptionalEffect", "forbidden", "fail", "succeed", "withDefault", "required"], [[() => "a"]]),

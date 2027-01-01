@@ -27,7 +27,7 @@ export interface InstalledEffect {
 
 /** A published release that the rows were compared with. */
 interface Release {
-  /** The folders that hold the code behind `dist/index.js`, which has every module that a row can be in (EL-COMP-001), and those above them. */
+  /** The folders that hold the code behind `dist/index.js`, and behind each other module that a row can be in (EL-COMP-001), and those above them. */
   readonly folders: readonly string[]
   /** {@link digestOfCopy} of the published package. */
   readonly sha256: string
@@ -40,10 +40,10 @@ const OF_NO_RELEASE = "is not a copy that we compared with our rows"
 export const COMPARED_RELEASES: ReadonlyMap<string, Release> = new Map([
   ["4.0.0-rc.117", {
     folders: [
-      "dist", "dist/internal", "dist/internal/schema", "dist/unstable", "dist/unstable/http", "dist/unstable/net", "dist/unstable/persistence", "dist/unstable/reactivity",
-      "dist/unstable/sql",
+      "dist", "dist/internal", "dist/internal/schema", "dist/unstable", "dist/unstable/encoding", "dist/unstable/http", "dist/unstable/httpapi", "dist/unstable/net",
+      "dist/unstable/persistence", "dist/unstable/reactivity", "dist/unstable/sql",
     ],
-    sha256: "9b7c970425073dbec68340dc95999959b2c8a7fc16d9b12c08dd8406de56625b",
+    sha256: "b5dab48891eb3a10c1a667a9ccd5439dac51564bea320ec74d850c204418573b",
     says: "has the code of the published release that our rows were written for, in every module that they reach",
   }],
 ])

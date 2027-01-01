@@ -20,9 +20,14 @@ import { causePrograms, effectModel, effectProgram, effectRun, hardCalls, schema
 
 const MODULES = ["Array", "Brand", "Cause", "Context", "Effect", "Function", "Option", "Record", "Result", "Schema", "SchemaGetter", "SchemaTransformation", "String", "Struct", "Tuple"]
 
+/** A module that the releases have in different directories. */
+const MOVED = { HttpApiSchema: ["unstable/httpapi", "http-api"] }
+
 /** The modules of the release in `folder`. */
 export async function releaseAt(folder) {
-  return Object.fromEntries(await Promise.all(MODULES.map(async (module) => [module, await import(pathToFileURL(path.resolve(folder, "dist", `${module}.js`)).href)])))
+  const at = (...parts) => path.resolve(folder, "dist", ...parts)
+  const files = [...MODULES.map((module) => [module, at(`${module}.js`)]), ...Object.entries(MOVED).map(([module, directories]) => [module, directories.map((directory) => at(directory, `${module}.js`)).find(existsSync) ?? at(`${module}.js`)])]
+  return Object.fromEntries(await Promise.all(files.map(async ([module, file]) => [module, await import(pathToFileURL(file).href)])))
 }
 
 /** Differences that were read, and what the front does about each. `text` and the two answers all have to fit, in one order or the other. */

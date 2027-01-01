@@ -2,7 +2,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { ARRANGES } from "../packages/front/src/adapters/effect-types.ts"
-import { KEEPING_RULES, SCHEMA_RULES } from "../packages/front/src/adapters/effect-schema.ts"
+import { KEEPING_RULES, OTHER_RULES, SCHEMA_RULES } from "../packages/front/src/adapters/effect-schema.ts"
 import { compareReleases, releaseAt } from "../scripts/effect-releases.mjs"
 import { hardCalls } from "../scripts/effect-releases-programs.mjs"
 import { runCommand } from "./support/run-command.mjs"
@@ -19,7 +19,7 @@ const names = (found: readonly { readonly name: string }[]): readonly string[] =
 describe("effect-releases", () => {
   it("calls every function that the rule for schemas lists", () => {
     const called = new Set(hardCalls().map(({ name }) => name.toLowerCase()))
-    const listed = [...[...SCHEMA_RULES.keys()].map((name) => `schema.${name}`), ...[...KEEPING_RULES, ...ARRANGES].filter(([module]) => module !== "pipeable").flatMap(([module, list]) => [...list].map((name) => `${module === "schemaast" ? "schema" : module}.${name}`))]
+    const listed = [...[...SCHEMA_RULES.keys()].map((name) => `schema.${name}`), ...[...OTHER_RULES.keys()].map((name) => name.replace("/", ".")), ...[...KEEPING_RULES, ...ARRANGES].filter(([module]) => module !== "pipeable").flatMap(([module, list]) => [...list].map((name) => `${module === "schemaast" ? "schema" : module}.${name}`))]
     expect(listed.length).toBeGreaterThan(150)
     expect(listed.filter((name) => !called.has(name.toLowerCase()))).toEqual([])
   })

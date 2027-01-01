@@ -1,15 +1,19 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import * as nodeModule from "node:module"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Array as Arr, Brand, Effect, Function as Fn, Option as Opt, String as Str, Struct, Tuple, pipe } from "effect"
 import * as S from "effect/Schema"
 import * as Getter from "effect/SchemaGetter"
 import * as Transformation from "effect/SchemaTransformation"
+import * as HttpApiSchema from "effect/unstable/httpapi/HttpApiSchema"
 import { describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { constantOf, KEEPING_RULES, SCHEMA_RULES } from "../src/adapters/effect-schema.ts"
-import { extractProgram } from "../src/extract.ts"
+import { extractProgram, extractTypeValid, ProjectErrors } from "../src/index.ts"
 import { extractCached } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { LOADS_ON_4_1_2, PROGRAMS, REFUSED_THOUGH_MADE } from "./support/schema-load-programs.ts"
 
 /** T-P6-802: a constant that only carries a schema has no code only where it is known that Effect makes the schema. Each construction is a row that Node makes, and
  * each condition one that it refuses; Node is asked for both. */
@@ -31,7 +35,7 @@ async function rows(file: string): Promise<Readonly<Record<string, string>>> {
 function made(file: string): Readonly<Record<string, string>> {
   const lines = stripTypeScriptTypes(textOf(file)).split("\n").filter((line) => !line.startsWith("import ") && !line.startsWith("//"))
   const own = lines.filter((line) => !line.startsWith("export ")).join("\n")
-  const given = { closed: [S.String, S.optionalKey(S.Number)], S, Getter, Transformation, Arr, Brand, Effect, Fn, Opt, Str, Struct, Tuple, pipe, Color: { Red: 0, 0: "Red", Green: "green" }, Bad: { A: Infinity, Infinity: "A" } }
+  const given = { HttpApiSchema, NAMES: { a: "x", b: "y" }, Parts: { NAMES: { a: "x" }, nothing: { q: null }, sizes: { big: 1n, start: "a", least: 3 } }, closed: [S.String, S.optionalKey(S.Number)], S, Getter, Transformation, Arr, Brand, Effect, Fn, Opt, Str, Struct, Tuple, pipe, Color: { Red: 0, 0: "Red", Green: "green" }, Bad: { A: Infinity, Infinity: "A" } }
   return Object.fromEntries(lines.flatMap((line): readonly (readonly [string, string])[] => {
     const [, name, text] = /^export const (\w+) = (.*?);?$/.exec(line) ?? []
     if (name === undefined) return []
@@ -59,7 +63,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
 
   it("what this release makes and a later one refuses has a code too", async () => {
     const [found, node] = [await rows("stricter"), made("stricter")]
-    expect(Object.keys(node).length).toBe(10)
+    expect(Object.keys(node).length).toBe(12)
     for (const [name, outcome] of Object.entries(node)) expect([outcome, found[name]], name).toEqual(["made", expect.stringMatching(/^TSL-E(?!241)/)])
   })
 
@@ -76,14 +80,77 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     }
   })
 
-  it("the fields of a schema without some of them make a schema, and a getter among them has a code (T-P6-809)", async () => {
+  it("the fields of a schema without some of them make a schema (T-P6-809), and a table that a function makes holds one (T-P6-810); what throws on the way has a code", async () => {
     for (const [file, count, node, outcome] of [
-      ["fields-makes", 8, "made", /^typeOnly$/],
-      ["fields-throws", 6, expect.stringMatching(/^throws/), /^TSL-E(?!241)/],
+      ["fields-makes", 9, "made", /^typeOnly$/],
+      ["fields-throws", 11, expect.stringMatching(/^throws/), /^TSL-E(?!241)/],
+      ["parts-throws", 51, expect.stringMatching(/^throws/), /^TSL-E(?!241)/],
+      ["made-but-refused", 4, "made", /^TSL-E(?!241)/],
+      ["tables-makes", 21, "made", /^typeOnly$/],
+      ["tables-throws", 20, expect.stringMatching(/^throws/), /^TSL-E(?!241)/],
     ] as const) {
       const [found, outcomes] = [await rows(file), made(file)]
       expect(Object.keys(outcomes).length, file).toBe(count)
       for (const [name, is] of Object.entries(outcomes)) expect([is, found[name]], `${file} ${name}`).toEqual([node, expect.stringMatching(outcome)])
+    }
+  })
+
+  it("none of the programs of the review that Node does not load on a release of Effect is without a code, and of the others only those that are named have one (T-P6-810)", async () => {
+    // One folder, one extraction and one process for all of them.
+    const root = mkdtempSync(join(tmpdir(), "tslean-schema-load-"))
+    try {
+      const names = Object.keys(PROGRAMS)
+      mkdirSync(join(root, "node_modules"))
+      symlinkSync(join(REPO, "node_modules/effect"), join(root, "node_modules/effect"))
+      writeFileSync(join(root, "package.json"), `{ "type": "module" }`)
+      const compilerOptions = { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2024", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] }
+      writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
+      for (const [name, text] of Object.entries(PROGRAMS)) writeFileSync(join(root, `${name}.ts`), `${text}\n`)
+      const code = `for (const name of ${JSON.stringify(names)}) await import(${JSON.stringify(root)} + "/" + name + ".ts").then(({ x }) => console.log(x?.ast === undefined ? "no schema" : "made"), () => console.log("throws"))`
+      const node = outputOf(process.execPath, ["--no-warnings", "--input-type=module", "-e", code]).trim().split("\n")
+      expect(node.length).toBe(names.length)
+      expect(names.filter((name, i) => LOADS_ON_4_1_2.includes(name) && node[i] !== "throws")).toEqual([])
+      const { outcomes } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
+      const found = new Map(outcomes.map((o) => [o.decl, o.status === "refused" ? o.codes.join(",") : o.status]))
+      const isTaken = (name: string): boolean => found.get(`v:${name}.ts#x`) === "typeOnly"
+      expect(names.filter((name) => !isTaken(name) && !/^TSL-E(?!241)/.test(found.get(`v:${name}.ts#x`) ?? ""))).toEqual([])
+      expect(names.filter((name, i) => isTaken(name) && node[i] !== "made")).toEqual([])
+      expect(names.filter((name, i) => !isTaken(name) && node[i] === "made").sort()).toEqual(REFUSED_THOUGH_MADE)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it("a name that only the other release exports is refused by the type check, and has a code where the error is silenced (T-P6-810)", async () => {
+    // 4.1.2 does not have these of 4.0.0-rc.117, and 4.0.0-rc.117 not `Port` of 4.1.2. The package here is the installed one without them.
+    const taken = ["isStartsWith", "isEndsWith", "isIncludes", "isLengthBetween", "isSizeBetween", "isPropertiesLengthBetween"]
+    const root = mkdtempSync(join(tmpdir(), "tslean-schema-names-"))
+    try {
+      const [from, to] = [join(REPO, "node_modules/effect"), join(root, "node_modules/effect")]
+      mkdirSync(join(to, "dist"), { recursive: true })
+      copyFileSync(join(from, "package.json"), join(to, "package.json"))
+      for (const name of readdirSync(join(from, "dist"))) if (name !== "Schema.d.ts") symlinkSync(join(from, "dist", name), join(to, "dist", name))
+      const types = readFileSync(join(from, "dist/Schema.d.ts"), "utf8")
+      const without = taken.reduce((text, name) => text.replaceAll(`export declare function ${name}(`, `export declare function other_${name}(`), types)
+      expect(without.length - types.length).toBe(taken.length * "other_".length)
+      writeFileSync(join(to, "dist/Schema.d.ts"), without)
+      writeFileSync(join(root, "package.json"), `{ "type": "module" }`)
+      const compilerOptions = { strict: true, noEmit: true, target: "es2024", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] }
+      writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
+      const lines = [...taken.map((name) => `export const ${name} = S.String.check(S.${name}(${name.endsWith("Between") ? "1, 2" : `"a"`}))`), "export const Port = S.NullOr(S.Port)"]
+      const names = [...taken, "Port"]
+      const top = `import * as S from "effect/Schema"`
+      writeFileSync(join(root, "plain.ts"), [top, "export const known = S.String.check(S.isMinLength(1))", ...lines].join("\n"))
+      writeFileSync(join(root, "silenced.ts"), [top, ...lines.map((line) => `// @ts-expect-error\n${line}`)].join("\n"))
+      const refused: unknown = await extractTypeValid("tsconfig.json", { repoRoot: root }).catch((error: unknown) => error)
+      expect(refused).toBeInstanceOf(ProjectErrors)
+      expect((refused as ProjectErrors).errors.map(({ code, span, message }) => `${code} ${span.file} ${/Property '(\w+)' does not exist/.exec(message)?.[1]}`)).toEqual(names.map((name) => `TSL-E001 plain.ts ${name}`))
+      const { outcomes } = await extractProgram("tsconfig.json", { repoRoot: root })
+      const found = new Map(outcomes.map((o) => [o.decl, o.status === "refused" ? o.codes.join(",") : o.status]))
+      expect(found.get("v:plain.ts#known")).toBe("typeOnly")
+      for (const file of ["plain", "silenced"]) for (const name of names) expect(found.get(`v:${file}.ts#${name}`), `${file} ${name}`).toMatch(/^TSL-E(?!241)/)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
     }
   })
 
