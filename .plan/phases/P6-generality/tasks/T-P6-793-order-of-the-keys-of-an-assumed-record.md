@@ -22,6 +22,7 @@ touches:
   - "spec/invariants.md"
   - "spec/traceability.md"
   - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "packages/translate/test/recorded/**"
   - "packages/translate/src/operations.ts"
   - "spec/changes/CCR-EL-812.md"
 kpis: [TSL-S2]
