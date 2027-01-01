@@ -1376,7 +1376,8 @@ reads after an `await` has a located entry (§9, *A value read after code outsid
 
 **By whatever way a type reaches the member (T-P6-811).** The question is asked where a member becomes a field of a record (`types/naming.ts#fieldNameOf`), so it
 holds for an interface, an instance of a generic type, each member of an intersection and of a union, and an interface that extends a class. A mapped type
-(`Pick<C, "x">`, `Readonly<C>`) makes a new property of a getter, whose declaration is still the getter: it is refused too. A mapped type that leaves the getter out
+(`Pick<C, "x">`, `Readonly<C>`) makes a new property of a getter, whose declaration is still the getter: it is refused too. A class with a getter is a record of its fields where it stands alone, and a read of the getter
+is refused; as a member of a union with a tag, or of an intersection, it is refused even where nobody reads the getter. A mapped type that leaves the getter out
 (`Omit<C, "x">`) is accepted. One that only names the key (`Record<keyof C, number>`) says no more than `{ readonly x: number }`: for a value of it the realm
 assumption stands, and a value of the type `C` is not taken for one (`TSL-E512`). A `#` member of a class is no field either (`TSL-E107`).
 

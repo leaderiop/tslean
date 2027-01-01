@@ -352,8 +352,11 @@ const isAccessor = (declaration: Node): boolean =>
   declaration.kind === SyntaxKind.GetAccessor || declaration.kind === SyntaxKind.SetAccessor || ((declaration as unknown as { readonly modifiers?: readonly Node[] }).modifiers?.some(({ kind }) => kind === SyntaxKind.AccessorKeyword) ?? false)
 
 /** The refusal of a member that runs code when it is read ({@link isRealmMember}), of the type that `owner` names. */
-export const realmRefusal = (ctx: TypeMapContext, prop: SymbolRef, at: Node, owner: () => string): Diagnostic | undefined =>
-  isRealmMember(ctx.adapter, prop) ? refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(owner(), memberText(ctx.adapter, prop)), ctx.repoRoot) : undefined
+export function realmRefusal(ctx: TypeMapContext, prop: SymbolRef, at: Node, owner: CheckerType | string): Diagnostic | undefined {
+  if (!isRealmMember(ctx.adapter, prop)) return undefined
+  const name = typeof owner === "string" ? owner : ctx.adapter.typeText(owner)
+  return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(name, memberText(ctx.adapter, prop)), ctx.repoRoot)
+}
 
 /** Is `prop` a realm member (spec 007 §10, T-BUG-05/T-P3-12): a `get`/`set`
  * accessor, or named `valueOf`, `toString` or the well-known
@@ -382,8 +385,8 @@ function isRealmMember(adapter: CheckerAdapter, prop: SymbolRef): boolean {
 
 /** The name of the field that `prop` is in a record, or why it is none. Every field of a record has its name from here: the checker's own name of a member
  * that is keyed by a symbol, or private, holds a number that the other files of the program change, and the names and digests of types are made of those
- * of their fields. A member that runs code when it is read is none either (T-P6-811). `owner` names the type that has the member, and `where` opens the message. */
-export function fieldNameOf(ctx: TypeMapContext, prop: SymbolRef, at: Node, owner: () => string, where = ""): string | Diagnostic {
+ * of their fields. A member that runs code when it is read is none either (T-P6-811). `owner` is the type that has the member, or its name, and `where` opens the message. */
+export function fieldNameOf(ctx: TypeMapContext, prop: SymbolRef, at: Node, owner: CheckerType | string, where = ""): string | Diagnostic {
   const realm = realmRefusal(ctx, prop, at, owner)
   if (realm !== undefined) return realm
   const symbolKey = symbolKeyOf(ctx.adapter, prop)

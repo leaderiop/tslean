@@ -262,8 +262,8 @@ describe("a type is at one record (T-P6-208)", () => {
     ])
     expect(Object.keys(declared(module))).not.toContain("Bad")
     expect(signatures(await moduleOf("refused-member.ts"))).toEqual({ kept: "RecordR-… -> RecordR-…" })
-    // The alias `Got` is not refused: a literal with a member that is no property is mapped where it is used.
-    expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#Cells TSL-E102", "refused.ts#HoldsCells TSL-E102", "refused.ts#bad TSL-E109", "refused.ts#cells TSL-E102", "refused.ts#got TSL-E310", "refused.ts#lone TSL-E310"])
+    // The alias `Got` is not refused: a literal with a member that is no property is mapped where it is used. The union `Gets` of it is (T-P6-811).
+    expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#Cells TSL-E102", "refused.ts#Gets TSL-E310", "refused.ts#HoldsCells TSL-E102", "refused.ts#bad TSL-E109", "refused.ts#cells TSL-E102", "refused.ts#got TSL-E310", "refused.ts#lone TSL-E310"])
     // A use of a refused union is refused where it is written, with the union's own cause.
     const cells = (await fixture()).diagnostics.filter((d) => d.span.file.endsWith("/refused.ts") && d.code === "TSL-E102").map((d) => `${d.span.line} ${d.message.slice(0, d.message.indexOf(", member"))}`)
     expect(cells.sort()).toEqual(["17 union Cells is refused", "18 interface HoldsCells is refused, field cells: union Cells is refused", "20 union Cells is refused"])

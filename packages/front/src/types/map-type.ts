@@ -437,7 +437,7 @@ function signatureOf(ctx: TypeMapContext, type: CheckerType, at: Node): string |
   for (const property of orderedProperties(adapter, type)) {
     const of = certain(() => adapter.typeOfSymbol(property))
     const field = of === undefined ? undefined : mapType(ctx, of, at, 1)
-    const name = fieldNameOf(ctx, property, at, () => adapter.typeText(type))
+    const name = fieldNameOf(ctx, property, at, type)
     if (field === undefined || isDiagnostic(field) || typeof name !== "string") return undefined
     fields.push(recordField(ctx, name, field, property, of!))
   }
@@ -784,7 +784,7 @@ function mapUntaggedRecords(ctx: TypeMapContext, members: readonly CheckerType[]
     if (mapped.k !== "ref" || (caches(ctx).decls.get(mapped.decl)?.k ?? "record") !== "record") return `${textOf(member)} is no record`
     for (const prop of tables[i]!.values()) {
       // The members of an interface of this module are asked only when it is collected, after the aliases.
-      const name = fieldNameOf(ctx, prop, at, () => idName(mapped.decl))
+      const name = fieldNameOf(ctx, prop, at, idName(mapped.decl))
       if (typeof name !== "string") return name
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${name}`)
@@ -1062,7 +1062,7 @@ function mapDiscriminatedUnion(
       const props = orderedProperties(ctx.adapter, member, data)
       for (const prop of props) {
         if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
-        const fieldName = fieldNameOf(ctx, prop, at, () => ctx.adapter.typeText(member), `union ${name}: `)
+        const fieldName = fieldNameOf(ctx, prop, at, member, `union ${name}: `)
         if (typeof fieldName !== "string") {
           memberFailure = fieldName
           break
@@ -1305,7 +1305,7 @@ export function mapIntersection(
   const merged = new Map<string, MergedField[]>()
   for (const member of members) {
     for (const prop of orderedProperties(ctx.adapter, member)) {
-      const fieldName = fieldNameOf(ctx, prop, at, () => ctx.adapter.typeText(member))
+      const fieldName = fieldNameOf(ctx, prop, at, member)
       if (typeof fieldName !== "string") return fieldName
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) {

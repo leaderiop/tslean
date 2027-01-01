@@ -174,6 +174,16 @@ export interface Wide {
 export function unionOther(): Rect | Wide {
   return { w: 1, area: 2 }
 }
+export class TagD {
+  readonly tag = "d"
+  readonly v: number = 0
+  twice(): number {
+    return this.v * 2
+  }
+}
+export function eitherTagged(w: number): TagD | TagB {
+  return { tag: "b", w }
+}
 `
 
 const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
@@ -281,7 +291,9 @@ describe("a literal of a record class type with an own member that is not a fiel
 
   it("a literal with exactly the record's fields, a literal of another union part and an interface literal are admitted", { timeout: 120000 }, async () => {
     const { outcome, fn } = await fixture()
-    for (const name of ["exact", "eitherTag", "iface", "take"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
+    for (const name of ["exact", "eitherTagged", "iface", "take"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
+    // A getter of the other part of the union is no field of its variant (T-P6-811).
+    expect(outcome("eitherTag")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
     expect(fn("exact")?.body).toMatchObject([{ k: "return", value: { k: "object", fields: [{ name: "x" }, { name: "y" }] } }])
   })
 

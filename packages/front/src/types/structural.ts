@@ -234,13 +234,11 @@ export function mapObject(
     return { k: "map", key, value, plain: true }
   }
 
-  const owner = (): string => ctx.adapter.typeText(type)
-
   // A member of a union the module declares is that union's variant, whatever its fields map to (T-P6-208).
   const ownRecord = isDeclaredInterface(ctx, type)
   const variant = ownRecord ? undefined : declaredVariantOf(ctx, type)
   if (variant !== undefined) {
-    const refusal = properties.map((prop) => realmRefusal(ctx, prop, at, owner)).find((found) => found !== undefined)
+    const refusal = properties.map((prop) => realmRefusal(ctx, prop, at, type)).find((found) => found !== undefined)
     if (refusal !== undefined) return refusal
     if (dataClass !== undefined) registerDataClassRecord(ctx, variant, dataClass)
     return { k: "ref", decl: variant }
@@ -292,7 +290,7 @@ export function mapObject(
   const mapFields = (): Diagnostic | undefined => {
     for (const prop of orderedProperties(ctx.adapter, type, dataClass)) {
       if (dataClass !== undefined && !dataClass.fields.has(ctx.adapter.symbolName(prop))) continue
-      const fieldName = fieldNameOf(ctx, prop, at, owner)
+      const fieldName = fieldNameOf(ctx, prop, at, type)
       if (typeof fieldName !== "string") return fieldName
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) {

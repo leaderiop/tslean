@@ -575,7 +575,7 @@ export const BARE: Readonly<Record<string, string>> = {
   "src/types/structural.ts|return typeDiagnostic(ctx, \"TSL-E113\", at, `map key type ${ctx.adapter.typeText(args[0]!)}`)": MESSAGE_ONLY,
   "src/types/structural.ts|`recursive type ${ctx.adapter.typeText(type)} has no non-generic declaration to refer to`,": MESSAGE_ONLY,
   "src/types/structural.ts|if (indexInfos.length > 1) return `several index signatures: ${indexInfos.map((info) => `\\`${ctx.adapter.typeText(info.keyType)}\\``).join(\", \")}: a dictionary has one type of key`": MESSAGE_ONLY,
-  "src/types/structural.ts|return refuse(\"TSL-E310\", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)": MESSAGE_ONLY,
+  "src/types/naming.ts|const name = typeof owner === \"string\" ? owner : ctx.adapter.typeText(owner)": MESSAGE_ONLY,
 }
 
 const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, which is the safe side, and the sweep holds that a project survives. The rows \"no question of … lets a declaration through\" of `lower-panic-fixtures.test.ts` cover each place of the two files, and they fail for a new question that `panic-declared-twice` or `panic-script-files` does not reach (T-P6-679, T-P6-687)"

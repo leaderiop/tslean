@@ -468,7 +468,7 @@ function collectTypeDeclsOnce(
     const ownFields = data?.fields ?? (recordClass === undefined ? undefined : new Set(recordClass.fields.map((field) => field.key)))
     for (const prop of orderedProperties(ctx.adapter, entry.type, data)) {
       if (ownFields !== undefined && !ownFields.has(ctx.adapter.symbolName(prop))) continue
-      const fieldName = fieldNameOf(ctx, prop, entry.declaration, () => entry.name, `${label} ${entry.name} is refused: `)
+      const fieldName = fieldNameOf(ctx, prop, entry.declaration, entry.name, `${label} ${entry.name} is refused: `)
       if (typeof fieldName !== "string") {
         failure = fieldName
         break

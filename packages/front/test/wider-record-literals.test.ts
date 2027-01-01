@@ -120,12 +120,18 @@ export interface STA { readonly k: "a"; readonly x: number }
 export function aliased(o: { readonly h: WTA }): { readonly h: Shape } { return o }
 export function aliasedSafe(o: { readonly h: STA }): { readonly h: Shape } { return o }
 `,
-  // `Holds` and `Reads` have one variant record, of \`x\` and \`y\`: the instance of `Reads` has no own \`y\`.
+  // `Calls` and `Acts` have one variant record, of \`x\` and \`y\`: the instance of `Acts` has no own \`y\`. A getter is no field of a variant (T-P6-811), so
+  // `Reads` has none.
   "shared.ts": `${CLASSES}export class Holds { readonly k: "a" = "a"; readonly x: number = 0; readonly y: number = 0 }
 export class Reads { readonly k: "a" = "a"; readonly x: number = 0; get y(): number { return this.x } }
 export interface XY { readonly k: "a"; readonly x: number; readonly y: number }
 export function holds(o: { readonly h: XY }): { readonly h: Holds | TB } { return o }
 export function reads(o: { readonly h: XY }): { readonly h: Reads | TB } { return o }
+export class Calls { readonly k: "a" = "a"; readonly x: number = 0; readonly y: () => number = () => 0 }
+export class Acts { readonly k: "a" = "a"; readonly x: number = 0; y(): number { return this.x } }
+export interface XF { readonly k: "a"; readonly x: number; readonly y: () => number }
+export function calls(o: { readonly h: XF }): { readonly h: Calls | TB } { return o }
+export function acts(o: { readonly h: XF }): { readonly h: Acts | TB } { return o }
 `,
 }
 
@@ -278,7 +284,11 @@ describe("a union of record classes below the value", () => {
     await extractedIn("alias.ts")("aliasedSafe")
   })
 
-  it("is judged at every class its variant stands for", T, () => refusedIn("shared.ts")("reads", ".h", "Reads"))
+  it("is judged at every class its variant stands for", T, async () => {
+    await refusedIn("shared.ts")("acts", ".h", "Acts")
+    await extractedIn("shared.ts")("calls")
+    expect(await judged("shared.ts", "reads")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
+  })
 })
 
 it("the class members of a union are kept once each, and a rollback forgets them", () => {
