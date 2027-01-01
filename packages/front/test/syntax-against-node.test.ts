@@ -9,11 +9,14 @@ shareChecker()
 /** T-P6-821: the places that bind a name and the places that write, each with everything that can stand there. A comment silences each line, so
  * TypeScript refuses nothing. One compilation writes all the programs, and one Node reads each without running it. */
 
-/** The numbers of the programs of stdin that Node does not read. */
-const READ = `
+/** The numbers of the programs of stdin that Node does not read. Where a function writes `eval` or `arguments` with an escape in a place that forbids them,
+ * an older V8 (12.4, in Node 22) says so only when the function is called, and here none is. Such a V8 is asked about the same program with these two
+ * names written plainly (T-P6-829). */
+const READ = String.raw`
   const { SourceTextModule } = require("node:vm"); const { readFileSync } = require("node:fs")
   const reads = (text) => { try { new SourceTextModule(text); return true } catch (error) { if (error.name !== "SyntaxError") throw error; return false } }
-  console.log(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).filter(([, text]) => !reads(text)).map(([index]) => index)))`
+  const plain = reads("function f() { \\u0065val = 1 }") ? (text) => text.replaceAll("\\u0065val", "eval").replaceAll("\\u0061rguments", "arguments") : (text) => text
+  console.log(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).filter(([, text]) => !reads(text) || !reads(plain(text))).map(([index]) => index)))`
 
 const many = new NumberedPrograms("tsl-against-node-")
 
