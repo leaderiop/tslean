@@ -353,7 +353,12 @@ function refuseIfNoCodec(decl: string, view: RenderView): void {
 const typeIn = (type: TsirType, view: RenderView): string => typeText(type, { program: view.decls, names: view.names })
 
 /** Does this text of a codec take a tuple that is a structure apart, or build one? */
-const takesStructure = (text: string): boolean => text.includes(`${O}.encTupFields `) || text.includes(`${O}.decTupFields `)
+const takesStructure = (text: string): boolean => text.includes(FROM_STRUCTURE) || text.includes(INTO_STRUCTURE)
+
+/** How the two codecs of a structure begin. They are written out and no functions of the library: those would take the two fields' types as arguments, which
+ * are products written out, and for the largest ones that costs Lean 2.4 times the time and the memory (T-P6-450). */
+const FROM_STRUCTURE = "(fun (tuple : "
+const INTO_STRUCTURE = "(fun (items : List TsLean.TslValue) => match items with "
 
 /** How much of Lean's work a definition of ours may take that has the codec of a structure: five times what Lean gives one. Each product just below
  * the first structure is in it twice, once for each of its two uses, and one of them alone can take all that Lean gives. */
@@ -366,13 +371,13 @@ export const withWork = (lines: readonly string[], indent = ""): readonly string
 
 /** A tuple is an array on the JS side and a right-nested product in Lean (a one-element tuple is the element): the
  * item codecs are chained with `encTupCons`/`decTupCons` and closed by `encTuple`/`decTuple n`, so no term needs
- * the product type spelled out. A tuple that is a structure (`tuple-forms.ts`), and a rest of one, has `encTupFields`/`decTupFields` with its fields
- * and its constructor in that place. */
+ * the product type spelled out. A tuple that is a structure (`tuple-forms.ts`), and a rest of one, has a function of
+ * its own in that place, which does the same with its two fields. */
 function leanTupleEncoder(parts: readonly string[], structures: readonly string[]): string {
   const n = parts.length
   if (n === 0) return `${O}.encTuple0`
   let items = `(${O}.encTupLast ${parts[n - 1]!})`
-  for (let i = n - 2; i >= 0; i -= 1) items = `(${structures[i] === undefined ? `${O}.encTupCons` : `${O}.encTupFields ${structures[i]}.fst ${structures[i]}.snd`} ${parts[i]!} ${items})`
+  for (let i = n - 2; i >= 0; i -= 1) items = structures[i] === undefined ? `(${O}.encTupCons ${parts[i]!} ${items})` : `${FROM_STRUCTURE}${structures[i]}) => ${parts[i]!} tuple.fst :: ${items} tuple.snd)`
   return `(${O}.encTuple ${items})`
 }
 
@@ -380,7 +385,7 @@ function leanTupleDecoder(parts: readonly string[], structures: readonly string[
   const n = parts.length
   if (n === 0) return `${O}.decTuple0`
   let items = `(${O}.decTupLast ${parts[n - 1]!})`
-  for (let i = n - 2; i >= 0; i -= 1) items = `(${structures[i] === undefined ? `${O}.decTupCons` : `${O}.decTupFields ${structures[i]}.mk`} ${parts[i]!} ${items})`
+  for (let i = n - 2; i >= 0; i -= 1) items = structures[i] === undefined ? `(${O}.decTupCons ${parts[i]!} ${items})` : `${INTO_STRUCTURE}| item :: items => (do let first ← ${parts[i]!} item; let rest ← ${items} items; pure (⟨first, rest⟩ : ${structures[i]})) | [] => .error (.malformed "a tuple of the declared length"))`
   return `(${O}.decTuple ${n} ${items})`
 }
 

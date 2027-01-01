@@ -108,7 +108,7 @@ describe("the text of a program with structures", () => {
     }
     products.limit = PRODUCT_LIMIT
     const small = await textOf()
-    expect(`${small.input}${small.oracle}${small.shapes}`).not.toMatch(/maxHeartbeats|tupleFields|TupFields|^structure Tuple_/m)
+    expect(`${small.input}${small.oracle}${small.shapes}`).not.toMatch(/maxHeartbeats|tupleFields|fun \(tuple : |^structure Tuple_/m)
   })
 
   it("each function answers as Node does", { timeout: 600_000 }, async () => {
@@ -179,7 +179,7 @@ describe("at the bound that users have", () => {
     const structures = (levels: number): number => program(levels).match(/^structure Tuple_/gm)?.length ?? 0
     expect([17, 18, 19, 20, 30].map(structures)).toEqual([0, 0, 1, 2, 12])
     expect(program(18)).not.toContain("maxHeartbeats")
-    // The bound parts say their types where a structure is, and only there: without them Lean takes more than twice the time and the memory.
+    // The bound parts say their types where a structure is, and only there.
     const bound = (levels: number): readonly string[] => program(levels).match(/let (?:enc|dec)_\d+ .{12}/g) ?? []
     expect(bound(20).length).toBeGreaterThan(0)
     for (const text of bound(20)) expect(text).toMatch(/_\d+ : Ts/)
