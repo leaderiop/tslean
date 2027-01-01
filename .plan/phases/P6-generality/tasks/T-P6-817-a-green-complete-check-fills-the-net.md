@@ -3,7 +3,7 @@ id: T-P6-817
 title: "A green complete check fills the net, so main reuses again for 36 hours"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T09:46Z
 size: S
@@ -60,3 +60,26 @@ The small parts, which should fill the net, start only while no landing runs, an
 - [ ] T-P6-749 and the PROTOCOL say the new rule
 
 ## Handoff log
+
+### 2027-01-01T10:10Z · a091-successor-2 · handoff, to review
+- **Did:** a green complete check of main fills the net of the day, and a part may start beside a landing in time. Branch tsl/T-P6-817 at 4b045cc44.
+- **The fault:** three complete checks in a row were green and none filled the net. The files without a usable record held it open, and the limit for them was 46.
+- **The rules now:**
+  1. *Green complete check:* every test file has a result of that one run, on one commit, and the whole check ended with 0 (`endsGreen`, called at the end of run-check.mjs; a run of a part never calls it). Else the net is NOT FULL, and the log says why.
+  2. *Green only in the repeat:* the file is not noted as compared. The time of its last comparison stays, and its record stays too.
+  3. *The list:* a file without a usable record runs in every check until a comparison held. Each check says how many of its files are on it, and names with the reason who has been there for more than 48 hours. At more than a tenth of all files (and more than 46) the net is not full.
+  4. *A wrong record, and an old one that did not hold,* keep the net open as before.
+  5. *Parts beside a landing:* from 30 hours after the net was last full, if something is open; before, from 36, when the complete check is due too.
+- **What the new rule would have answered, by the logs of main:**
+  - 7a4aca026 (12-31 14:36, 5,043 s): 1,154 files compared, 0 wrong, 96 without a record of at most 127 that may. FULL.
+  - f9120ec8a (12-31 20:59, 4,134 s): 1,232 compared, 0 wrong, 24 without a record. FULL.
+  - 24a358019 (01-01 05:01, 7,320 s): 1,246 compared, 0 wrong, 47 without a record, 2 green only in the repeat, whose last comparison was less than 30 hours ago. FULL.
+  - **Not certain:** the logs name only the first reasons of the files without a record. If one of them had an old record that did not hold, the answer is NOT FULL.
+  - With 14:36 as the time of the full net, the next complete check is due on 01-02 at 02:36. So two of these three, and the one that runs on 69c3d4596 since 09:06, were not needed.
+- **net.json today:** 1,285 files, 1,252 with a time of comparison, 33 only missed, none wrong. `full` was never written. After the merge the first complete check fills it.
+- **What the parts beside landings cost:** at most 4 files at a time, about 30 calls between hour 30 and hour 36. By the mean of a file in a complete check that is at most about 3,100 s of processor time in 36 hours, so about 2,100 s a day. A complete check costs 33,898 s, an ordinary one 2,324 s. They keep the low weight and end when a landing waits.
+- **How long a wrong record may stay unseen:** up to 66 hours in the worst case, as before this task: a file that was compared 30 hours before the net was full, and then 36 hours until the next complete check. The parts compare a file again after 24 hours when the machine has room, which makes it less in general, not for certain. This task does not lengthen that bound. Counting the 36 hours from the oldest comparison would shorten it, and would bring complete checks more often; that is for the coordinator.
+- **Mutations:** killed so far: a red run fills; a file left out fills; two commits fill; the repeat counts as compared; the list has no bound. The first and the third survived at first, since an earlier step of the row had marked every file; the steps have another order now, and both are killed. Seven more are running.
+- **Open:** on 4b045cc44 the types, the tests (net, test-reuse, test-reuse-commands, kept-results, source-rows-guard, gate-readers, gate-table, random-numbers, run-check, gates-on-the-repository), the static steps and gate-readers are running. In an earlier run of the three test files three rows were red; they are repaired, and not green yet in a whole run.
+- **Plan:** PROTOCOL §9.2 rule 4 and T-P6-749 say the amendment.
+- Evidence: 4b045cc44
