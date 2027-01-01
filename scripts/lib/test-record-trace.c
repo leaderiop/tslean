@@ -28,8 +28,8 @@
  * command wrote itself stays its own.
  *
  * io_uring is refused (ENOSYS), as many kernels do, because its opens are not system calls, and so is every call newer than
- * those this file knows. A program of another architecture is killed: its calls have other numbers. In all these cases
- * nothing is missed in silence.
+ * those this file knows. A program of another architecture is killed: its calls have other numbers. Only its calls to the
+ * keyrings are refused like io_uring. In all these cases nothing is missed in silence.
  *
  * A process that outlives the command would hold this one for ever (T-P6-452). `trace -g <ms> <log> <command>` gives what is left that much time
  * after the end of the command, then ends it, and writes a line for each to `<log>.left`: its number, its age in seconds, its command line. The exit
@@ -140,15 +140,31 @@ static const struct call CALLS[] = {
 };
 #define COUNT ((int)(sizeof CALLS / sizeof *CALLS))
 
+/* `add_key`, `request_key` and `keyctl` stand one after the other in each table: those are their numbers by the table of the 32-bit x86, and `X32` is
+   added to the number of each x32 call. They name no file, and the trial of the wall of `verify` makes them (packages/cli/src/lean/wall.ts): so they are
+   answered as by a kernel that does not have them, and the filter of the wall, which is the later one, can still refuse them. */
+#define KEYRINGS_32 286
+#define X32 0x40000000
+_Static_assert(SYS_request_key == SYS_add_key + 1 && SYS_keyctl == SYS_add_key + 2, "the calls to the keyrings");
+
 static void install_filter(void) {
-  struct sock_filter code[2 * COUNT + 18];
+  struct sock_filter code[2 * COUNT + 25];
   int n = 0;
   code[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
-  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0);
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 6, 0);
+  /* A call by the table of the 32-bit x86, or of an architecture that no program here has. */
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_I386, 0, 4);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, KEYRINGS_32, 0, 2);
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, KEYRINGS_32 + 2, 1, 0);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS);
   code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS);
   code[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
   /* The x32 calls of the same architecture: other numbers for the same work. */
-  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000, 0, 1);
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, X32, 0, 4);
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, X32 + SYS_add_key, 0, 2);
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, X32 + SYS_keyctl, 1, 0);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS);
   code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS);
   code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_io_uring_setup, 0, 1);
   code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS);

@@ -386,6 +386,25 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(trace(path.join(dir, "new")).status).toBe(0)
   })
 
+  it("a call by another table of numbers ends the program, and only one to the keyrings is answered as if it were not there (T-P6-575)", () => {
+    // `old <number>` calls by the table of the 32-bit x86, `x32 <number>` by that of x32.
+    writeFileSync(path.join(dir, "table.c"), `#include <errno.h>
+#include <stdlib.h>
+#include <unistd.h>
+int main(int count, char **words) {
+  long number = atol(words[2]), answer;
+  if (words[1][0] == 'x') return syscall(0x40000000 + number, 0, 0, 0, 0, 0) == -1 && errno == ENOSYS ? 42 : 43;
+  __asm__ volatile("int $0x80" : "=a"(answer) : "a"(number), "b"(0), "c"(0), "d"(0), "S"(0), "D"(0) : "r8", "r9", "r10", "r11", "memory");
+  return (int)answer == -ENOSYS ? 42 : 43;
+}
+`)
+    outputOf("cc", ["-o", path.join(dir, "table"), path.join(dir, "table.c")])
+    const ends = (table: string, numbers: readonly number[]): readonly (number | null)[] => numbers.map((number) => trace(`${path.join(dir, "table")} ${table} ${number}`).status)
+    // 159: stopped by SIGSYS. 5 and 2 open a file; the others stand beside the three.
+    expect(ends("old", [5, 1, 285, 286, 287, 288, 289])).toEqual([159, 159, 159, 42, 42, 42, 159])
+    expect(ends("x32", [2, 60, 247, 248, 249, 250, 251])).toEqual([159, 159, 159, 42, 42, 42, 159])
+  })
+
   it("io_uring, whose opens nobody would see, is not there", () => {
     writeFileSync(path.join(dir, "ring.c"), "#include <errno.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { char b[256] = {0}; return syscall(SYS_io_uring_setup, 1, b) == -1 && errno == ENOSYS ? 0 : 1; }\n")
     outputOf("cc", ["-o", path.join(dir, "ring"), path.join(dir, "ring.c")])
