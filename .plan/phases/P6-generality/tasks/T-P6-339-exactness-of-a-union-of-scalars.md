@@ -3,9 +3,9 @@ id: T-P6-339
 title: "`JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: \"a\" | \"b\"`, `x: string | number`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2027-01-01T01:33Z
 size: S
 priority: normal
 depends_on: [T-P6-297, T-P6-301]
