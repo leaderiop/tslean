@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 144 |
-| `claimed` | 22 |
+| `claimed` | 20 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1115 |
+| `done` | 1117 |
 | `dropped` | 37 |
 | **total** | **1334** |
 
@@ -1277,8 +1277,8 @@ Sizes: S = 638, M = 534, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-804](phases/P6-generality/tasks/T-P6-804-the-installed-effect-is-named.md) | No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows | front | M | ★ | T-P6-802, T-P6-803 |  | `claimed` | obj-O6 |
 | [T-P6-805](phases/P6-generality/tasks/T-P6-805-effect-4-1-2-is-compared-with-our-rows.md) | effect 4.1.2, which qadi uses, was never compared with our rows: of the 62 core files of 4.0.0-rc.117, 49 have other content there | front | M | ★ | T-P6-804 |  | `todo` | — |
 | [T-P6-806](phases/P6-generality/tasks/T-P6-806-a-schema-that-one-release-of-effect-refuses.md) | A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says | front | M | ★ | T-P6-802 |  | `claimed` | obj-O9 |
-| [T-P6-807](phases/P6-generality/tasks/T-P6-807-a-brand-of-effect-is-recognised-by-the-adapter.md) | A brand of Effect is recognised by a file path: not from a folder of another name, and from a release that we do not support too | front | S | ★ | T-P6-803 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-808](phases/P6-generality/tasks/T-P6-808-three-answers-computed-more-cheaply.md) | Three places compute the same answer with much less processor time | process | M | ★ | — |  | `claimed` | obj-O3 |
+| [T-P6-807](phases/P6-generality/tasks/T-P6-807-a-brand-of-effect-is-recognised-by-the-adapter.md) | A brand of Effect is recognised by a file path: not from a folder of another name, and from a release that we do not support too | front | S | ★ | T-P6-803 |  | `done` | obj-O7-rev-421 |
+| [T-P6-808](phases/P6-generality/tasks/T-P6-808-three-answers-computed-more-cheaply.md) | Three places compute the same answer with much less processor time | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-809](phases/P6-generality/tasks/T-P6-809-a-schema-from-the-fields-of-another-without-some.md) | A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401 | front | S | ★ | T-P6-806, T-P6-810 |  | `claimed` | obj-O1-rev-430 |
 | [T-P6-810](phases/P6-generality/tasks/T-P6-810-a-schema-that-is-read-from-a-table.md) | A schema that is read from a table, whose entries a function of the program makes, is refused with the table (TSL-E217) | front | S | ★ | T-P6-806 |  | `claimed` | obj-O1-rev-430 |
 | [T-P6-811](phases/P6-generality/tasks/T-P6-811-a-getter-reached-through-an-intersection-is-no-field.md) | A getter that an intersection reaches is a plain field in the model: two reads count as equal, and in Node they are not | front | S | ★ | T-P6-807 |  | `claimed` | obj-O7-rev-421 |
