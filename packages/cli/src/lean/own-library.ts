@@ -9,9 +9,10 @@ import { pinnedToolchain } from "./version.ts"
 
 /** The compiled files of `TsLean`, which the judge opens and believes (T-P6-474). The trace beside such a file says what its build made, and who
  * writes the one can write the other. So each is held against a hash that is committed with the sources, as the judge itself is
- * (`judge-build.ts`). Lean makes the same bytes of the same sources in every folder. */
+ * (`judge-build.ts`). Lean makes the same bytes of the same sources in every folder. The examples and the tests in `lean/TsLean` have no hash, and no
+ * proof library can import them ({@link withoutHash}). */
 
-/** What is committed (`scripts/gen-judge.mjs`): for each module of `TsLean` the SHA-256 of its source and of its compiled file, and the Lean that made it. */
+/** What is committed (`scripts/gen-judge.mjs`): for `TsLean` and each module that it imports the SHA-256 of its source and of its compiled file, and the Lean that made it. */
 export interface OwnBuilt {
   readonly lean: string
   readonly modules: Readonly<Record<string, { readonly source: string; readonly olean: string }>>
@@ -55,6 +56,12 @@ export async function ownLibrary(tc: Pick<LeanStarter, "build" | "buildAsync">, 
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** Why a proof library cannot import these `modules` of the repository, if it cannot: one without a hash would be opened for its trace alone. */
+export function withoutHash(modules: readonly string[], built: OwnBuilt = OWN_BUILT): string | null {
+  const first = modules.find((module) => !Object.hasOwn(built.modules, module))
+  return first === undefined ? null : `the proof library imports ${first} of ts-lean itself, and ts-lean has no committed hash of that module, so nobody could say that its compiled file is the one of its source. It can import TsLean and what TsLean imports. Copy what you need of ${first} into a module of your own`
 }
 
 /** What `repository-built.ts` says when `repository` was just built: its modules are those that the library `TsLean` has. */

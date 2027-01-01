@@ -37,6 +37,8 @@ structure Asked where
   out : System.FilePath
   /-- The modules, in the order in which the giver got them. -/
   modules : List Name := []
+  /-- The modules of ours that these can import. -/
+  known : NameSet := {}
   /-- The extensions of which the audit says that a library fills them, and how many entries it has there. -/
   counted : NameSet := {}
 
@@ -55,6 +57,8 @@ structure State where
   mod : Option Mod := none
   /-- The extensions that say more than what is taken of them. -/
   left : NameSet := {}
+  /-- What the modules import, but for each other and what is known. -/
+  others : NameSet := {}
 
 abbrev M := ReaderT ByteArray <| StateRefT State IO
 
@@ -372,7 +376,8 @@ def openModule (asked : Asked) : M Unit := do
   let imports := (← list name).toArray
   let w :: wanted := (← get).wanted | refuse s!"the module {n}, which was not asked for"
   unless n == w do refuse s!"the module {n} in the place of {w}"
-  modify fun s => { s with wanted, modules := s.modules + 1, mod := some { name := n, imports } }
+  let others := (← get).others.append (.ofArray (imports.filter fun i => !asked.known.contains i && !asked.modules.contains i))
+  modify fun s => { s with wanted, modules := s.modules + 1, mod := some { name := n, imports }, others }
 
 def finish (asked : Asked) : M Unit := do
   close asked
@@ -407,19 +412,21 @@ partial def entries (asked : Asked) : M Unit := do
   | _ => termEntry kind
   entries asked
 
-/-- `request`: lines of a word, a tab and a name, `module` for what was asked of the giver and `count` for an extension that is counted. -/
+/-- `request`: lines of a word, a tab and a name, `module` for what was asked of the giver, `known` for another module that
+these can import, and `count` for an extension that is counted. What they import beside that is said, and `carry.ts` judges it. -/
 def run (data request out : System.FilePath) : IO UInt32 := do
   let mut asked : Asked := { out }
   for line in (← IO.FS.lines request).reverse do
     match line.splitOn "\t" with
     | ["module", m] => asked := { asked with modules := moduleName m :: asked.modules }
+    | ["known", m] => asked := { asked with known := asked.known.insert (moduleName m) }
     | ["count", e] => asked := { asked with counted := asked.counted.insert (moduleName e) }
     | _ => throw (IO.userError "a line of the request is not of its form")
   let data ← IO.FS.readBinFile data
   let start := form.toUTF8
   unless data.extract 0 start.size == start do throw (IO.userError "at byte 0: it does not begin as this form does")
   let ((), s) ← ((entries asked).run data).run { place := start.size, wanted := asked.modules }
-  IO.println (Json.mkObj [("declarations", toJson s.declarations), ("terms", toJson s.terms.size), ("left", toJson (s.left.toArray.map (·.toString)))]).compress
+  IO.println (Json.mkObj [("declarations", toJson s.declarations), ("terms", toJson s.terms.size), ("left", toJson (s.left.toArray.map (·.toString))), ("others", toJson (s.others.toArray.map (·.toString)))]).compress
   return 0
 
 end TsLeanCarry.Take

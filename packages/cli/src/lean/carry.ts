@@ -12,8 +12,8 @@ import type { Wall } from "./wall.ts"
  * files of its own into a folder that is made only then. The judge (`judge-library.ts`) opens these in the place of the library's, and the kernel
  * checks each declaration in them. Both programs are in `lean/TsLeanCarry`, where the form of the data is described.
  *
- * What the giver says of a declaration beside the declaration itself may be wrong: its line, its module, how many entries an extension has. None of it
- * makes a theorem hold. What it leaves out is missing in the report. */
+ * What the giver says beside the declarations may be wrong: the line of one, its module, what a module imports, how many entries an extension has. None
+ * of it makes a theorem hold, and an import can name only a module that was known before. What it leaves out is missing in the report. */
 
 export const CARRIER = "tsl-carry"
 /** How long each of the two may take. All of Lean's own library takes them 13 s. */
@@ -117,10 +117,13 @@ export function carry({ theirs, ours, toolchain, wall, env, run, limitMs = LIMIT
   try {
     const [from, request, folder] = [join(own, "data"), join(own, "request"), join(own, "lean")]
     writeFileSync(from, data)
-    writeFileSync(request, [...theirs.modules.map((module) => `module\t${module}\n`), ...theirs.counted.map((name) => `count\t${name}\n`)].join(""), "utf8")
+    writeFileSync(request, [...theirs.modules.map((module) => `module\t${module}\n`), ...theirs.known.map((module) => `known\t${module}\n`), ...theirs.counted.map((name) => `count\t${name}\n`)].join(""), "utf8")
     const r = call("take", ["take", from, request, folder], own, { path: theirs.program, env: { ...env, ...strict(toolchain) } })
     rmSync(from)
-    const { declarations, left } = JSON.parse(new TextDecoder().decode(r.bytes)) as { readonly declarations: number; readonly left: readonly string[] }
+    const { declarations, left, others } = JSON.parse(new TextDecoder().decode(r.bytes)) as { readonly declarations: number; readonly left: readonly string[]; readonly others: readonly string[] }
+    // An import says which file the judge opens next.
+    const strange = others.find((module) => !/^\w+(?:\.\w+)*$/.test(module) || !isFile(join(toolchain, `${pathOf(module)}.olean`)))
+    if (strange !== undefined) fail(`a module of it imports ${lastLine(strange)}, which is no module of the library or of Lean, and none that its sources lead to`)
     return { folder, said: `${declarations} declarations of ${theirs.modules.length} modules read as plain data, without what ${left.length} extensions say there for tactics, the compiler and the printer`, remove }
   } catch (error) {
     remove()

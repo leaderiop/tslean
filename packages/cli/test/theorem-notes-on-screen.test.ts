@@ -200,7 +200,11 @@ describe("a theorem about the model beside Node (T-P6-593)", () => {
     expect(line).toBe(`verify: ${names.length} of ${report.theorems.length} theorems, boundary stop-unseen: ${BOUNDARY_WORDS["stop-unseen"]}: ${names.join(", ")}`)
     for (const b of ["model-fault", "not-compared"] as const) expect(lines.some((l) => l.endsWith(`boundary ${b}: ${BOUNDARY_WORDS[b]}`))).toBe(true)
     expect(lines.some((l) => l.includes("fidelity-refuted"))).toBe(false)
-    expect(lines.some((l) => l.includes("b:proof-library-build"))).toBe(true)
+    const built = "verify: every theorem rests on the build of the proof library (b:proof-library-build): "
+    expect(lines).toContain(`${built}its code ran behind a wall, and Lean's kernel checked its declarations as plain data; the wall, Lean and ts-lean are trusted for that`)
+    // The proofs of this repository are built with the rights of the user.
+    const own = { ...report, assumptions: report.assumptions.map((a) => (a.id === "b:proof-library-build" ? { ...a, statement: "building the proof library P runs its code with your rights" } : a)) }
+    expect(summary(own, true)).toContain(`${built}it runs code of the library, which can change what this report says; use only one that you trust`)
   })
 
   it("a report with a boundary of no kind, or with stop-unseen alone, is refused", () => {

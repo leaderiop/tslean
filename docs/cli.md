@@ -104,7 +104,10 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   compiled file is made by the code of the library, and can steer a program that opens it. So a small program opens
   these files behind the wall and writes the declarations as plain data. Another one, which never opens such a file, checks
   the form of that data strictly and hands it to Lean's kernel, which checks every proof. When one of the two
-  ends with an error, the audit step fails and nothing is claimed. This does not protect from code that ran with your rights
+  ends with an error, the audit step fails and nothing is claimed. The library alone says where a declaration stands, in which
+  module, what a module imports and how many entries an extension has. No theorem holds because of that, and an import that your sources
+  do not lead to is refused. Of ts-lean itself a library can import `TsLean` and what that imports, and not its examples, its tests or
+  the corpus: these have no committed hash, and the build step names the module. This does not protect from code that ran with your rights
   before `verify` began, in an editor for example: that code could have changed `verify` itself.
 - What was built behind the wall stays in `~/.cache/ts-lean/builds` (1 GiB at most). A
   later run with the same sources, the same Lean and the same repository takes it from
@@ -123,7 +126,7 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   Lean loaded, outside the Lean toolchain, with the hash that its build wrote beside it. A damaged file, or one that
   another source gave, fails the audit step, which names the folder to remove. **This finds
   damage and stray changes. It does not find a change by somebody, or by a program, that
-  writes the hash beside the file as well.** For the compiled files of `TsLean` it does, since T-P6-474: their
+  writes the hash beside the file as well.** For the compiled files of `TsLean` and of what it imports it does, since T-P6-474: their
   hashes are committed, and where one differs `verify` builds `TsLean` again in a folder of its own and compares. When you changed
   the sources of `TsLean` there is no hash, and `verify` says so after the verdict. It also does not find what was built from a
   wrong file and stayed, once somebody put only that one file right: so remove the whole

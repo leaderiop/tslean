@@ -31,7 +31,12 @@ export interface ProofBuild {
   /** The folders of those with the modules of ours. */
   readonly ownFolders: readonly string[]
   /** The modules of the proof library and of the packages that are not ours, with these packages: what no program opens that is believed (`carry.ts`). */
-  readonly theirs: { readonly modules: readonly string[]; readonly packages: readonly string[] }
+  readonly theirs: {
+    readonly modules: readonly string[]
+    readonly packages: readonly string[]
+    /** The other modules, without the toolchain's, that the sources lead to: of ours, a compiled module of theirs can import these and no more. */
+    readonly known: readonly string[]
+  }
 }
 
 const SETTINGS = ["lakefile.toml", "lean-toolchain", "lake-manifest.json"]
@@ -127,6 +132,8 @@ export function proofBuild(workspace: string, { proofs, repository, generated, r
   const home = realpathSync(repository)
   const theirs = ordered.filter((each) => !mine.has(each.dir))
   const own = packages[0]?.dir
+  // Our own proofs are such a library too, in a package of ours.
+  const isTheirs = ([module, of]: readonly [string, Package]): boolean => !mine.has(of.dir) || (root !== null && holds(proofs, module))
   // What is read later is named now, and only what is there.
   for (const { dir } of theirs) mkdirSync(join(dir, ".lake"), { recursive: true })
   return {
@@ -155,8 +162,8 @@ export function proofBuild(workspace: string, { proofs, repository, generated, r
     folders: packages.map(({ dir }) => join(dir, BUILT)),
     ownFolders: packages.filter(({ dir }) => mine.has(dir)).map(({ dir }) => join(dir, BUILT)),
     theirs: {
-      // Our own proofs are such a library too, in a package of ours.
-      modules: [...needed].filter(([module, of]) => !mine.has(of.dir) || (root !== null && holds(proofs, module))).map(([module]) => module).sort(),
+      modules: [...needed].filter(isTheirs).map(([module]) => module).sort(),
+      known: [...needed].filter((each) => !isTheirs(each)).map(([module]) => module).sort(),
       packages: packages.filter(({ dir }) => !mine.has(dir) || dir === own).map(({ dir }) => dir),
     },
   }

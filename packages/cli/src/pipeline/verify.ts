@@ -4,7 +4,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem, notPassed } from "../claims.ts"
 import type { TheoremEvidence } from "../claims.ts"
-import { FolderChanges, LeanToolchainError, LeanToolchainTimeout, NotCarried, giveUpKeptLibrary } from "../lean/index.ts"
+import { FolderChanges, LeanToolchainError, LeanToolchainTimeout, NotCarried, giveUpKeptLibrary, withoutHash } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
 import { FORBIDDEN_EXTENSIONS, compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
@@ -350,7 +350,10 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         const reader = tc
         // What reads the libraries finds no compiled file of others: those that it needs are made for it (`carry.ts`).
         tc = { ...reader, inspect: (workspace, program) => reader.inspect(workspace, program, { folders: ownFolders, ...(readBehind === null ? {} : { wall: readBehind, reads: ownFolders }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
-        await oursBuilt(plan.ours)
+        // The judge opens these too.
+        const strange = withoutHash(plan.ours)
+        if (strange === null) await oursBuilt(plan.ours)
+        else failures.push({ message: strange, lean: null, theorem: null, ts: [] })
         mark()
         await knowOurs()
         if (wall === null && failures.length === 0) {

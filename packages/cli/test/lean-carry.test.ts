@@ -48,7 +48,7 @@ describe("with the real Lean", { timeout: 900_000 }, () => {
   let dir = ""
   let judging: LeanToolchain
   const data = new Map<string, Uint8Array>()
-  const theirs = (lib: string, program: string): Theirs => ({ program, modules: [lib, `${lib}.In`], packages: [dir], counted: FORBIDDEN_EXTENSIONS.map(([name]) => name) })
+  const theirs = (lib: string, program: string): Theirs => ({ program, modules: [lib, `${lib}.In`], packages: [dir], known: ["G"], counted: FORBIDDEN_EXTENSIONS.map(([name]) => name) })
 
   beforeAll(async () => {
     dir = folder()
@@ -166,6 +166,14 @@ describe("with the real Lean", { timeout: 900_000 }, () => {
     const r = await verified(changed("P", (entries, names) => entries.map((each) => (each.kind === 40 && names[each.of] === "P" ? [40, ...num(each.of), ...list([num(names.indexOf("G"))])] : each))))
     expect(r.steps.split(" ")[3]).toBe("fail")
     expect(r.failures).toContain("the module P.In of the proof library was built, and the audit did not find it among what the library imports")
+  })
+
+  it("a module that the reader says to import what nobody knew: the audit fails and names it, and no such file is opened", () => {
+    // Each of these names comes before the second module in the data.
+    const importing = (name: string): string => changed("P", (entries, names) => entries.map((each) => (each.kind === 40 && names[each.of] === "P.In" ? [40, ...num(each.of), ...list([num(names.indexOf(name))])] : each)))
+    expect(() => audited("P", importing("P.Same"))).toThrow("a module of it imports P.Same, which is no module of the library or of Lean, and none that its sources lead to")
+    expect(audited("P", importing("G"))).toEqual({ clean: true, findings: [], why: "" })
+    expect(audited("P", importing("Init"))).toEqual({ clean: true, findings: [], why: "" })
   })
 
   it("a false claim in the true form: the kernel refuses it", () => {

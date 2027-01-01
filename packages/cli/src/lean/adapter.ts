@@ -97,6 +97,8 @@ export interface Theirs {
   readonly modules: readonly string[]
   /** The packages that they were built in. */
   readonly packages: readonly string[]
+  /** The modules of ours that theirs can import. */
+  readonly known: readonly string[]
   /** The extensions of which the program counts the entries. */
   readonly counted: readonly string[]
 }

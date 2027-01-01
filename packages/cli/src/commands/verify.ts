@@ -457,6 +457,9 @@ function registerIds(modules: readonly TsirModule[]): (module: string, id: strin
   return (module, id) => (!isModuleWide(id) && carriers.get(id)!.size > 1 ? `${id}@${module}` : id)
 }
 
+/** In the statement of `b:proof-library-build`, and by it the screen knows that the library was built so. */
+const BEHIND_A_WALL = "behind a wall (bwrap)"
+
 export interface BuildContext {
   readonly root: string
   readonly lakeRoot: string
@@ -794,7 +797,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     addRegister({
       id: PROOF_BUILD_ID,
       kind: "model-boundary",
-      statement: ctx.proofBuild !== null ? `building the proof library ${proofs ?? ""} ran the code of the packages ${ctx.proofBuild.packages.join(", ")} behind a wall (bwrap): it could write only the compiled files of its own package. The libraries of one package can change each other. A compiled file that is no valid Lean data could still steer the program that reads it, which runs behind the same wall` : `building the proof library ${proofs ?? ""} runs its code with your rights. Such code can stay behind after the build and change what verify reads, and with it what this report says. The audit looks for such code and does not find all of it. Use only proof libraries you trust, or read their source`,
+      statement: ctx.proofBuild !== null ? `building the proof library ${proofs ?? ""} ran the code of the packages ${ctx.proofBuild.packages.join(", ")} ${BEHIND_A_WALL}: it could write only the compiled files of its own package. The libraries of one package can change each other. No program that this report believes opened a compiled file of them: their declarations came over as plain data, and Lean's kernel checked each. That rests on Lean, on the wall and on the programs of ts-lean, and no longer on the code of the library. The library alone says where a declaration stands, in which module, what a module imports and how many entries an extension has; no theorem holds because of that` : `building the proof library ${proofs ?? ""} runs its code with your rights. Such code can stay behind after the build and change what verify reads, and with it what this report says. The audit looks for such code and does not find all of it. Use only proof libraries you trust, or read their source`,
       scope: "theorem",
       source: null,
     }, null, [])
@@ -1196,7 +1199,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   pushAll(lines, refutedDeclarations(report).map(({ id, reason, theorems }) => `verify: REFUTED BY NODE: ${id}: ${reason}; ${theorems.length > 0 ? `theorems that rest on it: ${theorems.join(", ")}` : `no theorem rests on it, ${gate ? "and --gate fails for it" : "but verify --gate fails for it"}`}`))
   pushAll(lines, boundaryLines("verify", report.theorems as readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]))
   pushAll(lines, mergedLines("verify", report.theorems as readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[], new Map((report.assumptions as readonly RegisterEntry[]).map((a) => [a.id, a.statement]))))
-  if ((report.assumptions as readonly RegisterEntry[]).some((a) => a.id === PROOF_BUILD_ID)) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): it runs code of the library, which can change what this report says; use only one that you trust`)
+  const built = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === PROOF_BUILD_ID)
+  if (built !== undefined) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): ${built.statement.includes(BEHIND_A_WALL) ? "its code ran behind a wall, and Lean's kernel checked its declarations as plain data; the wall, Lean and ts-lean are trusted for that" : "it runs code of the library, which can change what this report says; use only one that you trust"}`)
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
   if (callers !== undefined) {
     lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: \`[3, , 2]\` is not the same as \`[3, undefined, 2]\`, and none has a method of its own, such as a \`map\``)

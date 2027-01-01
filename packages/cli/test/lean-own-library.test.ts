@@ -98,6 +98,21 @@ describe("a small library", { timeout: 300_000 }, () => {
 })
 
 describe("verify", { timeout: 900_000 }, () => {
+  it("opens no module of ours without a hash: a library that imports one fails with its name, before any code of it runs", async () => {
+    const { dir, args } = project("")
+    const source = readFileSync(join(dir, "P.lean"), "utf8")
+    for (const module of ["TsLean.Examples.EmittedLoops", "TsLeanCorpus"]) {
+      writeFileSync(join(dir, "P.lean"), `import ${module}\n${source}`)
+      const builds: string[] = []
+      const run = await verifyInProcess(args, { ...lean, buildAsync: (at, targets, options) => {
+        builds.push(...targets)
+        return lean.buildAsync!(at, targets, options)
+      } })
+      expect([run.code, builds]).toEqual([1, ["TsLeanProject"]])
+      expect(run.stdout).toContain(`the proof library imports ${module} of ts-lean itself, and ts-lean has no committed hash of that module`)
+    }
+  })
+
   it("asks before the code of a proof library runs: where the answer is no, none of it does", async () => {
     const at: string[] = []
     const answer = async (is: "committed" | null) => {

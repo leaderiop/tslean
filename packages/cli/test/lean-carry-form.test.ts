@@ -41,7 +41,7 @@ describe("what is of the form is taken", () => {
     plain.theorem("A.B.t", plain.constant("True"), plain.constant("A.t")).raw([48, ...num(plain.name("Some.ext")), ...num(7)])
     const r = take(plain.end(), ["A", "A.B"])
     expect([r.code, r.stderr]).toEqual([0, ""])
-    expect(JSON.parse(r.stdout)).toEqual({ declarations: 2, terms: 4, left: ["Some.ext"] })
+    expect(JSON.parse(r.stdout)).toEqual({ declarations: 2, terms: 4, left: ["Some.ext"], others: ["Init"] })
     expect([readdirSync(r.dir).sort(), readdirSync(join(r.dir, "A"))]).toEqual([["A", "A.olean"], ["B.olean"]])
   })
 

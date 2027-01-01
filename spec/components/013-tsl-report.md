@@ -746,12 +746,14 @@ were left out. None of it was used before either, so a statement is printed as i
 `infix:50 " === " => P.Same` has the statement `∀ (n : Nat), P.Same n n` in the report, before and after.
 A term with a hole and quotients of a library's own have no form, and the library is refused.
 
-*What may be wrong in it.* The line of a declaration, its module, and the number of entries of an
-extension are the word of a program that opened the files. No theorem holds because of them: a
+*What may be wrong in it.* Four things are the word of a program that opened the files: the line of a declaration, its module, what a
+module imports, and the number of entries of an extension. No theorem holds because of them: a
 declaration that is not proved is found under whatever module it is said to be in. An attribute such as
 `@[implemented_by]` is found in the source as well; where a macro hides the word, and the count is wrong too, nobody says that the library has
 it. That changes no statement and no proof, since no code of the library runs. A declaration that is
-left out is missing in the report. A module that is left out fails the audit.
+left out is missing in the report. A module that is left out fails the audit. An import decides which file the audit opens next, so it is
+held against what was known before the code of the library ran: it is a module of the library, one of Lean's, or one of ours that
+the sources of the library lead to. Any other is a failed audit that names it.
 
 *Limits.* A term may be 20,000 deep; the deepest of all that Lean itself ships has 266, in 1,218
 modules, and the deepest of our proofs 162. A name has at most 1,000 parts and a level a depth of at most 1,000, a number in a
@@ -767,7 +769,7 @@ run, before any code of others. `tsl-carry` is built by Lake like `tsl-oracle`, 
 `verify` began (in an editor, in a build by hand, as a package of `npm`) could have changed each of these, and
 nothing in `verify` can find that out.
 
-*The compiled files of `TsLean`.* `packages/cli/src/lean/repository-built.ts` has, for each module of `TsLean`, the SHA-256 of its
+*The compiled files of `TsLean`.* `packages/cli/src/lean/repository-built.ts` has, for `TsLean` and each module that it imports, the SHA-256 of its
 source and of the compiled file that Lean makes of it, the same in every folder. `verify` compares them before the audit opens a file. Where
 a compiled file has other bytes, `verify` builds `TsLean` from its sources in a folder of its own, which takes
 about 45 s of processor time, and the file has to be the one of that build; if it is not, the build step fails and nothing is
@@ -775,7 +777,9 @@ audited. So a file that was replaced together with its trace is found, and a mac
 slower and gets the same answer; `project.ownLibrary` is then `built again`. When the sources or the version of Lean are not the committed ones, because
 somebody is changing `TsLean`, no hash tells anything, and whoever changes the library is its author: the files are held against their
 traces only, `project.ownLibrary` is `changed`, and the screen says so after the verdict. The key is missing when the hashes were enough. This comparison comes before
-the code of a proof library runs. `node scripts/gen-judge.mjs` writes the hashes; who changes `TsLean` runs it, and the
+the code of a proof library runs. The examples and the tests in `lean/TsLean`, and the corpus,
+have no hash. A proof library that imports one of these fails the build step, which names the module, before any code of it runs.
+`node scripts/gen-judge.mjs` writes the hashes; who changes `TsLean` runs it, and the
 full check and the gate of a landing are red without it (`packages/cli/test/lean-own-library.test.ts`).
 
 **The programs themselves (T-P6-614).** What they have in common is one text
@@ -822,7 +826,8 @@ its build (T-P6-615). Lake writes there the hash of what it made (MurmurHash64A,
 `verify` takes that hash of the bytes. A file with another hash, or whose trace does not name one for the `.olean`, fails
 the step. The failure names the build folder to remove, the whole of it: what was built
 from such a file fits its own trace. `verify` removes nothing itself. This finds damage and stray changes. It does not find a change by
-somebody who writes the trace as well, or who makes another file with the same hash.
+somebody who writes the trace as well, or who makes another file with the same hash. For the modules of `TsLean` that have a committed SHA-256
+(above) such a change is found.
 Nor does it find what was built from a wrong file and stayed, once only that one file is
 right again: Lake builds nothing anew then, and every file fits its trace. `scripts/check-lean-axioms.mjs`
 makes the same comparison. `drt` and `analyze` make it for the program `tsl-oracle`, its object files, the C of
@@ -847,8 +852,8 @@ for the usual ways to run code (`#eval`, `run_cmd`, `elab`, `initialize`, a
 `lakefile.lean`); it reads them after they have run, and it does not find all of
 them: a macro can make a command without the word for it in the source. The entry
 `b:proof-library-build` of the register says in each report with a theorem (§4) how
-the library was built, or, for the repository's own, that its code had the rights
-of the user.
+the library was built and what is trusted for it, or, for the repository's own, that its code had the rights
+of the user and could change what the report says.
 
 What a statement *means* is for its reader to judge: a constant or an instance
 of the proof library that it uses has the meaning the library gives it.

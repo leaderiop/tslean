@@ -96,7 +96,12 @@ describe("a real verify", { timeout: 900_000 }, () => {
     // It was there, and stayed behind the wall.
     expect(piped()).toEqual(["Pipe.mark"])
     const report = JSON.parse(readFileSync(join(dir, "out/report.json"), "utf8")) as { assumptions: { id: string; statement: string }[] }
-    expect(report.assumptions.find((each) => each.id === "b:proof-library-build")!.statement).toContain("ran the code of the packages P behind a wall (bwrap)")
+    const { statement } = report.assumptions.find((each) => each.id === "b:proof-library-build")!
+    expect(statement).toContain("ran the code of the packages P behind a wall (bwrap)")
+    expect(statement).toContain("That rests on Lean, on the wall and on the programs of ts-lean, and no longer on the code of the library. The library alone says where a declaration stands, in which module, what a module imports and how many entries an extension has")
+    expect(statement).not.toMatch(/steer/)
+    expect(walled.stdout).toContain("(b:proof-library-build): its code ran behind a wall, and Lean's kernel checked its declarations as plain data; the wall, Lean and ts-lean are trusted for that")
+    expect(walled.stdout).not.toContain("can change what this report says")
     // Without the wall the same library does it. The library of the repository is a copy: such a run removes its compiled files.
     const root = folder()
     for (const name of ["lakefile.toml", "lean-toolchain", "lake-manifest.json", "lean", "proof", ".lake/build"]) if (exists(join(REPO, name))) cpSync(join(REPO, name), join(root, name), { recursive: true, preserveTimestamps: true } as never)
