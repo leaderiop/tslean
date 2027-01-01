@@ -102,7 +102,7 @@ export function copiesThatRun({ adapter, program }: ProgramFiles, versions: Read
     if (module === undefined) pushAll(open, others)
     else for (const path of adapter.declarationPaths(module)) {
       const { root, name } = packages.of(dirname(realOf(path)))
-      if (root !== own.root && name === "effect") {
+      if (name === "effect") {
         handing.add(own.root)
         pushAll(open, others)
       } else {

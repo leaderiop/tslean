@@ -369,6 +369,13 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     expect(await copiesOf(program({ kit: kit(types, 'const { Effect } = require("fx")\nexports.Fx = Effect\n', { more: { type: "commonjs" }, below: { fx: fork(PINNED) } }) }))).toEqual(both)
   })
 
+  it("one of two files of a package that the program imports loads it", async () => {
+    const types = 'export { Effect as Fx } from "effect"\n'
+    const two = kit(types, types, { more: { exports: { ".": "./index.js", "./sub": "./sub.js" } }, below: { fx: fork(PINNED) } })
+    const first = `import { Fx as Sub } from "kit/sub"\n${USES}export const third = (n: number): Effect.Effect<number> => Sub.succeed(n)\n`
+    expect(await copiesOf(program({ kit: { ...two, "sub.js": FX, "sub.d.ts": types } }, first))).toEqual(both)
+  })
+
   it("the declarations of an import lie in another place than its code", async () => {
     const code = (more: object = {}): Readonly<Record<string, string>> => {
       const { "index.d.ts": _, ...files } = kit("", FX, { more: { types: undefined, ...more }, below: { fx: fork(PINNED) } })
@@ -389,6 +396,8 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     await runsOther(projectOf({ files: { "a.ts": USES.replace("{ Fx }", "{ Effect as Fx }") }, packages: { effect: INSTALLED, kit: { ...code(), "index.js": 'export { Effect } from "fx"\n' } }, paths: { kit: ["./node_modules/effect/dist/index.d.ts"] } }))
     // JavaScript of the program with its declarations beside it.
     await runsOther(projectOf({ files: { "a.ts": USES.replace('"kit"', '"./glue.js"') }, packages: { effect: INSTALLED, fx: fork(PINNED) }, beside: { "glue.d.ts": types, "glue.js": FX } }))
+    // JavaScript of the program without any: the checker has no answer for the import.
+    expect(await copiesOf(projectOf({ files: { "a.ts": `import "./side.js"\n${TWO}` }, packages: { effect: INSTALLED, fx: fork(PINNED) }, beside: { "side.js": FX } }))).toEqual(both)
     // Of a program with the name of Effect too, whose own code is then a copy that nobody compared.
     const named = projectOf({ files: { "a.ts": USES.replace('"kit"', '"./glue.js"') }, packages: { effect: INSTALLED, fx: fork(PINNED) }, beside: { "glue.d.ts": types, "glue.js": FX } })
     write(named, { "package.json": '{"name":"effect","version":"0.0.1","type":"module"}' })
