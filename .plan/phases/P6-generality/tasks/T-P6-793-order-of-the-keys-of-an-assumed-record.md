@@ -65,7 +65,7 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 - [x] an end-to-end row through `verify` shows the sentence for `keys`, `values` and `entries` of an assumed function, red before
 - [x] an end-to-end row shows that it is absent where the `Record` is the program's own, and where the assumed one is read by key only
 - [x] a row with the wrong hypothesis: the theorem is proved, and its report has the sentence
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
