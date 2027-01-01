@@ -83,3 +83,14 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 - Regenerated artifacts: unchanged.
 - Flakes: none.
 - Open: the four mutants above.
+
+### 2027-01-01T04:15Z · obj-O7 · review → review (after the two findings of ab8aa09ce4c03d8c2)
+- Did: a theorem that hands the object on through a function it gives (`f m count`), or through a service it provides, has the sentence now; so has one whose function is called back with the object (63e948a64).
+- Did: `packages/cli/src/key-order.ts` reads one model id of Effect (`pkg:effect/Context#Service`), so it is a core seam: named in `EFFECT_SEAMS`, BEH-EL-025, INV-EL-021, the traceability row and CCR-EL-798 (2e53b138b). `source-readers` was red for it at 63e948a64. In b697a38f2 the id was spelled by its ending, which hid it from the guard; that is taken back, and the source of 2e53b138b is that of 63e948a64.
+- Touches: the three spec files by §6 step 3; the line in `tests/t-p5-08-adapter-boundary.test.ts`, which T-P6-288 and T-P6-801 hold too, by the word of the coordinator. On a join all entries stay.
+- Acceptance: `order-of-assumed-keys.test.ts` 46 rows, green on 2e53b138b.
+- Checks on 2e53b138b: `static-steps`, `source-readers`, `check-gate-readers`, `check-test-types`, `check-registries`, `check-links`, `check-ccr`, `spec-changes`, `check-lost-lines`, `touches-diff` of T-P6-793: all green.
+- Probes: ten mutants by hand, ten killed, each by a row of one way alone: nine on 63e948a64, among them the four that the entry before leaves open, and `service read lost` on 2e53b138b.
+- Not run: `packages/cli` whole; it comes from the landing place.
+- Found, not changed: `packages/translate/src/operations.ts` finds an operation of a service by `endsWith("/Context#Service.op")`. It is the same dependency hidden from the guard, and it deserves an open entry in the closed list too.
+- Open: nothing.
