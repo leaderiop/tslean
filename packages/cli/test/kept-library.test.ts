@@ -162,6 +162,8 @@ describe("a run that trusts the code of others comes between", () => {
       ...processToolchain({ path: join(root, "no-lean"), source: "PATH" }),
       build,
       buildAsync: (workspace, targets) => Promise.resolve(build(workspace, targets)),
+      // Built before the run looks, and never asked: no library is read here.
+      carrier: () => Promise.resolve(join(root, "no-carrier")),
       version: () => version,
       versionAsync: () => Promise.resolve(version),
       openWall: () => ({ reason: "no wall in this test" }),

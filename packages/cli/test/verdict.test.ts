@@ -39,6 +39,8 @@ function targetOf(dir: string, gen: string, proofs: string | null, refused: read
   const owned = refused.length === 0 ? ["f"] : translated
   return {
     ...base,
+    // Our own programs are those of this repository.
+    repository: REPO,
     layout: { ...base.layout, leanRoot: gen },
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),

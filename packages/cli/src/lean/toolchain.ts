@@ -4,6 +4,9 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { LeanToolchainError, callsOver, leanBeside, plainEnv } from "./adapter.ts"
 import type { CallOptions, LeanToolchain, OtherProgram } from "./adapter.ts"
+import { alteredLine, alteredProgram } from "./built.ts"
+import { CARRIER, carry, toolchainModules } from "./carry.ts"
+import type { Carried } from "./carry.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
 import type { LakeBinary } from "./discovery.ts"
 import { helperEnded, watchedCommand } from "./helper-watch.ts"
@@ -62,6 +65,15 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
       },
     }),
     compiled: (repository, library, { signal } = {}) => compiledLibrary(starter, repository, library, signal),
+    async carrier(repository, options = {}) {
+      const { exit, diagnostics, lines } = await starter.buildAsync!(repository, [CARRIER], options)
+      const program = join(repository, ".lake/build/bin", CARRIER)
+      const problem = exit !== 0
+        ? `lake build ${CARRIER} failed: ${[...diagnostics.filter((d) => d.severity === "error").map((d) => `${d.file}:${d.line}: ${d.message}`), ...lines].join(" | ").slice(0, 1000)}`
+        : alteredLine(alteredProgram(repository, CARRIER), "what it says of a proof library is not known to be right")
+      if (problem !== null) throw new LeanToolchainError(problem, [lake.path, "build", CARRIER])
+      return program
+    },
     async buildAsync(workspace, targets, callOptions = {}) {
       const { behind, signal } = callOptions
       if (behind === undefined) return starter.buildAsync!(workspace, targets, callOptions)
@@ -82,11 +94,12 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
       return r.exit === 0 ? r.output.trim() : null
     },
     moduleFolders(workspace) {
-      const toolchains = join(leanOf(workspace, tmpdir()), "../../lib/lean")
+      const toolchains = toolchainModules(leanOf(workspace, tmpdir()))
       return modulePath(workspace).split(":").filter((folder) => folder !== "" && folder !== toolchains)
     },
     inspect(workspace, program, options = {}) {
       const dir = mkdtempSync(join(tmpdir(), "tsl-lean-"))
+      let carried: Carried | null = null
       try {
         const path = leanOf(workspace, dir)
         const file = join(dir, program.file)
@@ -104,15 +117,19 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
         const read = programFile(program, compiled !== null)
         writeFileSync(file, read.text, "utf8")
         writeFileSync(report, "", "utf8")
-        const asked = { [INSPECT_ENV.searchPath]: options.folders === undefined ? modulePath(workspace) : [...options.folders, join(path, "../../lib/lean")].join(":"), [INSPECT_ENV.report]: report, [INSPECT_ENV.key]: key }
+        const ours = options.folders === undefined ? modulePath(workspace).split(":").filter((folder) => folder !== "") : [...options.folders, toolchainModules(path)]
+        if (options.theirs != null) carried = carry({ theirs: options.theirs, ours, toolchain: toolchainModules(path), wall: options.wall ?? null, env: plainEnv(), run })
+        // Lean takes the first folder that has the first part of a module's name, and no folder of ours has one of a carried module but that of its own package.
+        const asked = { [INSPECT_ENV.searchPath]: [...(carried === null ? [] : [carried.folder]), ...ours].join(":"), [INSPECT_ENV.report]: report, [INSPECT_ENV.key]: key }
         const call = options.wall === undefined
           ? { args: [...loaded, file], program: { path, env: plainEnv(asked) } }
-          : walled(options.wall.start(path, [...loaded, file], { cwd: dir, writes: [dir], reads: options.reads ?? [], env: asked }), ["lean", program.file])
+          : walled(options.wall.start(path, [...loaded, file], { cwd: dir, writes: [dir], reads: [...(options.reads ?? []), ...(carried === null ? [] : [carried.folder])], env: asked }), ["lean", program.file])
         const r = run(call.args, dir, call.program)
         const { diagnostics, lines } = parseLeanDiagnostics(r.output.split(dir).join(`<${program.name}>`), workspace)
-        return { exit: r.exit, diagnostics: read.told(diagnostics, `<${program.name}>/${program.file}`), lines, report: readReport(readFileSync(report, "utf8"), key), ...(loaded.length === 0 ? {} : { loaded: true as const }) }
+        return { exit: r.exit, diagnostics: read.told(diagnostics, `<${program.name}>/${program.file}`), lines, report: readReport(readFileSync(report, "utf8"), key), ...(loaded.length === 0 ? {} : { loaded: true as const }), ...(carried === null ? {} : { carried: carried.said }) }
       } finally {
         rmSync(dir, { recursive: true, force: true })
+        carried?.remove()
       }
     },
   }

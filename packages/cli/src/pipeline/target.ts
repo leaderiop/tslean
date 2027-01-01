@@ -83,6 +83,8 @@ export interface VerifyTarget {
   readonly proofs: string | null
   /** The proofs are the user's, and so is the code that runs while they are built (T-P6-472); `null` when all code is of this repository. */
   readonly foreign: ForeignProofs | null
+  /** The modules of the proof library, when it is of this repository: they are read as those of others are; `null` without one. */
+  readonly ownProofs: { plan(): ProofBuild } | null
   /** How the generated library is built alone, where there is a wall (T-P6-517); `null` when it is of the repository, which stays built. */
   readonly generated: { readonly repository: string; plan(): ProofBuild } | null
   /** Absolute directories a tool's message may name; the report names none. */
@@ -291,6 +293,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
     builds: [{ cwd: workspace, targets: [leanRoot] }],
     audits: libs.map((lib) => ({ cwd: read, lib })),
     proofs: proofs === null ? null : proofs.lib,
+    ownProofs: null,
     generated: { repository: root, plan: () => proofBuild(workspace, { proofs: leanRoot, repository: root, generated: root, root: null }) },
     foreign: proofs === null ? null : { repository: root, workspace: read, base: workspace, plan: () => proofBuild(read, { proofs: proofs.lib, repository: root, generated: workspace, root: leanRoot }) },
     pathsToRelativize: [workspace, projectDir, root],

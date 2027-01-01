@@ -680,7 +680,7 @@ describe("the steps that declare their inputs", () => {
       optional: [...LOOKUPS, "SemverProofs", "SemverProofs.lean", "TempoProofs", "TempoProofs.lean", ".lake/package-overrides.json"],
       tools: ["lean"],
     },
-    "90-report-claims": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "proof/TsLeanProofs.lean", "proof/TsLeanProofs", "fixtures", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], optional: LOOKUPS, tools: ["lean"] },
+    "90-report-claims": { files: [...TS_LEAN, ...TSLEAN, "lean/TsLeanCarry.lean", "lean/TsLeanCarry", ...CORPUS, "proof/TsLeanProofs.lean", "proof/TsLeanProofs", "fixtures", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], optional: LOOKUPS, tools: ["lean"] },
   }
 
   it.each(DECLARING)("%s declares every path, tool and value it must cover", async (name) => {

@@ -9,6 +9,8 @@ export const inputs = {
   files: [
     ...TS_LEAN_FILES,
     ...TSLEAN_FILES,
+    "lean/TsLeanCarry.lean",
+    "lean/TsLeanCarry",
     "lean/TsLeanCorpus.lean",
     "lean/TsLeanCorpus",
     "proof/TsLeanProofs.lean",

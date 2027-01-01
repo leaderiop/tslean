@@ -39,6 +39,10 @@ describe("the table (T-P6-385)", () => {
     expect(names("packages/cli/src/lean/judge-built.ts")).toContain("cli-suite")
   })
 
+  it("the program that hands over a proof library alone asks for its tests (T-P6-474)", () => {
+    for (const file of ["lean/TsLeanCarry.lean", "lean/TsLeanCarry/Take.lean"]) expect(names(file), file).toContain("carrier")
+  })
+
   it("a name in the table is a name of the repository, no name is used twice, and `within` names a check", () => {
     const all = CHECKS.map(({ name }) => name)
     expect(new Set(all).size).toBe(all.length)

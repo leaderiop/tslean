@@ -60,6 +60,8 @@ export interface LeanInspection extends LeanRun {
   readonly report: readonly string[] | null
   /** The program's `library` was loaded from {@link InspectOptions.compiled}. Without this its text was read. */
   readonly loaded?: true
+  /** What of {@link InspectOptions.theirs} was read, and what not. */
+  readonly carried?: string
 }
 
 /** What `start.ts` gives: Lean builds, runs a program and says its version. A library can change what such a program means, so
@@ -87,8 +89,21 @@ export interface LeanStarter {
   versionAsync?(workspace: string, options?: { readonly signal?: AbortSignal }): Promise<string>
 }
 
+/** The compiled modules of a proof library, which no program that is believed opens (`carry.ts`). */
+export interface Theirs {
+  /** What carries their declarations over ({@link LeanToolchain.carrier}). */
+  readonly program: string
+  readonly modules: readonly string[]
+  /** The packages that they were built in. */
+  readonly packages: readonly string[]
+  /** The extensions of which the program counts the entries. */
+  readonly counted: readonly string[]
+}
+
 export interface InspectOptions {
   readonly wall?: Wall
+  /** Modules of these are read as plain data, behind `wall` where there is one, and the program finds files that were made from that. */
+  readonly theirs?: Theirs | null
   /** What it can read behind the wall, beside the toolchain. */
   readonly reads?: readonly string[]
   /** Where the compiled modules are. Without it Lake is asked, which no one may do where code of others could write. */
@@ -111,6 +126,9 @@ export interface LeanToolchain extends LeanStarter {
   /** The compiled form of `library`, built in `repository`; `null` where it is not known to be that of its text (`judge-build.ts`).
    * An adapter without it has none, and each program is read as text. */
   compiled?(repository: string, library: LeanLibrary, options?: { readonly signal?: AbortSignal }): Promise<Uint8Array | null>
+  /** The program that carries the declarations of a proof library over, built in `repository` and held against its trace. An adapter
+   * without it starts no process. */
+  carrier?(repository: string, options?: { readonly signal?: AbortSignal }): Promise<string>
 }
 
 /** Thrown only when the tool gave no answer: a spawn error, a signal that ended lake or the `lean` it ran, or
@@ -154,6 +172,15 @@ const spawnSyncWith = spawnSync as unknown as (
   args: readonly string[],
   options: { readonly cwd: string; readonly env?: Env; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: "SIGKILL"; readonly detached?: true; readonly stdio?: readonly ["pipe", "pipe", "pipe", ...(number | "ignore")[]] },
 ) => { readonly pid?: number; readonly status: number | null; readonly signal?: string | null; readonly stdout: string; readonly stderr: string; readonly error?: Error }
+
+/** The same with the bytes that the program wrote. */
+type Bytes = { toString(encoding: "utf8"): string; subarray(start: number): Bytes } & Uint8Array
+type SpawnOptions = Parameters<typeof spawnSyncWith>[2]
+const bytesOf = spawnSync as unknown as (
+  command: string,
+  args: readonly string[],
+  options: Omit<SpawnOptions, "encoding"> & { readonly encoding: "buffer" },
+) => { readonly pid?: number; readonly status: number | null; readonly signal?: string | null; readonly stdout: Bytes | null; readonly stderr: Bytes | null; readonly error?: Error }
 
 /** The grace a timed-out `lake` gets to exit on SIGTERM before it is killed with SIGKILL (async adapter). */
 const KILL_GRACE_MS = 2000
@@ -285,6 +312,8 @@ export interface OtherProgram {
   readonly env: Env
   /** What an error names in the place of the whole command. */
   readonly shown?: readonly string[]
+  /** Its own limits. The shorter time counts. Its standard output is then data (`bytes`), and `output` is what it says beside that. */
+  readonly limit?: { readonly timeoutMs: number; readonly maxBuffer: number }
 }
 
 /** The calls of one `lake`: what every door gives, and how a door runs a `lean` by its path. */
@@ -292,7 +321,7 @@ export function callsOver(
   guard: Guard,
   lake: LakeBinary,
   options: CallOptions = {},
-): { readonly starter: LeanStarter; runAsync(args: readonly string[], cwd: string, signal: AbortSignal | undefined, lean?: OtherProgram): Promise<{ readonly exit: number; readonly output: string }>; run(args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } } {
+): { readonly starter: LeanStarter; runAsync(args: readonly string[], cwd: string, signal: AbortSignal | undefined, lean?: OtherProgram): Promise<{ readonly exit: number; readonly output: string }>; run(args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string; readonly bytes: Uint8Array } } {
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER
   const timeoutMs = options.timeoutMs === undefined ? undefined : Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)
   /** What stands in front of a build: a lock on each folder that it writes to ({@link lockedBy}, {@link WAITING}). The next build of the
@@ -329,22 +358,27 @@ export function callsOver(
   }
   const mayNotHaveStarted = (status: number | null): boolean => status === 126 || status === 127 || status === 69
   /** Runs lake, or a `lean` with its environment; the combined stdout + stderr, and the exit code. */
-  const run = (args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } => {
+  const run = (args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string; readonly bytes: Uint8Array } => {
     const command = lean?.shown ?? [lean?.path ?? lake.path, ...args]
     // A bound makes `lake` the leader of its own process group and kills it with SIGKILL (a lake that ignores SIGTERM
     // would otherwise never let `spawnSync` return); the group is then killed too, so no `lean` child outlives it.
-    const bounded = timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const, detached: true as const }
+    const own = lean?.limit
+    const limitMs = own === undefined ? timeoutMs : Math.min(own.timeoutMs, timeoutMs ?? own.timeoutMs)
+    const bounded = limitMs === undefined ? {} : { timeout: limitMs, killSignal: "SIGKILL" as const, detached: true as const }
     // Without a bound it stays in the group of this process, so a Ctrl-C still reaches it while `spawnSync` blocks.
     const start = starting(args, cwd, lean?.path)
-    const r = withNothingElse(start.fds, (fds) => spawnSyncWith(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...fds] }))
+    const r = withNothingElse(start.fds, (fds) => bytesOf(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), encoding: "buffer", maxBuffer: own?.maxBuffer ?? maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...fds] }))
     guard.ended(r.pid)
-    if (timeoutMs !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") throw new LeanToolchainTimeout(timeoutMs, command)
+    if (limitMs !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") throw new LeanToolchainTimeout(limitMs, command)
     const failed = r.pid === 0 || r.pid === undefined || mayNotHaveStarted(r.status) ? (startFailure(cwd) ?? r.error) : r.error
     if (failed !== undefined) throw new LeanToolchainError(`could not run lake: ${failed.message}`, command, failed)
     if (r.status === null) throw new LeanToolchainError(`lake was terminated by ${r.signal ?? "a signal"}`, command)
-    const output = `${r.stdout ?? ""}${r.stderr ?? ""}`
+    const bytes = r.stdout ?? new Uint8Array()
+    // What a program with limits of its own wrote is data, which can be too long for a text; of one that failed the end is read.
+    const stdout = own === undefined ? r.stdout?.toString("utf8") ?? "" : r.status === 0 ? "" : r.stdout?.subarray(-2000).toString("utf8") ?? ""
+    const output = `${stdout}${r.stderr?.toString("utf8") ?? ""}`
     requireAnswer(r.status, output, command)
-    return { exit: r.status, output, stdout: r.stdout ?? "" }
+    return { exit: r.status, output, stdout, bytes }
   }
   /** {@link run} without blocking: `lake` leads its own process group; on `timeoutMs` it gets SIGTERM and, after
    * {@link KILL_GRACE_MS}, SIGKILL; on `signal` it is killed with SIGKILL at once (the caller is exiting).

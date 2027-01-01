@@ -4,12 +4,12 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem, notPassed } from "../claims.ts"
 import type { TheoremEvidence } from "../claims.ts"
-import { FolderChanges, LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
+import { FolderChanges, LeanToolchainError, LeanToolchainTimeout, NotCarried, giveUpKeptLibrary } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
-import { compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
+import { FORBIDDEN_EXTENSIONS, compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
-import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
+import type { LeanInspection, LeanRun, LeanToolchain, Theirs, Wall } from "../lean/index.ts"
 import type { FileMarks, AuditFinding, IntrospectedTheorem, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
 import { join } from "node:path"
 import { byString, declarationsBehind, gaveUpIn, indexMaps, lakeFailures, locateLean, namedExactly, relative, toPosix, tsPath, typesByShape, unknownNames } from "./locate.ts"
@@ -143,6 +143,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   let marks: ReadonlyMap<string, FileMarks> = new Map()
   const { foreign } = target
   let wall: Wall | null = null
+  /** The modules of the proof library once it is built, and what was said when they were read as data (T-P6-474). */
+  let theirs: Theirs | null = null
+  let carried: string | null = null
+  /** Why they could not be read, once that was tried. */
+  let lost: NotCarried | null = null
   let proofBuild: VerifyEvidence["proofBuild"] = null
   let nothingKept: string | null = null
   /** What builds behind the wall; `undefined` until a wall was looked for, `null` where there is none. */
@@ -218,6 +223,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     // 3. build.
     async build(translated) {
       index = indexMaps(translated.maps, translated.leanModules)
+      theirs = null
+      lost = null
       // Once for the run: what Lean gave up on is left out and built again (T-P6-448).
       const repository = (foreign ?? (deps.store == null ? null : target.generated))?.repository ?? null
       if (repository !== null && builds === undefined) {
@@ -238,10 +245,28 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       // Taken before the code of any proof library runs. Where that has no wall, no compiled file of the repository is believed, this one neither.
       const compiled = foreign === null || wall !== null ? await compiledJudge(toolchain, target.repository, signal === undefined ? {} : { signal }) : null
       const judging = withJudge(toolchain, compiled)
+      // Built then too, and for the same reason.
+      let carrier: string | null = null
+      if (target.proofs !== null && toolchain.carrier !== undefined) {
+        try {
+          carrier = await toolchain.carrier(target.repository, signal === undefined ? {} : { signal })
+        } catch (error) {
+          if (signal?.aborted === true || !(error instanceof LeanToolchainError)) throw error
+          return step("build", "fail", error.message, [{ message: error.message, lean: null, theorem: null, ts: [] }])
+        }
+      }
       tc = {
         ...judging,
         inspect(workspace, program, options) {
-          const run = judging.inspect(workspace, program, options)
+          if (theirs !== null && lost !== null) throw lost
+          let run: LeanInspection
+          try {
+            run = judging.inspect(workspace, program, { ...options, theirs })
+          } catch (error) {
+            if (error instanceof NotCarried) lost = error
+            throw error
+          }
+          carried = run.carried ?? carried
           auditProgram = run.loaded === true && auditProgram !== "text" ? "compiled" : "text"
           return run
         },
@@ -296,13 +321,16 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         // leave compiled files that the next build takes for its own.
         if (gaveUp.size > 0) break
       }
+      let library = carrier === null || failures.length > 0 ? null : (target.ownProofs?.plan().theirs ?? null)
       if (foreign !== null && failures.length === 0) {
         const plan = foreign.plan()
+        library = plan.theirs
         proofBuild = { wall: wall !== null, packages: plan.builds.map((each) => each.package) }
         const readBehind = wall
-        const { folders, reads } = plan
+        const { folders, ownFolders } = plan
         const reader = tc
-        tc = { ...reader, inspect: (workspace, program) => reader.inspect(workspace, program, { folders, ...(readBehind === null ? {} : { wall: readBehind, reads }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
+        // What reads the libraries finds no compiled file of others: those that it needs are made for it (`carry.ts`).
+        tc = { ...reader, inspect: (workspace, program) => reader.inspect(workspace, program, { folders: ownFolders, ...(readBehind === null ? {} : { wall: readBehind, reads: ownFolders }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
         await oursBuilt(plan.ours)
         mark()
         if (wall === null) {
@@ -339,9 +367,10 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       }
       // Theorem introspection (needs the build): computed before the audit so
       // the audit's failures can be located through the theorems.
+      if (carrier !== null && library !== null) theirs = { program: carrier, counted: FORBIDDEN_EXTENSIONS.map(([name]) => name), ...library }
       const whole = await verdict(translated)
       introspection = whole?.introspection ?? await introspected(translated, { proofs: target.proofs })
-      return step<Built>("build", "pass", detail, [], { introspection, audits: whole?.audits ?? null })
+      return step<Built>("build", "pass", `${detail}${carried === null ? "" : `; ${carried}`}`, [], { introspection, audits: whole?.audits ?? null })
     },
     // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
     async audit(_translated, built) {
@@ -359,7 +388,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           alone.push(placed(a.cwd, auditLibrary(tc, a.cwd, a.lib)))
         } catch (error) {
           if (!(error instanceof LeanToolchainError)) throw error
-          failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
+          // The libraries are read together, so each audit can end for one and the same reason.
+          if (!failures.some((said) => said.message === error.message)) failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
         }
         await yieldForSignal(signal)
       }
@@ -405,6 +435,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           if (!(error instanceof LeanToolchainError)) throw error
           failures.push({ message: lakeCallProblem("the folders of the compiled modules (lake env)", error), lean: null, theorem: null, ts: [] })
         }
+      }
+      // Each module of the proof library is there: what was said of it as data cannot leave one out (T-P6-474).
+      if (theirs !== null && loaded.size > 0) {
+        const names = new Set([...loaded.values()].flatMap((each) => [...each]))
+        for (const name of theirs.modules) if (!names.has(name)) failures.push({ message: `the module ${name} of the proof library was built, and the audit did not find it among what the library imports`, lean: null, theorem: null, ts: [] })
       }
       // And it is the file that this build made: Lake believes whatever lies there (T-P6-615). Looked at after Lean has read it.
       const altered = tc.moduleFolders === undefined ? [] : [...new Map([...loaded].flatMap(([cwd, names]) => alteredModules(cwd, [...names])).map((each) => [each.file, each])).values()]

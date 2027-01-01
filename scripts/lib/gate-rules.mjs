@@ -522,6 +522,11 @@ export const CHECKS = [
     why: "The committed hash is that of our own audit program built from the committed text. With another one verify reads the text, so nothing else is red (T-P6-614).",
   },
   {
+    name: "carrier", seconds: 150, builds: true, when: ["lean/TsLeanCarry.lean", "lean/TsLeanCarry/"], reads: ["packages/cli/src/", "lakefile.toml", "lean-toolchain"],
+    run: [queued(vitest("packages/cli/test/lean-carry-form.test.ts", "packages/cli/test/lean-carry.test.ts"))], within: "cli-suite",
+    why: "The program that hands over the declarations of a proof library is the only thing between its compiled files and the audit (T-P6-474).",
+  },
+  {
     name: "cli-suite", seconds: 2350, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "fixtures/analyze-claims/"], reads: CODE,
     run: [restOf("cli")], why: "The suite of a package the change touches.",
   },

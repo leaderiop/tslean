@@ -28,6 +28,7 @@ export function corpusPlace(root: string, options: { readonly lakeRoot: string; 
     audits: [{ cwd: copies === null ? root : workspace, lib: CORPUS.leanRoot }, { cwd: workspace, lib: proofs }],
     proofs,
     generated: null,
+    ownProofs: copies === null ? { plan: () => proofBuild(root, { proofs, repository: root, generated: root, root: CORPUS.leanRoot }) } : null,
     foreign: copies === null ? null : { repository: root, workspace, base: workspace, plan: () => proofBuild(workspace, { proofs, repository: root, generated: root, root: CORPUS.leanRoot }) },
     pathsToRelativize: copies === null ? [lakeRoot, root] : [workspace, copies, lakeRoot, root],
   }

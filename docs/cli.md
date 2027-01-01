@@ -91,7 +91,7 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   package `bubblewrap`), on Linux with user namespaces and an x86-64 or AArch64 processor. It also needs
   `setpriv` and `nsenter` (the package `util-linux`) and the usual small programs of `coreutils`. A library that you give
   (`--proofs` with `--project`, or `--lake-root`) is built there, and its
-  compiled files are read there. What is behind it writes only the compiled files
+  compiled files are opened there and nowhere else. What is behind it writes only the compiled files
   of the package that is built. It sees no file of yours but the sources, no
   variable, no network and no other process, and when a call ends every process of it ends.
 - Until 2027-01-01 the wall let one thing through: a file or folder that the program which starts `verify` had left open for it,
@@ -100,6 +100,12 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
 - When `verify` is stopped, the code of the library ends with it: at Ctrl-C, SIGTERM and SIGKILL, and when
   `--lake-timeout` has expired. Until 2027-01-01 it could go on until it ended by itself: on Ubuntu 26.04 at any
   time, on Fedora 44 when that happened at the very start of a build (T-P6-816).
+- What `verify` says of a proof library comes from no program that opened a compiled file of it (since T-P6-474). A
+  compiled file is made by the code of the library, and can steer a program that opens it. So a small program opens
+  these files behind the wall and writes the declarations as plain data. Another one, which never opens such a file, checks
+  the form of that data strictly and hands it to Lean's kernel, which checks every proof. When one of the two
+  ends with an error, the audit step fails and nothing is claimed. This does not protect from code that ran with your rights
+  before `verify` began, in an editor for example: that code could have changed `verify` itself.
 - What was built behind the wall stays in `~/.cache/ts-lean/builds` (1 GiB at most). A
   later run with the same sources, the same Lean and the same repository takes it from
   there instead of building it again. You can delete the folder at any time, and with

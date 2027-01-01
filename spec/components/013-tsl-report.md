@@ -241,8 +241,8 @@ its own for users, files, processes, network, messages and the name of the host.
 - When the call ends, all its processes end, also when the run is interrupted or killed or the bound
   of `--lake-timeout` expires (T-P6-816). The wall is made in an outer namespace, whose first
   process waits for the end of a pipe that only the call holds; the system closes it however the call dies.
-- The kernel audit and the introspection (§3) read the compiled files behind the
-  same wall, where they find of each package its settings, its `.lake` and its libraries.
+- The compiled files are opened behind the same wall, by a program that nobody believes, and the kernel audit
+  and the introspection (§3) never open them: they get the declarations as plain data (§3, T-P6-474).
 
 What is of the repository is built before and outside, by its own code. `verify`
 tries the wall before it builds anything: a probe behind it writes into each
@@ -278,9 +278,7 @@ claims nothing if such a run came between; two such runs do not go on together. 
 What stays open: without a wall the code of a library has all the rights of the user. The
 mark keeps later runs from its compiled files; it could also change ts-lean, Lean or the
 sources, and nothing here would show it. A process that it started, and that outlives
-the run, can still write afterwards. Behind the wall, the libraries of one package can change each other; a compiled
-file that is no valid Lean data could steer the program that reads it, which is
-behind the wall but writes the report of what it read (T-P6-474); an error in the
+the run, can still write afterwards. Behind the wall, the libraries of one package can change each other; an error in the
 kernel of the system or in `bwrap`; and what a library was allowed to do before the
 run, by an editor or by hand.
 
@@ -685,6 +683,7 @@ in them:
   `lean-toolchain` pins. A `lean-toolchain` that names anything but a release
   of `leanprover/lean4` is refused, and so is a proof library in another Lake
   workspace that pins another one.
+- They open no compiled file of the library, but files that were made from its declarations (T-P6-474, below).
 - They load the library as data (`importModules` with `loadExts := false`): no
   initializer runs, and no macro, elaborator, unexpander, notation or option of
   it is active. A statement is printed with Lean's own notation, and every
@@ -711,6 +710,61 @@ in them:
 - Their report is a file of its own, which opens and closes with a value that
   only this run knows. A line that Lean prints is never part of it. A report
   that is not whole, or has a line that is not known, is a failure.
+
+**How the declarations come to these programs (T-P6-474).** A compiled file of Lean is an
+image of its memory, and a program that opens one follows the pointers in it. The code of a library
+makes its compiled files. So what the report says of a library comes from no program that has opened
+one of them. The program `tsl-carry` (`lean/TsLeanCarry.lean`, where the form of the data is
+described) stands between, started twice by `packages/cli/src/lean/carry.ts`:
+
+1. `verify` holds the bytes of each file against the trace of its build. This protects from damage and
+   from stray changes. It does not protect from the code of the library, which writes the file and its trace.
+2. `tsl-carry give` opens the files, behind the wall, where it finds them and the toolchain and no source. It
+   can write into one pipe, and writes the declarations there as plain data: names, levels, terms and
+   declarations, each of which names only what stands before it.
+3. When no process of it is left, `verify` makes a folder, which nobody could name before. `tsl-carry take` reads the data and writes compiled
+   files of its own into it. It opens no file of the library. An unknown kind, a number that is too
+   large or is not in its shortest form, something missing and something behind the end each end it with a reason, and so do a declaration that
+   comes twice and a module that is missing or that nobody asked for.
+4. The kernel audit and the introspection open these files and ours. The folders of the library are
+   not among those where they look. The kernel checks every declaration in them.
+
+A program that crashes, does not end within 15 minutes, or writes something else, and a library that
+has a module named like one of ours or of Lean's, give a failed audit and no claim: it is never
+taken as "nothing found". A declaration with a name of Lean, of `TsLean` or of the generated library is
+refused. The one exception is a lemma that Lean makes again in each module that needs it, such as
+`TsLean.JsMap.set.eq_1`: it has to be a theorem with the very same statement, and the kernel checks its own proof.
+
+The proofs of this repository go the same way, without the wall, for their code is ours. With
+`--trust-proof-build` and no wall the library goes that way too; its theorems are CONDITIONAL all the same.
+
+*What the data does not have.* Syntax within metadata is only marked. Of what a module says beside its
+declarations four things come over: which constant is a matcher, which type a structure,
+where a declaration stands in its source, and how many entries it has for an extension that the
+audit forbids. The rest is for tactics, the compiler and the printer: the build step says how many extensions
+were left out. None of it was used before either, so a statement is printed as it was: a library with
+`infix:50 " === " => P.Same` has the statement `∀ (n : Nat), P.Same n n` in the report, before and after.
+A term with a hole and quotients of a library's own have no form, and the library is refused.
+
+*What may be wrong in it.* The line of a declaration, its module, and the number of entries of an
+extension are the word of a program that opened the files. No theorem holds because of them: a
+declaration that is not proved is found under whatever module it is said to be in. An attribute such as
+`@[implemented_by]` is found in the source as well; where a macro hides the word, and the count is wrong too, nobody says that the library has
+it. That changes no statement and no proof, since no code of the library runs. A declaration that is
+left out is missing in the report. A module that is left out fails the audit.
+
+*Limits.* A term may be 20,000 deep; the deepest of all that Lean itself ships has 266, in 1,218
+modules, and the deepest of our proofs 162. A name has at most 1,000 parts and a level a depth of at most 1,000, a number in a
+term at most 2^20 bits, and a list of arguments, fields or entries fewer than 2^20 − 1. Together the data has at most 1 GiB: all of Lean's own library has 33 MB.
+
+*What it costs.* For our 47 modules of proofs the two programs take about 1.5 s of processor time, for
+Lean's `Std` (489 modules) about 20 s.
+
+*What is still trusted.* The kernel of Lean and its toolchain; `tsl-carry take`, and the programs
+below; the wall; and `TsLean` and the generated library, which are opened directly, each file held against its trace. That of a project is built by the same
+run, before any code of others. `tsl-carry` is built by Lake like `tsl-oracle`, and held against its trace before it is asked. Code that ran with the rights of the user before
+`verify` began (in an editor, in a build by hand, as a package of `npm`) could have changed each of these, and
+nothing in `verify` can find that out.
 
 **The programs themselves (T-P6-614).** What they have in common is one text
 (`packages/cli/src/lean/judge-library.ts`), about 2,000 lines, which Lean takes

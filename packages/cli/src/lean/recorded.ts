@@ -109,6 +109,7 @@ function tap(inner: LeanToolchain, id: string, dir: string, repo: string, seen: 
         },
       }),
       ...(inner.openWall === undefined ? {} : { openWall: (workspace) => inner.openWall!(workspace) }),
+      ...(inner.carrier === undefined ? {} : { carrier: (repository, options) => inner.carrier!(repository, options) }),
       elaborate(workspace, program) {
         const w = recordedWorkspace(workspace, dir, repo)
         const result = inner.elaborate(workspace, program)

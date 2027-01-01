@@ -13,8 +13,11 @@ import { boundedToolchain, resolveLake } from "../../packages/cli/src/lean/start
  * such a build waits for nobody.
  */
 export async function sharedLean(...targets) {
-  if (!startsNoLean()) await builtIn(REPO, targets, BUILD_MS)
+  if (!startsNoLean()) await builtIn(REPO, targets.flatMap(withCarrier), BUILD_MS)
 }
+
+/** Who judges a library reads it with this program too (T-P6-474). */
+const withCarrier = (target) => (target === "TsLeanJudge" ? [target, "tsl-carry"] : [target])
 
 /**
  * The same, only when somebody builds there at this moment: for the files whose rows ask Lean only when no answer is kept (`lean-probe.ts`).

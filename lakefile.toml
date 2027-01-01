@@ -43,3 +43,16 @@ srcDir = "lean"
 name = "tsl-oracle"
 srcDir = "lean"
 root = "TsLeanCorpus.Oracle"
+
+# Brings the declarations of a proof library to the judge as plain data, so that the judge opens none of its compiled files (T-P6-474).
+[[lean_lib]]
+name = "TsLeanCarry"
+srcDir = "lean"
+
+[[lean_exe]]
+name = "tsl-carry"
+srcDir = "lean"
+root = "TsLeanCarry"
+# Lean itself is taken from the libraries of the toolchain, which `carry.ts` names when it starts the program. With a copy of it in the program
+# this had 122 MB, and each run holds all of its bytes against the trace.
+moreLinkArgs = ["-lleanshared", "-lleanshared_1", "-lleanshared_2", "-lInit_shared"]

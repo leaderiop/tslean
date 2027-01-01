@@ -5,9 +5,10 @@
  * holds what each may load. */
 export { resolveLake, toolchainHint, LeanToolchainMissing } from "./discovery.ts"
 export type { LakeBinary } from "./discovery.ts"
+export { NotCarried } from "./carry.ts"
 export { processToolchain, LeanToolchainError, LeanToolchainTimeout } from "./toolchain.ts"
 export type { NoWall, Wall } from "./wall.ts"
-export type { InspectOptions } from "./adapter.ts"
+export type { InspectOptions, Theirs } from "./adapter.ts"
 export type { LeanToolchain, LeanStarter, LeanProgram, LeanRun, LeanInspection, LeanLibrary, LeanDiagnostic } from "./toolchain.ts"
 export { parseLeanDiagnostics } from "./diagnostics.ts"
 export { toolchainVersion, checkToolchainVersion, checkToolchainVersionAsync, isRelease, LeanToolchainMismatch } from "./version.ts"

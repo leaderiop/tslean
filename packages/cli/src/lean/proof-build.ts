@@ -28,6 +28,10 @@ export interface ProofBuild {
   readonly reads: readonly string[]
   /** Where Lean looks for the compiled modules of the packages. */
   readonly folders: readonly string[]
+  /** The folders of those with the modules of ours. */
+  readonly ownFolders: readonly string[]
+  /** The modules of the proof library and of the packages that are not ours, with these packages: what no program opens that is believed (`carry.ts`). */
+  readonly theirs: { readonly modules: readonly string[]; readonly packages: readonly string[] }
 }
 
 const SETTINGS = ["lakefile.toml", "lean-toolchain", "lake-manifest.json"]
@@ -149,5 +153,11 @@ export function proofBuild(workspace: string, { proofs, repository, generated, r
       }),
     ]).filter(exists),
     folders: packages.map(({ dir }) => join(dir, BUILT)),
+    ownFolders: packages.filter(({ dir }) => mine.has(dir)).map(({ dir }) => join(dir, BUILT)),
+    theirs: {
+      // Our own proofs are such a library too, in a package of ours.
+      modules: [...needed].filter(([module, of]) => !mine.has(of.dir) || (root !== null && holds(proofs, module))).map(([module]) => module).sort(),
+      packages: packages.filter(({ dir }) => !mine.has(dir) || dir === own).map(({ dir }) => dir),
+    },
   }
 }
