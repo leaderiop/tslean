@@ -179,7 +179,10 @@ const SHOWN_ON: ReadonlySet<string> = new Set(["x64"])
  *
  * `--die-with-parent` of `bwrap` is not enough: it is a signal that the kernel forgets when a program starts with another AppArmor profile, and
  * the profile for `bwrap` of Ubuntu 26.04 gives each program behind a wall another one. Everywhere it comes too late when `bwrap` is killed
- * while it makes the wall. What `bwrap` tells of itself goes to 3, and `ready` to 7. 4 reads the same pipe: without a reader `bwrap` would be stopped, and its child wait for good. */
+ * while it makes the wall.
+ *
+ * What `bwrap` tells of itself goes to 3, and `ready` to 7. 4 reads the same pipe: when the call dies just then and nobody reads there, the system
+ * stops `bwrap`, and its child, in which nothing foreign runs, waits for good. That was seen once, and no test fails without the 4. */
 const HOLD = "echo ready >&7; exec 4<&- 7>&-; while read -r _; do :; done"
 /** What becomes `bwrap` in the outer namespace has the pipe no more, so nothing behind the wall can keep it open. */
 const INSIDE = 'exec 4<&- 5>&- 6<&-; exec "$@"'
