@@ -18,6 +18,9 @@ touches:
   - "packages/cli/test/order-of-assumed-keys.test.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-798.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
