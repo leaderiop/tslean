@@ -123,6 +123,7 @@ const USED: Readonly<Record<string, readonly [line: string, asked: string, claim
   "a parameter that asserts a condition": [`export const f = (p: (c: boolean) => asserts c, c: boolean): number => { p(c); return 1 }`, "p", "asserts c"],
   "a parameter that asserts a type": [`export const f = (p: (x: T) => asserts x is A, x: T): number => { p(x); return x.n }`, "p", "asserts x is A"],
   "a function that Effect is given": [`export const f = (p: (x: T) => x is A): Effect.Effect<(x: T) => x is A> => Effect.succeed(p)`, "p", "x is A"],
+  "a function that Effect is given by another name of its function": [`import { succeed as given } from "effect/Effect"\nexport const f = (p: (x: T) => x is A): Effect.Effect<(x: T) => x is A> => given(p)`, "p", "x is A"],
   "one in a literal that goes to a parameter": [`export const f = (g: (o: { readonly is: (x: T) => x is A }) => number, p: (x: T) => x is A): number => g({ is: p })`, "p", "x is A"],
   "one by a short name": [`export const f = (g: (o: { readonly is: (x: T) => x is A }) => number, is: (x: T) => x is A): number => g({ is })`, "is", "x is A"],
   "one in a list that goes to a parameter": [`export const f = (g: (o: readonly ((x: T) => x is A)[]) => number, p: (x: T) => x is A): number => g([p, isA])`, "p", "x is A"],
@@ -217,7 +218,6 @@ const REFUSED: Readonly<Record<string, readonly [line: string, code: string, nee
   "`Reflect.apply`": [`export const f = (g: (o: number) => number): unknown => Reflect.apply(g, undefined, [1])`, "TSL-E313", "the list is looked into"],
   "a function with a type parameter of its own": [`export const f = (g: (h: <X>(x: X) => X) => number, h: <X>(x: X) => X): number => g(h)`, "TSL-E111", "none: what the caller gives such a function is no part of it"],
   "the callee in parentheses": [`export const f = (x: T): number => ((isA)(x) ? 1 : 0)`, "TSL-E213", "none: the parentheses are taken away"],
-  "a function of Effect by a name of this file": [`export const f = (n: number): unknown => mapped(succeed(n), () => 1)`, "TSL-E401", "none: the name is followed to Effect"],
   "a tagged template": [`export const f = (tag: (t: TemplateStringsArray, n: number) => number): number => tag\`\${1}\``, "TSL-E104", "the values are looked into"],
   "the handler of a proxy": [`export const f = (g: () => number): { readonly n: number } => new Proxy({ n: 1 }, { get: g })`, "TSL-E310", "a function in an object that the library is given is one that the library gives what it has"],
   "a function that `JSON.stringify` calls": [`export const f = (g: () => number): string => JSON.stringify({ toJSON: g })`, "TSL-E305", "as the handler of a proxy"],
@@ -361,7 +361,7 @@ beforeAll(async () => {
   // A program of its own: one that uses `Proxy` keeps no constant (T-P6-497).
   const apart = join(root, "apart")
   mkdirSync(apart)
-  const PACKAGES = `import { ask, Box, isText, take } from "pk"\nimport { shipped } from "ps"\nimport { map as mapped, succeed } from "effect/Effect"\nexport { ask, Box, isText, mapped, shipped, succeed, take }\n`
+  const PACKAGES = `import { ask, Box, isText, take } from "pk"\nimport { shipped } from "ps"\nexport { ask, Box, isText, shipped, take }\n`
   Object.values(GIVEN).forEach(([line], i) => files.set(`g${i}.ts`, `${EFFECT}${U}${line}\n`))
   Object.values(REFUSED).forEach(([line], i) => writeFileSync(join(apart, `r${i}.ts`), `${PACKAGES}${U}${line}\nexport const free = (n: number): number => n\n`))
   Object.values(HANDED).forEach((line, i) => files.set(`h${i}.ts`, `${U}${LIE}${line}\n`))
