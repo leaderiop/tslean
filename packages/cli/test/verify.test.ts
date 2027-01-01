@@ -424,7 +424,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       expect(got.boundaries).toEqual([["fidelity-refuted"], []])
       expect(got).toMatchObject({ report: { verdict: "fail" }, codes: [1, 1] })
       expect(got.node(f)).toEqual({ compared: "refuted", by: null, reason: 'ok/ok on [{"int":"3"}] (ts-lean drt --only it)' })
-      expect(got.text(false)).toContain("TsLeanProofs.Probe.f_ok: PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in f · rests on")
+      expect(got.text(false)).toContain("TsLeanProofs.Probe.f_ok: PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in f · under 1 premise: `0 < 1` · rests on")
       expect(got.text(false)).not.toContain("g_sorry: UNPROVEN OF")
       for (const gate of [false, true]) {
         expect(got.text(gate)).toContain(`verify: REFUTED BY NODE: ${f}: ok/ok on [{"int":"3"}] (ts-lean drt --only it); theorems that rest on it: TsLeanProofs.Probe.f_ok\n`)
