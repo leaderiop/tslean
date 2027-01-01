@@ -20,7 +20,7 @@ describe("the constructor of a derived class that writes none", () => {
     expect(rows).toEqual({
       Range: "extracted", Named: "extracted", Again: "extracted", Checked: "extracted", Counted: "extracted", Steps: "extracted", Fixed: "extracted", Wide: "extracted", Shadowed: "extracted", Taking: "extracted", OfTaking: "extracted",
       Under: "refused TSL-E121", Over: "refused TSL-E217", Calls: "refused TSL-E121", Tall: "refused TSL-E121", Later: "refused TSL-E121",
-      Default: "refused TSL-E230", OfDefault: "refused TSL-E121", Pattern: "refused TSL-E230", OfPattern: "refused TSL-E121", Pair: "refused TSL-E230", OfPair: "refused TSL-E230",
+      Default: "extracted", OfDefault: "refused TSL-E121", Pattern: "extracted", OfPattern: "refused TSL-E121", Pair: "refused TSL-E230", OfPair: "refused TSL-E230",
     })
     for (const name of ["Open", "Bare", "Below"]) expect(outcomes.find((o) => o.decl.endsWith(`#${name}`))?.status, name).toBe("extracted")
     const said = program.diagnostics.map((d) => d.message).join("\n")

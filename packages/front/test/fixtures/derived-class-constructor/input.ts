@@ -92,7 +92,7 @@ export class Open extends Range { readonly x!: number }
 /** Nor does anything give `y` a value, and the class below cannot do it. */
 export class Bare { readonly y!: number }
 export class Below extends Bare { readonly z = 1 }
-/** Refused with the base: the constructor of the base takes a default, a pattern, a tuple as its rest. */
+/** The derived class is refused: the constructor of its base takes a default, a pattern, a tuple as its rest. Of the bases only the last is refused. */
 export class Default {
   readonly n: number
   constructor(from: number = 3) { this.n = from }

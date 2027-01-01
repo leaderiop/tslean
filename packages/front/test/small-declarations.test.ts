@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-325: five declarations that were refused although they do no harm, and beside each the neighbour that has to stay refused. The values of Node are
  * compared in packages/translate/test/small-declarations.test.ts, and the names of files in packages/translate/test/layout-problems.test.ts. */
@@ -25,7 +26,7 @@ afterAll(() => {
 const ofText = async (text: string) => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-small-"))
   made.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", target: "es2022", types: [], allowImportingTsExtensions: true }, files: ["a.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", target: "es2022", types: [], allowImportingTsExtensions: true }, files: ["a.ts"] }))
   writeFileSync(join(dir, "a.ts"), text)
   const { outcomes, program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   return { module: program.modules[0], messages: program.diagnostics.map((d) => d.message), codes: Object.fromEntries(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.status === "refused" ? o.codes.join(",") : o.status])) }
