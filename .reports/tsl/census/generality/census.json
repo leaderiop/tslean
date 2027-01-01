@@ -459,6 +459,7 @@
               "cases": 178,
               "returned": 0,
               "same": 22,
+              "inexact": 48,
               "left": {
                 "not looked at, after the first 200 different or 10,000 calls": 210
               }
@@ -3613,7 +3614,8 @@
             "own": {
               "cases": 0,
               "returned": 0,
-              "same": 8
+              "same": 8,
+              "inexact": 8
             },
             "answers": 38,
             "outside": {
