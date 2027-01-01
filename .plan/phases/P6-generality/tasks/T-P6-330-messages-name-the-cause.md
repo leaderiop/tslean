@@ -168,6 +168,9 @@ touches:
   - "packages/translate/test/recorded/b06794294fbdb00f3b126074354c658984fdcaf41c84c9aea1231cec65e83931.json.gz"
   - "packages/translate/test/recorded/f3ccc5088e9d91d39d84849f8699f499f37843ed7d504cbfbc3f07a304eace5d.json.gz"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/array-like-by-name.test.ts"
+  - "packages/front/test/external-and-callback-mutation.test.ts"
+  - "packages/front/test/record-class-argument-unobservable.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -245,3 +248,6 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ### 2027-01-01T05:34Z · obj-O1-rev-430 · touches + the list of the panic sweep
 - The read that lists the types of key in TSL-E104 only writes a message; the sweep names it in `BARE` and `SWEEP`. Found by the gate of landing place 1.
+
+### 2027-01-01T05:38Z · obj-O1-rev-430 · touches + three older tests
+- Three older tests still asked for words that the messages no longer have: an external that nothing speaks for, a `get` in an object literal, and a task id in a negative row. Two were found by the gate of landing place 1, one by a search.
