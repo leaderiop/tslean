@@ -3,7 +3,7 @@ id: T-P6-511
 title: "A list that a constant hands to a library function comes back in qadi: `hydrationDropReasons` and `isHydrationDropReason`, by a change of the program or by a statement about the function"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T02:20Z
 size: S
@@ -104,3 +104,10 @@ Neither form of way 1 was tried on qadi. That file alone, with Effect beside it,
 - **Recordings:** `record-tsir --check` on c526366d1 named the two of this task and the one of T-P6-802, `schema-tagged-struct`, which the landing place has. The two are made again, with the same bytes as before the move. The check was not run again after that.
 - **Base:** 2f8ec9b17, the head of T-P6-802. This task lands after it. The six patches are the ones of 36a5f1b1e, which a472f874521f06b62 read.
 - **Not run by me:** the whole suites, `pnpm check`. The gate's run counts (PROTOCOL §9.2).
+
+### 2027-01-01T07:27Z · obj-O9 · review → done (code head d52f0c06d)
+- **Read:** the whole change on 36a5f1b1e. The six patches of 785a5c41b..d52f0c06d are the same by `range-diff`; 2f9e5d0ca adds the handoff only.
+- **The fault that my first reading did not find:** the first head, 61a22eecc, ended the extraction of the whole program with a `TypeError` where a default export without a name is handed on: `export default { … }`, `export default [1, 2]` or a class without a name, in a module whose value goes to a library. The sentence about the copy asked for a name that is not there. obj-O1-rev-430 found it. Repaired in d6c0f551c; 4ad3e65b7 repairs the same of a checker that gives no answer.
+- **Own checks on 2f9e5d0ca:** 18 programs that hand on a default export, a pattern, an enum, a class, a member of a namespace or a `let`, each beside Node but the enum, which Node does not run as it stands: every extraction ends, no value that the program changes later is accepted, and the message names a copy only where the constant has a name.
+- **Not run by me:** the test files and mutants of the handoff (1,991 tests on 3747c2ce5, the same commits two steps lower), the whole suites, `pnpm check`. The gate of the landing runs the suites (PROTOCOL §9.2).
+- **Open:** the mutant "any kind of name" lives; the handoff says why, and no program of mine tells it apart. Safe copies that stay refused are listed in the first handoff.
