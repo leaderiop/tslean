@@ -9,6 +9,7 @@ import { ANSWER_MAX_MS, FULL_WEIGHT, readLowWeight } from "../scripts/lib/check-
 import setupStandBack, { limitFor } from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
+import { requireOwnQueue } from "./support/own-queue.ts"
 import { useCompileCache } from "./support/compile-cache.ts"
 import { outputOf, runCommand } from "./support/run-command.mjs"
 import { useUserSystemd } from "./support/user-systemd.ts"
@@ -27,6 +28,7 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), "tsl-memory-test-"))
   // Also for the runs that this process starts itself: with a queue of its own a run is in `TEST_SLICE`, never in the slice of the real ones.
   process.env.TSL_SLOT_DIR = path.join(dir, "slots")
+  requireOwnQueue(process.env.TSL_SLOT_DIR, dir)
 })
 afterEach(async () => {
   for (const child of children.splice(0)) {

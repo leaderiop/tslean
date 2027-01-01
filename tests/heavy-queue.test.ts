@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { acquireSlot, capTestWorkers, heldAdmission, LOW_YIELD_MS, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, mustGiveWay, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testFilesAtATime, testWorkers } from "../scripts/lib/check-slots.mjs"
 import { begunOf, STOP } from "../scripts/lib/run-marks.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { requireOwnQueue } from "./support/own-queue.ts"
 import { outputOf, runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
@@ -24,6 +25,7 @@ const children: ChildProcess[] = []
 beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), "tsl-heavy-test-"))
   slots = path.join(dir, "slots")
+  requireOwnQueue(slots, dir)
 })
 afterEach(async () => {
   for (const child of children.splice(0)) {
@@ -813,6 +815,11 @@ describe("the memory guard (T-P6-157)", () => {
       await exited(child)
       go("live")
     }, 60_000)
+    it("a full check that starts with its memory short says so in a line of its own, with the amount; no other start does (T-P6-799)", () => {
+      const line = (free: number, kind = "full") => heavy(["--kind", kind, "--", "true"], { ...machine(free), TSL_HEAVY_MEMORY_WAIT_MS: "60" }).stderr.split("\n").filter((said) => said.includes("MEMORY SHORT"))
+      expect(line(full - 1)).toEqual([`heavy: MEMORY SHORT: this full check starts all the same after its longest wait, with ${full - 1}.0 GiB of memory available, below ${full}.0 GiB`])
+      expect([line(full), line(1, "suite")]).toEqual([[], []])
+    })
     it("starts after the longest wait, and prints what it lacked", () => {
       const waited = heavy(["--kind", "suite", "--", "true"], { ...machine(1), TSL_HEAVY_MEMORY_WAIT_MS: "60" })
       expect([waited.status, waited.stderr]).toEqual([0, expect.stringMatching(/ was idle over the last \d+ s, 1\.0 GiB of memory available, below \d+\.0 GiB after a wait of 0\.001 min\), load /)])

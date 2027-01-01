@@ -273,7 +273,7 @@ export const keptReadings = (dir, windowMs, now = Date.now()) =>
  * GiB of memory a run needs to start (T-P6-157): the peak of a run of its kind and room for the run beside it to grow.
  * Measurements: scripts/check-steps/README.md.
  */
-export const START_MEMORY = { full: 24, suite: 16 }
+export const START_MEMORY = { full: 26, suite: 16 }
 /** GiB that each live suite adds to that for the next suite: the peak of a package suite, which it may still have before it. */
 export const MEMORY_PER_LIVE_SUITE = 4.2
 /** GiB that a suite with eight test files at a time may take: cli took 12.6 at most in a landing of 2026-12-30, front 8.0, translate 6.5, drt 5.5 (T-P6-703). */
@@ -799,7 +799,7 @@ export class SlotTimeoutError extends Error {}
  * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one, or for one whose owner record has `mayTake` what that is above the GiB that `memoryOf` its process group holds, and for each note beside the slots the same) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
  * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
  * nothing else held it back; a reading that cannot be taken holds nothing back. `slot.measure` is what the guard read; the owner
- * record keeps it as `measure`.
+ * record keeps it as `measure`. `slot.short` is what was lacking when the run started without its memory, else null.
  * Without `minIdle` and `maxLoad` the memory alone decides, and no start is waited for: so a landing starts (T-P6-703).
  * With `low: true` the run stands back (T-P6-447, `mayStart`): it holds none of the places that the others wait for, with a kind or without.
  * With `prepares: true` too it goes before the others that stand back (T-P6-794).
@@ -884,6 +884,7 @@ export async function acquireSlot(opts = {}) {
   let shortMs = 0 // how long memory alone has held this run back, added up over interruptions
   let shortAt = null // the time of the last poll, if memory alone held the run back then
   let measure = null
+  let short = null // what was lacking when the run starts without its memory
   /** Why this queued run may not start now, or null when it is next and the guard allows it. */
   const heldBack = () => {
     const cpu = meter === null ? null : meter() // also while others are ahead: the window is full when the turn comes
@@ -922,13 +923,15 @@ export async function acquireSlot(opts = {}) {
     if (Math.abs(Date.now() - lastStart(live)) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
     const ofProcessor = processor === null ? [] : [processor]
     measure = [...ofProcessor, ...memoryReadings.map(({ reading }) => reading)].join(", ") || "nothing could be read"
-    const short = memoryReadings.filter(({ lack }) => lack !== "")
-    if (short.length === 0) return null
+    const lacking = memoryReadings.filter(({ lack }) => lack !== "")
+    short = null
+    if (lacking.length === 0) return null
     shortAt = performance.now()
     if (shortBefore !== null) shortMs += shortAt - shortBefore
     const minutes = `${memoryWaitMs / 60_000} min`
-    if (shortMs < memoryWaitMs) return `${NEXT}${short.map(({ reading, lack }) => reading + lack).join(" and ")} (it waits ${minutes} for that at most)`
+    if (shortMs < memoryWaitMs) return `${NEXT}${lacking.map(({ reading, lack }) => reading + lack).join(" and ")} (it waits ${minutes} for that at most)`
     measure = `${[...ofProcessor, ...memoryReadings.map(({ reading, lack }) => reading + lack)].join(", ")} after a wait of ${minutes}`
+    short = lacking.map(({ reading, lack }) => reading + lack).join(" and ")
     return null
   }
   /** Writes why this run waits into its ticket, for `--status`; only a run that is next has a reason of its own. */
@@ -947,7 +950,7 @@ export async function acquireSlot(opts = {}) {
       if (reason !== null) return explain(reason)
       writeOwner(mine, { admittedAt: Date.now(), measure, waitsFor: null })
       const slot = take(`slot-${sort}${kind}-`, slots + (opts.generator === true ? 1 : 0))
-      return slot === null ? { reason: "its slot names are taken" } : { slot: { ...slot, measure } }
+      return slot === null ? { reason: "its slot names are taken" } : { slot: { ...slot, measure, short } }
     } finally {
       gate.release()
     }

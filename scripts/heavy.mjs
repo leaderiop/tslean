@@ -449,6 +449,8 @@ async function queueAndRun(again) {
   const workers = capTestWorkers(env, kind, undefined, wide && train)
   console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 
+  if (kind === "full" && slot.short !== null) console.error(`heavy: MEMORY SHORT: this full check starts all the same after its longest wait, with ${slot.short}`)
+
   const limit = Math.min(knob("TSL_HEAVY_MEMORY_LIMIT", MEMORY_LIMITS[kind]), machineMemory())
   env[LIVE_DIR] = live
   delete env.INVOCATION_ID // of the unit this runs in: no part of a run

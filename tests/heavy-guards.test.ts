@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { acquireSlot, arrange, defaultSlotDir, ANSWER_MAX_MS, describeQueue, FULL_BOUND_MS, idleMeter, idleShare, keepReading, keptReadings, lastAnswer, LOW_YIELD_MS, lowerUntil, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, noteBeside, QUICK_MEMORY, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { requireOwnQueue } from "./support/own-queue.ts"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
@@ -16,6 +17,7 @@ let slots: string
 beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), "tsl-heavy-guards-"))
   slots = path.join(dir, "slots")
+  requireOwnQueue(slots, dir)
   vi.stubEnv("PATH", pathWithFixedStartTimes(dir))
 })
 afterEach(() => {
@@ -53,6 +55,23 @@ const heldBackBy = async (expected: RegExp, begin: (stoppable: <A>(read: () => A
   seen = true
   await expect(started).rejects.toThrow(end)
 }
+
+describe("the tests of the queue", () => {
+  it("run only in a queue of their own, never in that of the real runs (T-P6-799)", () => {
+    const home = path.join(os.userInfo().homedir, ".local/state/tsl-check-slots")
+    const shared = (slotsOf: string, dirOf = dir) => () => requireOwnQueue(slotsOf, dirOf)
+    expect(shared(home, path.dirname(home))).toThrow("is the queue of the real runs")
+    expect(shared(path.join(home, "gate"), home)).toThrow("is the queue of the real runs")
+    symlinkSync(path.dirname(home), path.join(dir, "state"))
+    expect(shared(path.join(dir, "state", "tsl-check-slots"))).toThrow("is the queue of the real runs")
+    vi.stubEnv("XDG_STATE_HOME", dir)
+    expect(shared(path.join(dir, "tsl-check-slots"))).toThrow("is the queue of the real runs")
+    mkdirSync(path.join(dir, "used"))
+    expect(shared(path.join(dir, "used"))).toThrow("is there already")
+    expect(shared(path.join(os.tmpdir(), "slots"), os.tmpdir())).toThrow("is not in a temporary folder of this test")
+    expect(shared(slots)).not.toThrow()
+  })
+})
 
 describe("which run is next", () => {
   type Run = { kind: string; train?: boolean; token: string }
