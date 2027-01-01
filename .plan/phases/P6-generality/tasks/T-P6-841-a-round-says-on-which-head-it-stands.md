@@ -3,22 +3,24 @@ id: T-P6-841
 title: "A round that stands on the other place's round says on which head"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2027-01-01T16:48Z
 size: S
 priority: critical-path
 depends_on: [T-P6-832, T-P6-833]
 human_gate: null
 touches:
-  - "scripts/gate.mjs"
-  - "scripts/gate-together.mjs"
   - "scripts/check-plan.mjs"
-  - "scripts/plan-checks.mjs"
+  - "scripts/gate.mjs"
+  - "scripts/lib/gate-places.mjs"
   - "scripts/lib/gate-rules.mjs"
+  - "scripts/lib/gate-words.mjs"
+  - "scripts/plan-checks.mjs"
   - "tests/check-plan.test.ts"
+  - "tests/ci-scope.test.ts"
   - "tests/gate-stages.test.ts"
-  - "tests/gate-together.test.ts"
+  - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
 evidence: []
