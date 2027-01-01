@@ -171,9 +171,9 @@ describe("a round on the head of the other landing place (T-P6-841)", { timeout:
     git(work, "rebase", "-q", "tsl/together-2")
     const recordsOf = (root: string) => path.join(git(root, "rev-parse", "--absolute-git-dir"), "tsl-gate")
     mkdirSync(recordsOf(other), { recursive: true })
-    const note = (values: object) => writeFileSync(path.join(recordsOf(other), "round.json"), JSON.stringify({ tasks: ["T-P0-07"], commit: base, ok: null, pid: process.pid, started: processStart(process.pid), since: 1, ...values }))
+    const note = (values: object, root = other) => writeFileSync(path.join(recordsOf(root), "round.json"), JSON.stringify({ tasks: ["T-P0-07"], commit: base, ok: null, pid: process.pid, started: processStart(process.pid), since: 1, ...values }))
     const read = (name: string) => JSON.parse(readFileSync(path.join(recordsOf(work), `${name}.json`), "utf8"))
-    return { ...made, other, base, note, read, above: (commit: string) => gate("--task", "T-P0-01", "--above", commit) }
+    return { ...made, other, base, recordsOf, note, read, above: (commit: string) => gate("--task", "T-P0-01", "--above", commit) }
   }
 
   it("the touches count from that commit, every other check judges the whole change, and the round says what came out of it", () => {
@@ -188,7 +188,7 @@ describe("a round on the head of the other landing place (T-P6-841)", { timeout:
   })
 
   it("a round that is green and has ended is a base; a red one, one that was broken off, one on another commit and a worktree that is no place are none", () => {
-    const { dir, other, work, base, note, above, ran, read } = standing()
+    const { dir, other, work, base, recordsOf, note, above, ran, read } = standing()
     const no = { status: 3, out: expect.stringContaining("no other landing place judges it now or has found it green, and it is not on main") }
     for (const values of [{ ok: false }, { started: "another process" }, { commit: git(work, "rev-parse", "main") }]) {
       note(values)
@@ -198,7 +198,11 @@ describe("a round on the head of the other landing place (T-P6-841)", { timeout:
     git(other, "branch", "-m", "tsl/T-P0-07-x")
     expect(above(base), "the worktree of an author").toMatchObject(no)
     git(other, "branch", "-m", "tsl/together-2")
-    expect(above(git(work, "rev-parse", "HEAD")), "a commit of its own, which would hide what it changes").toMatchObject(no)
+    const own = git(work, "rev-parse", "HEAD")
+    expect(above(own), "a commit of its own, which would hide what it changes").toMatchObject(no)
+    mkdirSync(recordsOf(work), { recursive: true })
+    note({ commit: own, ok: true }, work)
+    expect(above(own), "and its own round was green there").toMatchObject(no)
     expect(above("no-commit")).toMatchObject({ status: 3, out: expect.stringContaining("there is no such commit") })
     const beside = git(other, "commit-tree", "-p", base, "-m", "beside", "HEAD^{tree}")
     note({ commit: beside })

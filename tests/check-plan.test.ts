@@ -1972,6 +1972,19 @@ describe("D-19 (T-TRK-42): --touches-diff <id> against the task file on main", (
     for (const wrong of [["T-TRK-01", "--above"], ["--above", "base1"], ["T-TRK-01", "--above", "--write"], ["T-TRK-01", "--above", "base1", "T-TRK-02"]]) expect(run(...wrong), wrong.join(" ")).toBe(1)
   })
 
+  it("what the other round changed in vitest.config.ts does not count against this one: also the list of tests is compared from the commit of `--above` (T-P6-841)", () => {
+    const more = "\nexport const more = 2"
+    const { root, git } = setup(["src/a.ts"], ["src/a.ts"], ["vitest.config.ts"], {
+      "diff --name-only --no-renames base1...HEAD": "vitest.config.ts\n",
+      "merge-base base1 HEAD": "base1\n",
+      "show abc123:vitest.config.ts": configWith(["a.test.ts"]),
+      "show base1:vitest.config.ts": configWith(["a.test.ts"], more),
+      "show HEAD:vitest.config.ts": configWith(["a.test.ts", "b.test.ts"], more),
+    })
+    expect(touchesDiff("T-TRK-01", { root, git, above: "base1" })).toMatchObject({ code: 0, outside: [] })
+    expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 1, outside: ["vitest.config.ts"] })
+  })
+
   it("ignores a branch-side touches edit: only the task file on main counts", () => {
     const { root, git, calls } = setup(["src/a.ts", "src/b.ts"], ["src/a.ts"], ["src/a.ts", "src/b.ts"])
     expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 1, outside: ["src/b.ts"] })
