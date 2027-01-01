@@ -428,7 +428,8 @@ theorem smallResult_def {ε : Type} (e : ${signatureOf(text, "smallResult").matc
     expect(constants.map((line) => line.match(/^opaque ext_es_\w+?_(from|findLastIndex|flatMap|flat)_/)?.[1]).sort()).toEqual(["findLastIndex", "flat", "flatMap", "from"])
     for (const line of constants) {
       expect(line.length).toBeLessThan(1400)
-      expect(line).toMatch(/\{α0(?: α1)* : Type\}/)
+      // A pair of two such types is a structure, which has a variable of its own (T-P6-450).
+      expect(line).toMatch(/\{α0(?: α1)?(?: α2)? : Type\}/)
       expect(line).toMatch(/"(?:Tuple|Function)-[0-9a-f]{64}"/)
     }
   })

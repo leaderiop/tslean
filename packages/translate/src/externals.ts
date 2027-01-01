@@ -100,8 +100,8 @@ function generalisedType(type: TsirType, vars: Map<string, string>, decls: TypeD
   // A type that is written once (T-P6-382) is a variable, as a type of the program is: its name is in `Shapes.lean`, which this file does not
   // import. What the variable hides of it is in `fixed` (`typeSays`).
   if (sharedTypeName(type) !== undefined) return variableOf()
-  // So is a tuple that is a structure (T-P6-450), which may repeat no part. The comment keeps what a product would show here: a `null`, or a member's own type.
-  if (type.k === "tuple" && isStructure(type, decls)) return `${variableOf()}${fixedMark(productOf(type.elems, new Map(), decls))}`
+  // So is a tuple that is a structure (T-P6-450), which may repeat no part. The comment is the digest of the product that would stand here, with its `null`s and its members' types.
+  if (type.k === "tuple" && isStructure(type, decls)) return `${variableOf()}${fixedMark(`Tuple-${digestOf(productOf(type.elems, new Map(), decls))}`)}`
   switch (type.k) {
     case "lit":
       return typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool"
@@ -125,6 +125,8 @@ function generalisedType(type: TsirType, vars: Map<string, string>, decls: TypeD
       return variableOf()
   }
 }
+
+const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex")
 
 const productOf = (members: readonly TsirType[], vars: Map<string, string>, decls: TypeDecls): string => `(${members.map((e) => generalisedType(e, vars, decls)).join(" × ")})`
 
@@ -151,7 +153,7 @@ export function externalSignature(
   const named = vars.size
   const resultText = `TsLean.JsResult ε ${generalisedType(result, vars, decls)}${fixedMark(fixed.result)}`
   const signature = `${params.join(" ")} : ${resultText}`.trim()
-  const hash = createHash("sha256").update(signature).digest("hex").slice(0, 8)
+  const hash = digestOf(signature).slice(0, 8)
   const stem = id.replace(/^x:/, "").replaceAll(/[^a-zA-Z0-9_]/g, "_")
   const name = `ext_${stem}_${hash}`
   const binders = ["{ε : Type}", ...(vars.size === 0 ? [] : [`{${[...vars.values()].join(" ")} : Type}`])]
