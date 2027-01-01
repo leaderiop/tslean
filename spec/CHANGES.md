@@ -9,6 +9,8 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.652 | 2027-01-01 | [CCR-EL-829](changes/CCR-EL-829.md) | T-P6-812 | components/007-ownership-tier1 | |
+| 1.651 | 2027-01-01 | [CCR-EL-826](changes/CCR-EL-826.md) | T-P6-811 | components/007-ownership-tier1 | |
 | 1.650 | 2027-01-01 | [CCR-EL-814](changes/CCR-EL-814.md) | T-P6-804 | components/001-effect-adapter-matrix, components/005-tsir-v0, components/011-effect-adapter, components/013-tsl-report, behaviors/007-p5-library-adapters | |
 | 1.649 | 2027-01-01 | [CCR-EL-808](changes/CCR-EL-808.md) | T-P6-511 | components/007-ownership-tier1 | |
 | 1.648 | 2027-01-01 | [CCR-EL-818](changes/CCR-EL-818.md) | T-P6-806 | components/011-effect-adapter | |
