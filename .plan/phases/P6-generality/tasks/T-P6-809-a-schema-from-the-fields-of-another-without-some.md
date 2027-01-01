@@ -1,0 +1,58 @@
+---
+id: T-P6-809
+title: "A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401"
+phase: P6
+lane: front
+status: claimed
+owner: obj-O1-rev-430
+claimed_at: 2027-01-01T06:04Z
+size: S
+priority: critical-path
+depends_on: [T-P6-806]
+human_gate: null
+touches:
+  - "packages/front/src/adapters/effect-types.ts"
+  - "packages/front/src/adapters/effect-schema.ts"
+  - "packages/front/test/schema-load.test.ts"
+  - "packages/front/test/fixtures/schema-load/**"
+  - "fixtures/provenance/*schema-load*"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/CHANGES.md"
+  - "spec/changes/CCR-EL-821.md"
+  - ".plan/reports/P6-open-task-uses/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: CCR-EL-821
+---
+
+# T-P6-809 — A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401
+
+> **Filed 2027-01-01 under PROTOCOL §16** (O1) by obj-O1-rev-430, on the order of the coordinator: qadi gets its schema constants back that T-P6-802 refuses. No open task in P6 to P15 has the form.
+
+## Goal
+A constant that takes the fields of a schema, leaves some out or keeps some, and makes a schema of the rest is schema wiring (`typeOnly`).
+
+## Why
+```ts
+const Wire = Schema.TaggedStruct("Allow", { subjectId: Schema.String, at: Schema.Number })
+export const Shown = Wire.mapFields((fields) => ({ ...Struct.omit(fields, ["subjectId"]), note: Schema.String }))
+```
+Node makes the schema with the fields `_tag`, `at` and `note`. The front says TSL-E401, `Struct.omit is not a row`. The refusal is wrong: `{ ...fields, note }`, `Struct.omit(Wire.fields, …)` and `Wire.mapFields(Struct.omit([…]))` are accepted today. The one difference is that `fields` is a name of the program, and a name is not handed to a function of Effect, which might run what it holds. `Struct.omit` and `Struct.pick` run nothing but the getters that `{ ...fields }` runs too.
+
+In qadi five declarations hang on it, measured over the sources of core, http, react and audit: `AllowEntry` and `DenyEntry`, and by them `DehydratedEntryWire`, `DehydratedDecisionsWire` and `Envelope`. No project in `fixtures/generality` imports `effect`, so the count there is 0.
+
+## Instructions
+1. The first argument of `Struct.omit` and `Struct.pick` is judged as the operand of a spread is.
+2. A getter, one that the type hides, and a value that goes on to a function that may run it keep their code.
+
+## Acceptance criteria
+- [ ] The program above and its neighbour with `Struct.pick` are `typeOnly`, and Node makes both; red before the change
+- [ ] The same forms with a getter in the object, shown or hidden by the type, throw in Node and have a code
+- [ ] The five declarations of qadi are `typeOnly`, and no other outcome of the four packages changes
+- [ ] `npx vitest run packages/front/test/schema-load.test.ts` → exit 0
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
