@@ -3,9 +3,9 @@ id: T-P6-796
 title: "A recursion that is given to a function of the program whose own `try` catches has no entry"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T00:52Z
 size: M
 priority: normal
 depends_on: [T-P6-312, T-P6-782]
