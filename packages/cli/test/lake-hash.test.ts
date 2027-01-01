@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
+import { words } from "../../../tests/support/random.ts"
 import { lakeHash } from "../src/lean/judge.ts"
 
 /* T-P6-808: `lakeHash` computes with halves of 32 bits. Here it is held against the form that it had before, with `BigInt`, which can be
@@ -27,11 +28,8 @@ function before(bytes: Uint8Array): string {
 
 /** Bytes that are the same in every run. */
 function bytesFrom(seed: number): (length: number) => Uint8Array {
-  let state = seed
-  const next = (): number => {
-    state = (Math.imul(state, 1664525) + 1013904223) | 0
-    return state >>> 24
-  }
+  const word = words(seed)
+  const next = (): number => word() >>> 24
   return (length) => Uint8Array.from({ length }, next)
 }
 const expectSame = (bytes: Uint8Array, what: string): void => expect(lakeHash(bytes), what).toBe(before(bytes))
