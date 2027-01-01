@@ -158,9 +158,9 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     const row = rowOf("lib:es/Array#prototype.sort")
     expect(selectForm(row, { receiver: numArray, args: [fn([num, num], num)], result: numArray }, identity).k).toBe("form")
     expect(selectForm(row, { receiver: numArray, args: [num], result: numArray }, identity).k).toBe("unmodelled")
-    // JavaScript passes the comparator exactly (x, y): a comparator declaring fewer parameters is not the facade form (T-BLT-03).
+    // JavaScript passes the comparator exactly (x, y): one that declares fewer parameters ignores the others (T-P6-261), and a third one is never given.
     for (const params of [[], [num], [num, num, num]]) {
-      expect(selectForm(row, { receiver: numArray, args: [fn(params, num)], result: numArray }, identity).k, `${params.length} parameter(s)`).toBe("unmodelled")
+      expect(selectForm(row, { receiver: numArray, args: [fn(params, num)], result: numArray }, identity).k, `${params.length} parameter(s)`).toBe(params.length > 2 ? "unmodelled" : "form")
     }
   })
 
@@ -180,7 +180,8 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
       expect(formById("Array.toSorted:default").accepts({ receiver: boolArray, args: [], result: boolArray }, identity)).toBe("a comparator-less `toSorted` over an element type that is not string or number")
       const maybe: TsirType = { k: "array", elem: { k: "option", some: num, none: "undef" }, readonly: false }
       expect(picked({ receiver: maybe, args: [fn([num, num], num)], result: maybe }), id).toBe("unmodelled: a `toSorted` over elements that may be `undefined`")
-      expect(picked({ receiver: numArray, args: [fn([num], num)], result: numArray }), id).toMatch(/^unmodelled: /)
+      expect(picked({ receiver: numArray, args: [fn([num], num)], result: numArray }), id).toBe("Array.toSorted:cmp")
+      expect(picked({ receiver: numArray, args: [fn([num, num, num], num)], result: numArray }), id).toMatch(/^unmodelled: /)
       expect(picked({ receiver: numArray, args: [num], result: numArray }), id).toMatch(/^unmodelled: /)
     }
   })
