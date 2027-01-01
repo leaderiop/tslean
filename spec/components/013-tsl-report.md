@@ -1020,6 +1020,15 @@ gate mode too: `theorem T assumes something of E, which the model does not
 define`, and `theorem T mentions E, which the model does not define; no
 assumption about it was found in the statement`.
 
+JavaScript lists the keys of a plain object in one order, and the model lists
+what `E` gives in the order that the assumption says. So where a declaration
+that the theorem reaches can list them (`Object.keys`, `Object.values`,
+`Object.entries`), the line and the `external-hypothesis` entry say which order is
+right, array indexes first and rising, then the others as inserted, and the theorem
+has `keyOrder: { externals, by }`, with the declarations that list (T-P6-793). The
+object is followed through the program (`packages/cli/src/key-order.ts`); where
+the way is not shown, the sentence is there.
+
 **An external is a function of its operands (T-P6-89).** The Lean constant of
 an external is applied to the call's operands (the receiver first), so two
 calls with equal operands are equal without any hypothesis, and so are two

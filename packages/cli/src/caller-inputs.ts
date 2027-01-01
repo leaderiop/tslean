@@ -114,7 +114,7 @@ function suppliedLater(type: TsirType, types: ReadonlyMap<string, TsirTypeDecl>)
 }
 
 /** The types of the fields and members of a declared type. */
-function typesIn(decl: TsirTypeDecl): readonly TsirType[] {
+export function typesIn(decl: TsirTypeDecl): readonly TsirType[] {
   switch (decl.k) {
     case "record":
       return decl.fields.map((f) => f.type)

@@ -52,6 +52,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/analyze.test.ts",
   "packages/cli/test/assumption-texts.test.ts",
   "packages/cli/test/assumptions-shown.test.ts",
+  "packages/cli/test/order-of-assumed-keys.test.ts",
   "packages/cli/test/axiom-audit.test.ts",
   "packages/cli/test/build-beside.test.ts",
   "packages/cli/test/cast-assumption-report.test.ts",

@@ -36,9 +36,11 @@ import { ORACLE_BUILD_TIMEOUT_SECONDS, boundedToolchain, parseOracleBuildTimeout
 import { defaultRepositoryRoot, installInterruptCleanup } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { storeFolder, usedStore } from "../lean/walled-build.ts"
+import { keyOrders } from "../key-order.ts"
+import type { KeyOrder } from "../key-order.ts"
 import { evidenceIn, lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
-import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines, functionInputsText, mergedLines, runText } from "../theorem-words.ts"
+import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines, functionInputsText, keyOrderText, mergedLines, runText } from "../theorem-words.ts"
 import type { AssumptionKind } from "../theorem-words.ts"
 import { realmReliance, realmRelianceLine, reportDeclarations, restsOnKeyedReads, runningScore, runningScoreLine, scoreValidity, tslC3, tslC3Line } from "../tsl-c3.ts"
 import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
@@ -675,6 +677,10 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const notCompared = new Set(runnable.filter((r) => r.node!.compared === "never").map((r) => r.id))
   const trusted = ctx.proofBuild?.wall === false
   const evidenceOf = evidenceIn(ctx.intro ?? { kernel: { ok: false, checked: 0, error: null }, decls: [] }, index, trusted)
+  const keyOrderOf = keyOrders(ctx.modules, ctx.operations ?? new Map())
+  const opaquesOf = (id: string): readonly string[] => declInfo.get(rowById.get(id)?.translation.lean ?? "")?.opaques ?? []
+  /** The entry of a hypothesis, with what its theorems say of the order of keys. */
+  const ordered = new Map<string, { readonly externals: Set<string>; readonly by: Set<string> }>()
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
     const about = behind(t.about)
     const externals = [...t.reaches].sort(byString)
@@ -690,6 +696,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     }
     const callers = inputs.map(({ decl }) => decl).filter((decl) => reach.has(decl))
     const reads = state.constants.filter((id) => reach.has(id))
+    const used = new Set(about.flatMap(opaquesOf))
+    const keyOrder = keyOrderOf({ about, reach, externals, stated: externals.filter((e) => !used.has(e)) })
     if (reads.length > 0) assumptions.add(CALLERS_ID)
     const hypotheses = t.hypotheses.map((h) => {
       if (h.kind !== "external") return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: null }
@@ -705,6 +713,13 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         source: def === undefined ? null : { file: moduleFile(def.module), line: def.line, column: 1 },
       }, null, [])
       assumptions.add(id)
+      const own = keyOrder?.externals.filter((e) => h.externals.includes(e)) ?? []
+      if (own.length > 0) {
+        const entry = ordered.get(id) ?? { externals: new Set(), by: new Set() }
+        for (const e of own) entry.externals.add(e)
+        for (const d of keyOrder!.by) entry.by.add(d)
+        ordered.set(id, entry)
+      }
       return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: id }
     })
     // The one rule (claims.judgeTheorem): this assembler decides no claim level of its own.
@@ -723,6 +738,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       axioms: t.axioms,
       about,
       externals,
+      ...(keyOrder === undefined ? {} : { keyOrder }),
       hypotheses,
       assumptions: [...assumptions].sort(byString),
       callers: [...callers].sort(byString),
@@ -734,6 +750,10 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       statement: t.statement,
     }
   })
+  for (const [id, { externals, by }] of ordered) {
+    const entry = register.get(id)!
+    register.set(id, { ...entry, statement: `${entry.statement}${keyOrderText([...externals].sort(byString).map(externalName), [...by].sort(byString).map(idName))}` })
+  }
   const levels = levelsOf(rows)
   for (const r of rows) r.level = levels.get(r.id)!
   if (rows.some((r) => r.modelFault === "possible") || theorems.some((t) => t.boundaries.includes("model-fault"))) {
@@ -1029,7 +1049,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "equates", "boundaries", "statement"], ["reason", "unread", "unknown"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "equates", "boundaries", "statement"], ["reason", "unread", "unknown", "keyOrder"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "CONDITIONAL", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
@@ -1042,6 +1062,10 @@ export function validateReport(report: unknown): string[] {
     if ("reason" in t) str(`${at}.reason`, t.reason)
     if ("unread" in t) strArr(`${at}.unread`, t.unread)
     if ("unknown" in t) strArr(`${at}.unknown`, t.unknown)
+    if ("keyOrder" in t && keys(`${at}.keyOrder`, t.keyOrder, ["externals", "by"])) {
+      strArr(`${at}.keyOrder.externals`, t.keyOrder.externals)
+      strArr(`${at}.keyOrder.by`, t.keyOrder.by)
+    }
     strArr(`${at}.reads`, t.reads)
     if (!Array.isArray(t.hides)) problems.push(`${at}.hides: not an array`)
     else t.hides.forEach((h, j) => {
@@ -1145,11 +1169,12 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   }
   // What a theorem rests on beside the model, or may: in gate mode too. A condition inside a value is no assumption (EL-COMP-013 §3), so
   // a constant that is only mentioned is named as well.
-  for (const t of report.theorems as readonly { readonly name: string; readonly externals: readonly string[]; readonly hypotheses: readonly { readonly externals: readonly string[] }[] }[]) {
+  for (const t of report.theorems as readonly { readonly name: string; readonly externals: readonly string[]; readonly keyOrder?: KeyOrder; readonly hypotheses: readonly { readonly externals: readonly string[] }[] }[]) {
+    const order = (names: readonly string[]): string => keyOrderText(names.filter((e) => t.keyOrder?.externals.includes(e)).map(externalName), t.keyOrder?.by.map(idName) ?? [])
     const assumed = new Set(t.hypotheses.flatMap((h) => h.externals))
     const mentioned = t.externals.filter((e) => !assumed.has(e))
-    if (assumed.size > 0) lines.push(`verify: theorem ${t.name} assumes something of ${[...assumed].sort(byString).map(externalName).join(", ")}, which the model does not define`)
-    if (mentioned.length > 0) lines.push(`verify: theorem ${t.name} mentions ${mentioned.map(externalName).join(", ")}, which the model does not define; no assumption about it was found in the statement`)
+    if (assumed.size > 0) lines.push(`verify: theorem ${t.name} assumes something of ${[...assumed].sort(byString).map(externalName).join(", ")}, which the model does not define${order([...assumed].sort(byString))}`)
+    if (mentioned.length > 0) lines.push(`verify: theorem ${t.name} mentions ${mentioned.map(externalName).join(", ")}, which the model does not define; no assumption about it was found in the statement${order(mentioned)}`)
   }
   // What the text of a statement does not show and a library gave to it, in gate mode too.
   const line = (text: string): string => text.replace(/\s+/g, " ")

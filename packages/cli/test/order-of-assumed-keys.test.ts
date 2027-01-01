@@ -1,0 +1,146 @@
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { beforeAll, describe, expect, it } from "vitest"
+import { validateReport } from "../src/commands/verify.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+
+await sharedLean("TsLean", "TsLeanJudge")
+
+/** T-P6-793, EL-COMP-013 §3: `Object.fromEntries` of a `Map` is an opaque constant. Who assumes that it gives the entries as they were inserted proves a
+ * theorem that is false in Node, so the report says in which order JavaScript has the keys, wherever the program lists them. */
+
+removeScratch()
+
+const TS = `type Numbers = Readonly<Record<string, number>>
+type Source = ReadonlyMap<string, number>
+export const keys = (m: Source): readonly string[] => Object.keys(Object.fromEntries(m))
+export const values = (m: Source): readonly number[] => Object.values(Object.fromEntries(m))
+export const entries = (m: Source): readonly (readonly [string, number])[] => Object.entries(Object.fromEntries(m))
+export const list = (r: Numbers): readonly string[] => Object.keys(r)
+export const make = (m: Source): Numbers => Object.fromEntries(m)
+export const byLocal = (m: Source): readonly string[] => { const r = Object.fromEntries(m); return Object.keys(r) }
+export const assigned = (m: Source): readonly string[] => { let r: Numbers = {}; if (m.size > 0) r = Object.fromEntries(m); return Object.keys(r) }
+export const byParameter = (m: Source): readonly string[] => list(Object.fromEntries(m))
+export const byResult = (m: Source): readonly string[] => Object.keys(make(m))
+interface Box { readonly r: Numbers }
+const boxed = (m: Source): Box => ({ r: Object.fromEntries(m) })
+export const byField = (m: Source): readonly string[] => Object.keys(boxed(m).r)
+export const looped = (m: Source): number => { let n = 0; for (const r of [Object.fromEntries(m)]) n += Object.keys(r).length; return n }
+export const chosen = (m: Source): readonly string[] => { const mine: Numbers = { b: 1 }; return Object.keys(m.size > 1 ? Object.fromEntries(m) : mine) }
+const count = (r: Numbers): number => Object.keys(r).length
+export const byCallback = (m: Source): readonly number[] => [Object.fromEntries(m)].map((r) => Object.keys(r).length)
+export const byName = (m: Source): readonly number[] => [Object.fromEntries(m)].map(count)
+const apply = (f: (r: Numbers) => number, r: Numbers): number => f(r)
+export const handedOn = (m: Source): number => apply((r) => Object.keys(r).length, Object.fromEntries(m))
+export const handedOnByName = (m: Source): number => apply(count, Object.fromEntries(m))
+export const asUnknown = (m: Source): number => { const u: unknown = Object.fromEntries(m); return typeof u === "object" && u !== null ? Object.keys(u).length : 0 }
+
+export const own = (n: number): readonly string[] => Object.keys(Object.fromEntries([["b", n], ["10", n]] as [string, number][]))
+export const readByKey = (m: Source): number => Object.fromEntries(m)["a"] ?? 0
+export const beside = (m: Source): number => { const mine: Record<string, number> = { b: 1, a: 2 }; return Object.keys(mine).length + (Object.fromEntries(m)["a"] ?? 0) }
+`
+/** The functions in which the keys of the assumed object are listed, and by whom where it is another one. */
+const LISTING: Readonly<Record<string, string>> = {
+  byLocal: "byLocal", assigned: "assigned", byParameter: "list", byResult: "byResult", byField: "byField", looped: "looped", chosen: "chosen",
+  byCallback: "byCallback", byName: "count", handedOn: "handedOn", handedOnByName: "count", asUnknown: "asUnknown",
+}
+const NOT_LISTING = ["readByKey", "beside", "make"]
+
+const constant = "ext_es_ObjectConstructor_fromEntries_c6d450fe"
+const LEAN = `import TsLeanProject
+open TsLean TsLeanProject
+namespace P
+abbrev assumed := External.${constant} (ε := TslValue)
+abbrev M := JsMap JsNum
+def text (s : String) : JsString := .ofUtf16 s
+def source : M := ⟨[(.str (text "b"), .int 1), (.str (text "10"), .int 2)]⟩
+/-- The hypothesis that comes to mind, and that Node refutes. -/
+def AsInserted : Prop := ∀ m : M, assumed m = pure m
+def AsInsertedToo : Prop := ∀ m : M, assumed m = pure m
+theorem given (h : AsInserted) : External.${constant} (ε := TslValue) source = pure source := h source
+theorem keys (h : AsInserted) : A.keys source = pure [text "b", text "10"] := by unfold A.keys; rw [given h]; rfl
+theorem values (h : AsInserted) : A.values source = pure [.int 1, .int 2] := by unfold A.values; rw [given h]; rfl
+theorem entries (h : AsInserted) : A.entries source = pure [(text "b", .int 1), (text "10", .int 2)] := by unfold A.entries; rw [given h]; rfl
+theorem composed (h : AsInserted) : (A.make source >>= A.list) = pure [text "b", text "10"] := by unfold A.make; rw [given h]; rfl
+theorem stated (h : AsInserted) : (assumed source >>= A.list) = pure [text "b", text "10"] := by rw [h]; rfl
+theorem mentioned : A.keys source = A.keys source := rfl
+theorem own (n : JsNum) : A.own (ε := TslValue) n = A.own n := rfl
+${Object.keys(LISTING).map((name) => `theorem ${name} (_h : AsInserted) : A.${name} source = A.${name} source := rfl`).join("\n")}
+${NOT_LISTING.map((name) => `theorem ${name} (_h : AsInsertedToo) : A.${name} source = A.${name} source := rfl`).join("\n")}
+end P
+`
+
+interface Theorem { readonly name: string; readonly status: string; readonly externals: readonly string[]; readonly keyOrder?: { readonly externals: readonly string[]; readonly by: readonly string[] } }
+interface Document { readonly theorems: readonly Theorem[]; readonly assumptions: readonly { readonly id: string; readonly statement: string }[] }
+let project = ""
+let report: Document
+let printed: readonly string[] = []
+
+beforeAll(async () => {
+  project = tsProject({ "a.ts": TS })
+  const dir = tempDir("tsl-order-of-keys-")
+  const proofs = join(dir, "proofs")
+  mkdirSync(proofs)
+  writeFileSync(join(proofs, "P.lean"), LEAN)
+  const out = join(dir, "report.json")
+  const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "P", "--proof-dir", proofs], processToolchain(resolveLake()))
+  printed = run.stdout.split("\n")
+  report = jsonFrom<Document>(run, out)
+}, 900_000)
+
+const ORDER = 'the array indexes first and rising ("0" to "4294967294", without a leading zero), then the others as they were inserted'
+const sentence = (by: string): string => `; the keys of an object that ${constant} gives must be in the order of JavaScript, since ${by} can list them: ${ORDER}`
+const theorem = (name: string): Theorem => report.theorems.find((t) => t.name === `P.${name}`)!
+const lineOf = (name: string): string | undefined => printed.find((line) => line.startsWith(`verify: theorem P.${name} `))
+
+describe("the order of the keys of an assumed object (T-P6-793)", () => {
+  it("the report is valid, and every theorem is proved", () => {
+    expect(printed.filter((line) => line.includes("P.lean:") || line.includes(": fail"))).toEqual([])
+    expect(validateReport(report)).toEqual([])
+    expect(report.theorems.filter((t) => t.status !== "PROVEN")).toEqual([])
+    expect(report.theorems).toHaveLength(8 + Object.keys(LISTING).length + NOT_LISTING.length)
+  })
+
+  it.each([
+    ["keys", ["10", "b"]],
+    ["values", [2, 1]],
+    ["entries", [["10", 2], ["b", 1]]],
+  ])("%s: the theorem is false in Node, and its line says which order is right", async (name, inNode) => {
+    const program = (await import(join(project, "a.ts"))) as Readonly<Record<string, (m: ReadonlyMap<string, number>) => unknown>>
+    expect(program[name]!(new Map([["b", 1], ["10", 2]]))).toEqual(inNode)
+    expect(lineOf(name)).toBe(`verify: theorem P.${name} assumes something of ${constant}, which the model does not define${sentence(name)}`)
+    expect(theorem(name).keyOrder).toEqual({ externals: theorem(name).externals, by: [`v:a.ts#${name}`] })
+  })
+
+  it.each(Object.entries(LISTING))("%s: the object is followed to %s, which lists its keys", (name, by) => {
+    expect(lineOf(name)).toContain(sentence(by))
+  })
+
+  it.each(["composed", "stated"])("%s: the theorem itself hands the object on", (name) => {
+    expect(lineOf(name)).toContain(sentence("list"))
+  })
+
+  it("a theorem that assumes nothing yet says it too", () => {
+    expect(lineOf("mentioned")).toBe(`verify: theorem P.mentioned mentions ${constant}, which the model does not define; no assumption about it was found in the statement${sentence("keys")}`)
+  })
+
+  it.each(NOT_LISTING)("%s: nothing lists the keys of the assumed object", (name) => {
+    expect(lineOf(name)).toBe(`verify: theorem P.${name} assumes something of ${constant}, which the model does not define`)
+    expect(theorem(name)).not.toHaveProperty("keyOrder")
+  })
+
+  it("an object of the program itself needs no assumption", () => {
+    expect(theorem("own").externals).toEqual([])
+    expect(lineOf("own")).toBeUndefined()
+  })
+
+  it("the entry of the hypothesis has the sentence where one of its theorems lists the keys", () => {
+    const entry = (name: string): string => report.assumptions.find((a) => a.id === `h:P.${name}`)!.statement
+    expect(entry("AsInserted")).toContain(`; the keys of an object that ${constant} gives must be in the order of JavaScript, since asUnknown, assigned, `)
+    expect(entry("AsInserted")).toMatch(/then the others as they were inserted$/)
+    expect(entry("AsInsertedToo")).not.toContain("the order of JavaScript")
+  })
+})

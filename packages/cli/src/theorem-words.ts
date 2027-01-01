@@ -105,6 +105,11 @@ export function runText(ids: readonly string[], kindOf: ReadonlyMap<string, Assu
   return Object.entries(RUN_WORDS).map(([family, words]) => (families.has(family) ? ` · ${words}` : "")).join("")
 }
 
+/** What a line about assumed functions adds where the program lists the keys of an object that one of them gives (T-P6-793): JavaScript has one order for them, and the
+ * model has the one that the assumption says. `names`: the functions, `by`: the declarations that list. */
+export const keyOrderText = (names: readonly string[], by: readonly string[]): string =>
+  names.length === 0 ? "" : `; the keys of an object that ${names.join(" or ")} gives must be in the order of JavaScript, since ${by.join(", ")} can list them: the array indexes first and rising ("0" to "4294967294", without a leading zero), then the others as they were inserted`
+
 /** What "equal" means in the theorems, and what a function that they are given must not do. None for theorems with neither. */
 export function mergedLines(command: string, theorems: readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[], statementOf: ReadonlyMap<string, string>): string[] {
   const given = theorems.filter((t) => t.assumptions.some(isFunctionInput))
