@@ -11,9 +11,27 @@ priority: critical-path
 depends_on: [T-P6-834]
 human_gate: null
 touches:
+  - "packages/cli/src/commands/translate.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/src/pipeline/defects.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/pipeline/oracle-build.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/src/pipeline/translation.ts"
+  - "packages/cli/test/assumption-texts.test.ts"
+  - "packages/cli/test/cast-assumption-report.test.ts"
+  - "packages/cli/test/counted-assumption-owner.test.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
+  - "packages/cli/test/string-or-date-union.test.ts"
+  - "packages/cli/test/support/drt-post-state-program.ts"
+  - "packages/cli/test/written-export.test.ts"
+  - "scripts/gen-corpus-lean.mjs"
   - "scripts/lib/gate-rules.mjs"
-  - "tests/gate-table.test.ts"
-  - "tests/gate-imports.test.ts"
+  - "scripts/tsl-census-e2e.mjs"
+  - "scripts/tsl-census-generality.mjs"
+  - "tests/gate-imports-guard.test.ts"
 kpis: []
 adrs: []
 evidence: []
