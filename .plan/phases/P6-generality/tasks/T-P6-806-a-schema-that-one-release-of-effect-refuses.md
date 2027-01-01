@@ -3,7 +3,7 @@ id: T-P6-806
 title: "A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-01T07:33Z
 size: M
@@ -62,11 +62,51 @@ Compared on 2027-01-01 at da15da2e9, `effect` 4.0.0-rc.117 and 4.1.2, each progr
 
 ## Acceptance criteria
 
-- [ ] Each row of the table has a code, and its neighbour that loads in both releases has none
-- [ ] The handoff names each function that was called with hard arguments, and what was found
-- [ ] `npx vitest run packages/front/test/schema-load.test.ts` → exit 0
-- [ ] `npx vitest run tests/effect-releases.test.ts` → exit 0
+- [x] Each row of the table has a code, and its neighbour that loads in both releases has none
+- [x] The handoff names each function that was called with hard arguments, and what was found
+- [x] `npx vitest run packages/front/test/schema-load.test.ts` → exit 0
+- [x] `npx vitest run tests/effect-releases.test.ts` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T07:33Z · obj-O9 · todo → review
+- Did: a schema constant is wiring only where the lengths, texts and ranges that it gives are known, both releases of Effect take them and the text is the one that its type says (`effect-schema.ts`: `finite`, `bothFinite`, `ARRANGED` with `ofText`; what `map` and `evolve` hand on, spread arguments and computed keys are followed). Else it is refused TSL-E401. `scripts/effect-releases.mjs` compares two releases over the same programs. Spec: EL-COMP-011 §6 (CCR-EL-818).
+- Acceptance: `npx vitest run packages/front/test/schema-load.test.ts` exit 0, `npx vitest run tests/effect-releases.test.ts` exit 0.
+- Tree: 19729d4c8c16578c01bd4bede73e0ab5456a498c; base 1f6eb6c1a (T-P6-802)
+- Baseline-only: no
+- Called with hard arguments (empty texts, half pairs, letters of two code units, `NaN`, the infinities, `-0`, negative and fractional numbers, empty lists, double keys) on 4.0.0-rc.117 and 4.1.2, 1,944 calls:
+  - `Schema` (133): Array, Chunk, Class, Defect, Enum, Error, ErrorInstance, HashMap, HashSet, Literal, Literals, NonEmptyArray, NullOr, NullishOr, Opaque, Option, OptionFromNullOr, OptionFromNullishOr, OptionFromOptional, OptionFromOptionalKey, OptionFromUndefinedOr, ReadonlyMap, ReadonlySet, Record, Redacted, Result, Struct, StructWithRest, TaggedClass, TaggedError, TaggedStruct, TaggedUnion, TemplateLiteral, Tuple, TupleWithRest, UndefinedOr, Union, UniqueArray, abort, and, annotate, annotateKey, brand, check, declare, declareConstructor, decode, decodeTo, encode, encodeKeys, encodeTo, fieldsAssign, flip, fromBrand, fromJsonString, instanceOf, isBase64, isBase64Url, isBetween, isBetweenBigInt, isBetweenLength, isBetweenProperties, isBetweenSize, isCapitalized, isEndingWith, isEndsWith, isFinite, isGUID, isGreaterThan, isGreaterThanBigInt, isGreaterThanOrEqualTo, isGreaterThanOrEqualToBigInt, isIncludes, isIncluding, isInt, isInt32, isLengthBetween, isLessThan, isLessThanBigInt, isLessThanOrEqualTo, isLessThanOrEqualToBigInt, isLowercased, isMaxLength, isMaxProperties, isMaxSize, isMinLength, isMinProperties, isMinSize, isMultipleOf, isNonEmpty, isPattern, isPropertiesLengthBetween, isSizeBetween, isStartingWith, isStartsWith, isStringBigInt, isStringFinite, isStringSymbol, isTrimmed, isULID, isUUID, isUint32, isUncapitalized, isUnique, isUniqueKey, isUppercased, makeFilter, makeFilterGroup, mapElements, mapFields, mapMembers, mutable, mutableKey, optional, optionalKey, pick, pipe, readonlyKey, refine, required, requiredKey, suspend, tag, tagDefaultOmit, toEncoded, toTaggedUnion, toType, transform, withConstructorDefault, withDecodingDefault, withDecodingDefaultKey, withDecodingDefaultType, withDecodingDefaultTypeKey
+  - `Array` (9): append, appendAll, make, map, of, prepend, prependAll, range, reverse
+  - `Function` (4): constant, flow, identity, pipe
+  - `Option` (5): isNone, isSome, map, none, some
+  - `Record` (3): keys, map, values
+  - `String` (8): camelToSnake, capitalize, concat, snakeToCamel, toLowerCase, toUpperCase, trim, uncapitalize
+  - `Struct` (11): assign, evolve, evolveEntries, evolveKeys, keys, map, mapOmit, mapPick, omit, pick, renameKeys
+  - `Tuple` (10): appendElement, appendElements, evolve, make, map, mapOmit, mapPick, omit, pick, renameIndices
+  - `SchemaGetter` (26): BigInt, Boolean, Date, Number, String, camelToSnake, capitalize, checkEffect, fail, forbidden, omit, passthrough, passthroughSubtype, passthroughSupertype, required, snakeToCamel, succeed, toLowerCase, toUpperCase, transform, transformEffect, transformOptional, transformOptionalEffect, trim, uncapitalize, withDefault
+  - `SchemaTransformation` (12): capitalize, passthrough, passthroughSubtype, passthroughSupertype, snakeToCamel, toLowerCase, toUpperCase, transform, transformEffect, transformOptional, trim, uncapitalize
+  - `Effect` (6): catch of a cause, catchTag of a cause, flatMap of a cause, map of a cause, option of a cause, result of a cause
+- Found, and what the front does:
+  - `isMinLength`, `isMaxLength`, `isMinSize`, `isMaxSize`, `isMinProperties`, `isMaxProperties`: 4.1.2 throws for a limit that is not finite. The limit has to be known and finite. `isLengthBetween`, `isSizeBetween`, `isPropertiesLengthBetween` are in rc.117 only; both limits have to be known and finite.
+  - `snakeToCamel`: rc.117 throws where no letter follows an underscore. The text has to be known, with one.
+  - `capitalize`, `uncapitalize`: the releases differ for a first letter of two code units; both and the type copy the rest of the text. The first letter has to be known and not above U+017F.
+  - `toUpperCase`, `toLowerCase`: Node and TypeScript have different tables for new letters. The text has to be known, with no letter above U+017F.
+  - `trim`: takes away more than its type does (a no-break space, U+FEFF, a form feed). The text has to be known, with none of these at its ends.
+  - `Array.range`: both throw for a list that is too long. Both ends have to be known, less than a million apart.
+  - `Record`: rc.117 takes no key twice and no enum as a key, 4.1.2 no optional value under an index signature. The stricter condition of each is in T-P6-802.
+  - `catch`, `catchTag`, `result`, `option` of an Effect from outside that ends with a failure and a defect: rc.117 handles the failure, 4.1.2 keeps the defect. Named by the assumption of T-P6-804. No other row and no other function differs.
+- Comparison: 1,000 random effects (also against the model of them) and 1,000 random schemas, seed 1, and 3,000 of each with seed 7 on an older head: no difference outside the list in the script.
+- On qadi (run by the reviewer): 4,449 rows of core, http, react and audit have the same status and codes at 3aaecbf8d as at e3b9b9e57 (T-P6-802 alone). Messages were not compared.
+- Probes: 17 mutants by hand, each red in `schema-load.test.ts`, which is green without them. They ran at 46d6095b4, the same two commits by `range-diff`.
+- Panic sweep: not run on this head. The commits add no question to TypeScript (no new call of the adapter in the diff), so the sweep has no new place to ask at.
+- Regenerated artifacts: none. `record-tsir --check` at 0ce194905: one stale recording, from T-P6-802 alone.
+- Not run: the whole front, translate and cli suites, `pnpm check`; they come from the gate.
+- Flakes: none
+- Evidence: 530ef597a, dd8899c50
+- Deviations: `withArrayLengthConstraints`, in the first table of the task, is in neither release's declarations, so there is no row for it.
+- Open: refused though harmless: letters without case or of another script, and a limit that is finite and not read (EL-COMP-011 §6). A value whose type says that it is a schema is believed (T-P6-810).
+- Review: a4acaf9379d5cf3d7 said yes for 0885da06f, no finding left. The two commits are equal to those by `range-diff`.
+- Claim: the claim is in this commit, since T-P6-802 is done on its branch and not yet on main.
+- Next: `done` by the reviewer, then the gate of landing place 1.
