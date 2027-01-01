@@ -45,3 +45,4 @@ export const r38 = (t: T): Promise<number> => Match.value(t).pipe(Match.tagsExha
 const armsOf = (t: T) => Match.value(t)
 export const r39 = (t: T): number => armsOf(t).pipe(Match.tagsExhaustive({ A: () => 1, B: () => 2 }))
 export const r36 = (v: { readonly _tag: "__proto__" } | { readonly _tag: "B" }): number => Match.value(v).pipe(Match.tagsExhaustive({ __proto__: () => 1, B: () => 2 }))
+export const r40 = (t: T): number => Match.value(t).pipe(Match.tagsExhaustive({ A: (...all) => all.length, B: () => 2 }))

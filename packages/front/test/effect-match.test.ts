@@ -53,6 +53,7 @@ const REASONS: Readonly<Record<string, string>> = {
   r36: "`__proto__: f` makes no arm",
   r38: ARM,
   r39: "Pipeable.pipe is not a row",
+  r40: ARM,
 }
 
 describe("`Match` of effect (T-P6-825)", () => {
