@@ -36,6 +36,7 @@ touches:
   - "packages/front/test/values-of-an-instance.test.ts"
   - packages/front/src/tsapi.ts
   - packages/front/test/a-node-without-an-answer.test.ts
+  - packages/front/test/syntax-against-node.test.ts
 kpis: []
 adrs: []
 evidence: []
