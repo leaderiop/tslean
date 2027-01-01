@@ -22,6 +22,8 @@ touches:
   - "packages/drt/src/own-keys.ts"
   - "packages/drt/test/blind-spots.test.ts"
   - "scripts/lib/drt-goldens.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "scripts/lib/gate-not-asked.mjs"
   - "scripts/lib/drt-mutation-key.mjs"
   - "tests/drt-mutation-key.test.ts"
   - ".reports/tsl/drt/mutation.json"
