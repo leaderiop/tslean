@@ -64,6 +64,8 @@
     "packages/front/src/lower/written-names.ts",
     "packages/front/src/no-prototype.ts",
     "packages/front/src/node-file.ts",
+    "packages/front/src/node-reads-child.ts",
+    "packages/front/src/node-reads.ts",
     "packages/front/src/node-syntax.ts",
     "packages/front/src/object-names.ts",
     "packages/front/src/own-keys.ts",

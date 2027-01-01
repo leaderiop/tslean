@@ -33,7 +33,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/typeof-test.ts` (T-P6-574, out of `function-through-a-key.ts`), `export-names.ts` (T-P6-643, new code), `form-names.ts` (T-P6-330, new code),
  * `lower/exports-object.ts` and `lower/file-kind.ts` (T-P6-609, new code), `lower/unread-code.ts` and `lower/node-global-members.ts` (T-P6-521, new code),
  * `lower/node-lacks.ts` (T-P6-830, new code), `adapters/effect-schema.ts` (T-P6-802, new code), `node-syntax.ts` (T-P6-505, new code),
- * `unlinked-names.ts` (T-P6-826, new code). */
+ * `unlinked-names.ts` (T-P6-826, new code), `node-reads.ts` and `node-reads-child.ts` (T-P6-860, new code). */
 const FRONT_CORE = front([
   "adapters/effect-brand.ts",
   "adapters/effect-match-place.ts",
@@ -99,6 +99,8 @@ const FRONT_CORE = front([
   "lower/written-names.ts",
   "no-prototype.ts",
   "node-file.ts",
+  "node-reads-child.ts",
+  "node-reads.ts",
   "node-syntax.ts",
   "object-names.ts",
   "own-keys.ts",
