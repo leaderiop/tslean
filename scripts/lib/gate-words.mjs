@@ -23,7 +23,8 @@ export const CONFIG_ROWS = "vitest.config.ts, rows only"
  * @typedef {{ paths: readonly string[], tasks: readonly string[], everything?: boolean, above?: string }} Asked
  * @typedef {readonly string[]} Command
  * @typedef {{ name: string, seconds: number, why: string, when: typeof ALWAYS | readonly string[], run: readonly Command[] | ((asked: Asked) => readonly Command[]),
- *   first?: boolean, last?: boolean, stage?: 1 | 2, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[], early?: (since: number) => Command }} Check
+ *   first?: boolean, last?: boolean, stage?: 1 | 2, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[],
+ *   trial?: { tests: readonly string[], reads: readonly string[] }, early?: (since: number) => Command }} Check
  */
 
 /** The command of `run` without its place in the queue, for a process that holds one. */

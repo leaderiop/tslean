@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { checkProfile, excludedTests } from "./lib/check-profile.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
-import { DATA_READERS, DOCUMENT_READERS, isPlanDocument, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
+import { CHECKS, DATA_READERS, DOCUMENT_READERS, isPlanDocument, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { belowGate } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -223,6 +223,21 @@ export async function recordsHere(root, directory, any = false, commitTree = () 
   return { files, tree, records }
 }
 
+/**
+ * What a list by hand of a check lacks (`trial` in the table, T-P6-853): `{ check, test, file }` for each tracked file that a record of one of its tests has read, and for each folder whose names it has read,
+ * that neither the list nor the paths that ask for the check name. So nobody has to trust that list.
+ */
+export function trialLeftOut(tracked, records, checks = CHECKS) {
+  const files = new Set(tracked)
+  return checks.flatMap(({ name: check, when, trial }) => {
+    if (trial === undefined) return []
+    const has = (file) => matchesAny([...(Array.isArray(when) ? when : []), ...trial.reads, ...trial.tests], file)
+    const holds = (folder) => tracked.some((file) => file.startsWith(`${folder}/`))
+    return [...records].filter(([test]) => matchesAny(trial.tests, test)).flatMap(([test, { looks, lists }]) =>
+      [...looks.filter((file) => files.has(file) && !has(file)), ...lists.filter((folder) => holds(folder) && !has(`${folder}/a-new-file`)).map((folder) => `${folder}/`)].map((file) => ({ check, test, file })))
+  })
+}
+
 /** Runs these test files as a suite of the gate does, so that each has a record; before the runs of others only where a gate waits for it. */
 const measure = (root, tests) => spawnSync("node", ["scripts/heavy.mjs", "--kind", "suite", ...(belowGate() ? ["--train"] : []), "--", "node", "scripts/test-record.mjs", "run", ...tests], { cwd: root, stdio: "inherit" }).status ?? 1
 
@@ -294,8 +309,9 @@ async function main(root, directory, args) {
   const lists = listers(files, records).filter(({ test, folders }) => isRed(test, `lists the test files of ${folders.join(", ")}, and no first check of the gate runs it when one of them changes. Name its rows that judge them in SOURCE_ROWS`))
   const sources = sourceListers(records).filter(({ test, folders }) => isRed(test, `lists the sources of ${folders.join(", ")}, and no first check of the gate runs it when a file is added there. Name it in the check \`source-readers\`, or its rows in SOURCE_ROWS`))
   const plan = planLeftOut(records).filter(({ test, file }) => isRed(test, `reads the task file ${file}, and scripts/plan-checks.mjs does not run it. Name it in PLAN_READERS`))
+  const trial = trialLeftOut(tracked, records).filter(({ check, test, file }) => isRed(test, `reads ${file}, and the list \`trial\` of the check ${check} does not name it`))
   const compared = `${records.size} of ${files.length} test files have a record that counts`
-  const red = readers.length + scenarios.length + lists.length + sources.length + plan.length
+  const red = readers.length + scenarios.length + lists.length + sources.length + plan.length + trial.length
   if (red > 0) {
     console.error(`check-gate-readers: ${red} findings. The tables are in scripts/lib/gate-rules.mjs. Files without a rule there ask for every check; a test that something else stands for goes into NAMES_ONLY, LISTS_ELSEWHERE or LISTS_SOURCES_LATER of this script, with the reason (${compared}).`)
     process.exitCode = 1

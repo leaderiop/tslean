@@ -9,7 +9,7 @@ import { readLog, testFiles, worktree, writeRecord } from "../scripts/lib/test-r
 import { chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, LISTS_SOURCES_LATER, NAMES_ONLY, recordFor, recordsHere, rowFor, sourceListers, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { BROKEN_LOG } from "../scripts/tests-of-packages.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
-import { planLeftOut, scenariosLeftOut } from "../scripts/check-gate-readers.mjs"
+import { planLeftOut, scenariosLeftOut, trialLeftOut } from "../scripts/check-gate-readers.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
 
@@ -36,6 +36,17 @@ describe("data files in the table of the gate (T-P6-480)", () => {
     expect(names("Contracts/README.md")).toEqual([...names(), "lean-build", "document-readers", "script-steps", "script-steps-lean"])
     expect(names(".github/README.md")).toEqual([...names(), "document-readers"])
     expect(names(".agents/001-alonzo-church.md", ".harness/01-idea/README.md", "PRD.md", "LICENSE")).toEqual(names())
+  })
+
+  it("a list on trial names what the records of its tests have read, also a folder that is listed; what git does not know and other tests say nothing (T-P6-853)", () => {
+    const check = { name: "c", seconds: 1, when: ["asks/"], trial: { tests: ["t/one-*"], reads: ["has/"] }, run: [], why: "w" }
+    const records = new Map(Object.entries({
+      "t/one-1.test.ts": { looks: ["t/one-1.test.ts", "asks/a", "has/a", "lacks/a", "not-tracked"], lists: ["has", "lacks/folder", "no-folder"] },
+      "t/two.test.ts": { looks: ["lacks/b"], lists: [] },
+    }))
+    const tracked = ["t/one-1.test.ts", "asks/a", "has/a", "lacks/a", "lacks/b", "lacks/folder/x"]
+    expect(trialLeftOut(tracked, records, [check])).toEqual(["lacks/a", "lacks/folder/"].map((file) => ({ check: "c", test: "t/one-1.test.ts", file })))
+    expect(CHECKS.filter(({ trial }) => trial !== undefined).map(({ name }) => name)).toEqual(["throw-free"])
   })
 
   it("a scenario reads a helper of a test, and no rule starts it: named; what the rules have, what runs every test alike, and another test's helper are not (T-P6-754)", () => {

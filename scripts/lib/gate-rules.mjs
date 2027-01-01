@@ -12,6 +12,8 @@
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
  * - `last`: it judges what the others have written down, so it runs after them, when all are green (T-P6-494).
  * - `early`: the command that asks a `last` check of the records written since a time, after each suite (T-P6-595). Red there is red at the end, and ends no other check; green there is no result.
+ * - `trial`: a narrower `reads` that decides nothing yet (T-P6-853). The check runs as always, and the gate writes a line when this list would have kept its last green result, with what it is in truth.
+ *   `node scripts/check-gate-readers.mjs` holds the list against what the records of `trial.tests` have read.
  * - `leads`: whoever prepares a round runs it ahead (`gate.mjs --prepare`), and the gate takes that. Without it, it goes before the other checks of minutes, for it is dear and red more often (T-P6-794).
  * - `stage`: 1 for a check of the first stage of a round (`FIRST_STAGE`, T-P6-832): the long checks without it, and the suites that run in two stages (2), begin when the others are green.
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27; those of minutes 2026-12-30, with every
@@ -528,6 +530,15 @@ export const CHECKS = [
   },
   {
     name: "throw-free", seconds: 400, builds: true, leads: true, reads: CODE,
+    // What its six files read, for a day only written down beside the real run (T-P6-853). Whole folders: a new file there is read, or may be.
+    trial: {
+      tests: ["packages/translate/test/throw-free-programs-*"],
+      reads: [
+        FRONT, TSIR, TRANSLATE, "packages/drt/src/", "packages/drt/test/unknown-lean.ts", LEAN_RUNNER, "packages/front/test/fixtures/", "packages/front/test/support/",
+        ...["fixtures", "recorded", "support", "__snapshots__"].map((folder) => `packages/translate/test/${folder}/`), "lean/", "lakefile.toml", "lake-manifest.json", "lean-toolchain", "scripts/lib/shared-modules*", "scripts/lib/test-record*", "scripts/lib/end-of-output.mjs", "tests/support/",
+        "tests/known-failures.json", "*.json", "*.yaml", "*.ts", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json",
+      ],
+    },
     when: [
       // Who throws nothing: the two analyses, the storage that takes a write, and what a package is known to do. The programs are recorded, so the front end is not run.
       ...["effects", "throws", "value-sources", "lower/receiver-mutation", "ownership/local"].map((name) => `${FRONT}${name}.ts`), `${FRONT}registry/`,
