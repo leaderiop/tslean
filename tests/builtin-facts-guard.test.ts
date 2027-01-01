@@ -35,6 +35,7 @@ const EXEMPT: readonly { readonly file: string; readonly text: string; readonly 
   { file: "packages/front/src/adapters/effect-types.ts", text: '.some((p) => p.form === "class")', reason: 'the form of an Effect service port ("const" | "class"), not a FormId' },
   { file: "packages/front/src/adapters/effect.ts", text: 'if (port.form === "class" && ', reason: 'the form of an Effect service port ("const" | "class"), not a FormId' },
   { file: "packages/front/src/adapters/effect.ts", text: "functions: new Map([", reason: "the functions of Effect's module `Record` whose code was read (T-P6-467), not members of a built-in" },
+  { file: "packages/front/src/adapters/effect-types.ts", text: '["record", new Set([', reason: "the functions of Effect's module `Record` that run nothing of the program (T-P6-801), not members of a built-in" },
   { file: "packages/front/src/lower/built-in-source.ts", text: "export const HANDLERS: ", reason: "the functions of `Object` and `Reflect` that `Changes` follows by name, each by code of its own (T-P6-490)" },
   { file: "packages/front/src/lower/built-in-unshown.ts", text: "const ACCESSORS: ", reason: "the functions that put an accessor on what they are called on, which the catalogue has no row for (T-P6-490)" },
   { file: "packages/front/src/lower/built-in-unshown.ts", text: "const TO_THE_RECEIVER: ", reason: "asked of a name alone, where no origin says which row it is; `shown-target.test.ts` watches Node (T-P6-490)" },
