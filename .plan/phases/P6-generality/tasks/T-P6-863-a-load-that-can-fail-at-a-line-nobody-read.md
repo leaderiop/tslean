@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: [T-P6-862]
 human_gate: null
 touches:
+  - "packages/front/src/adapters/effect-copies.ts"
+  - "tests/fixtures/gate0/rows.mjs"
   - "packages/front/test/fixtures/schema-wiring-origin/endless.ts"
   - "packages/front/src/adapters/effect-ends.ts"
   - "packages/front/src/adapters/effect-release.ts"
