@@ -71,6 +71,6 @@ The row of `scale-sweep` about 20,000 interfaces with a literal each says the sa
 
 ### 2027-01-02T10:13Z · a091-successor-2 (obj-O3) (reviewer) · review → done (3d41081a7)
 - **Read:** both commits up to 19137c198; here they are 65aab8f5b and 0252e9633, with equal patches by `git patch-id`. The second one repairs what I had found at the first: the children of a node do not come in order, so a child could start behind its own form and miss it. Four rows hold that, a `using` without a later match among them, which main misses today.
-- **Gate of landing place 1; I read its log.** On cdada240b the front suite is green, and every other check but script-tests, which had one red row, of T-P6-876. 3d41081a7 repairs that row; outside the plan files only tests/run-generators.test.ts differs. `work-count.test.ts` is green alone there too, 3 rows.
+- **Gate of landing place 1; I read its log.** On cdada240b the front suite is green, and every other check but script-tests, which had one red row, of T-P6-876. 3d41081a7 repairs that row; outside the plan files only tests/run-generators.test.ts differs. `work-count.test.ts` is green alone as well, 3 rows, in the worktree of the place at 10:08, on a head before these two.
 - **Still open when this was written:** script-tests on 3d41081a7. The place merges only when it is green.
 - **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), Stryker, and GitHub, where the limits of `work-count` have their real proof.
