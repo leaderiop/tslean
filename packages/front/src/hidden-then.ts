@@ -15,14 +15,14 @@ import { exprParts, pushAll, resolveDecl, unaliased, walkExpr, walkStmts, type A
 import { formOfValue } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./diagnostics.ts"
 import { entriesOf } from "./no-prototype.ts"
-import { holdsType, localDefinitions, returnValues } from "./ownership/made-by-program.ts"
+import { localDefinitions, returnValues, typesHolding } from "./ownership/made-by-program.ts"
 import { identitySources, isFreshStorage } from "./value-sources.ts"
 
 /** The id prefix of the entry of a `return` that can give back an object from outside. */
 export const THEN_PREFIX = "a:then."
 
 const typesOf = (program: TsirProgram): readonly TsirTypeDecl[] => program.modules.flatMap((m) => m.types)
-const declsOf = (program: TsirProgram): DeclTable => new Map<string, TsirTypeDecl>(typesOf(program).map((t) => [t.id as string, t] as const))
+const declsOf = (program: TsirProgram): ReadonlyMap<string, TsirTypeDecl> => new Map<string, TsirTypeDecl>(typesOf(program).map((t) => [t.id as string, t] as const))
 
 /** Whether each value of `type` is one of the kinds that `is` names, through an alias, an option and a union. A kind that is not named here is none. */
 function isAlways(type: TsirType, decls: DeclTable, is: (own: TsirType) => boolean): boolean {
@@ -104,14 +104,11 @@ export function thenRefusals(
   const classes = new Set([...owners].map((owner) => owner.replace(/^v:/, "t:")))
   const shows = (type: TsirType): boolean => showsThen(type, decls, classes)
   if (!typesOf(program).some(({ id }) => shows({ k: "ref", decl: id }))) return found
-  const holds = new Map<TsirType, boolean>()
+  const holds = typesHolding(decls, shows)
   for (const { id, visit } of bodiesOf(program)) {
     let first: TsirExpr | undefined
     visit((expr) => {
-      if (first !== undefined) return
-      const held = holds.get(expr.type) ?? holdsType(expr.type, decls, shows)
-      holds.set(expr.type, held)
-      if (held) first = expr
+      if (first === undefined && holds(expr.type)) first = expr
     })
     if (first !== undefined) refuse(id, first.span, "the type of this value shows an object with a member `then` that can be called")
   }

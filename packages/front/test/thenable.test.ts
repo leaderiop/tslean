@@ -227,6 +227,27 @@ describe("an object with a `then` that the program makes is refused where there 
   })
 })
 
+/** T-P6-382: written out, 30 levels of a tuple that has the next one twice are 2^30 types, and the search for a shown `then` begins only where a type shows one. */
+it("a shown `then` beside 30 levels of nested tuples: only what has it is refused", { timeout: 60_000 }, async () => {
+  const files = new WrittenFiles("tsl-thenable-deep-")
+  files.write("tsconfig.json", programConfig({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, target: "esnext", module: "nodenext", types: [] }, files: ["input.ts"] }))
+  const refusedAt = async (levels: number) => {
+    const levelsOf = (name: string, last: string): readonly string[] => [`type ${name}0 = ${last}`, ...Array.from({ length: levels }, (_, i) => `type ${name}${i + 1} = readonly [${name}${i}, ${name}${i}]`)]
+    files.write("input.ts", `interface Rec { readonly id: number }
+interface Later { readonly id: number; readonly then: (give: (text: string) => void) => void }
+${[...levelsOf("Plain", "Rec"), ...levelsOf("Holding", "Later")].join("\n")}
+export async function give(r: Rec): Promise<Rec> { return r }
+export function plain(t: Plain${levels}): Plain${levels} { const [a, b] = t; return [b, a] }
+export function holding(t: Holding${levels}): Holding${levels} { const [a, b] = t; return [b, a] }
+`)
+    const { outcomes: all } = await extractProgram(`${files.root}/tsconfig.json`, { repoRoot: files.root })
+    return Object.fromEntries(all.filter((o) => o.decl.startsWith("v:")).map((o) => [o.decl.replace(/^.*#/, ""), o.codes]))
+  }
+  const refused = { give: [], plain: [], holding: ["TSL-E407"] }
+  expect(await refusedAt(10)).toEqual(refused)
+  expect(await refusedAt(30)).toEqual(refused)
+})
+
 /** Each function beside no other async function of its file: what another one gives back must not be the only reason for a refusal. */
 describe("the same with one async function in the program", () => {
   const files = new WrittenFiles("tsl-thenable-")
