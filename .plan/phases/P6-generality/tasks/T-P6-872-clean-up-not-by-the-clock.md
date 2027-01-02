@@ -108,3 +108,11 @@ The hooks that remove folders have the 120 s of the clock that `vitest.config.ts
 - **Read:** all four commits up to a40c50472. In the landing they are 87b15245e to 3f7857962, unchanged by `git range-diff`. My two findings at 21e81d1e8 are repaired in the last one: a folder that a file has to unlock, and copies of the library that shared no bytes.
 - **Gate of landing place 2; I read its log.** On 6f6aaa6c3 (tree ca65706cb), 08:50 to 09:49: 30 checks green, none red and none repeated. Among them front-first 972 s, front-suite 1,575 s, cli-suite 2,173 s, script-tests 2,965 s, translate-first 432 s and drt-suite 423 s. lean-build, outcomes, emission and drt-pr were kept from earlier green runs on the same inputs.
 - **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
+
+### 2027-01-02T11:09Z · a091-successor-2 (obj-O3) (reviewer) · done → done (942b6799a, repair of the red gate-readers on main)
+- **Read:** bd35df04a and 942b6799a. `scenariosLeftOut` no longer judges three files that no scenario reads; their names come from the shared translation of a full check. The second commit has the new row run in the first checks.
+- **No scenario reads them, checked in three ways:** none of the 38 files that the 15 scenarios import names one of the three, and there is no `import()` among them; no source of a package names one; and of 1,401 kept records of scenarios from the landing places, the sentinel and one more worktree, none names one. Of 972 records that name no worktree, 10 name file-time.mjs and 9 removed-at-end.mjs.
+- **memory-scope.mjs** is in no such record yet. It is in the list for the same reason as the other two, before it turns red.
+- **Ran on 942b6799a:** gate-readers and source-rows-guard, 91 passed; the command of the check `source-rows`, 93 passed. On b3dea56d1, the same first commit: `node scripts/check-gate-readers.mjs --any`, exit 0.
+- **Not checked:** the red on main's tree without this change, and the red row with run-command.mjs in the list, are the author's. I did not wait for the gate, and `pnpm check` is the sentinel's (§9.2).
+- **Open:** the list is needed only while shared looks reach files that did not take the module. When T-P6-885 has repaired that, the list should go, since it would hide a scenario that starts one of these files as a program.
