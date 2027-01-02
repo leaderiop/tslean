@@ -18,12 +18,14 @@ touches:
   - "packages/front/test/node-reads-once.test.ts"
   - "packages/front/test/node-reads-kept.test.ts"
   - "packages/front/test/src-memo-order.test.ts"
-  - "tests/mutation-scope.test.ts"
+  - "tests/program-runs.test.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/changes/CCR-EL-870.md"
   - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-870
 ---
 
 # T-P6-871 — One Node reads the files of every project that a process opens
@@ -72,3 +74,9 @@ A process that opens many projects starts one reader for all of them (T-P6-860),
 - Below it are two commits with the types of `node:worker_threads` from T-P6-868; they go away with the rebase when that one is on main.
 - Ran: node-reads-kept (15 rows) and node-reads-once with Node 26, node-reads, node-reads-kept and node-reads-once together (71) with 22.22.0 and before the last small change (ts-lean as a thread), src-memo-order with 26. node-reads with 26 ran on the first version of the code. Quick checks: eight of nine green; `plan-state` is red because the branch is older than this task. Not run: the front suite and the others, by word of the coordinator until landing place 2 is through.
 - Reviewer: a92d7a85af4dcdf1b.
+
+### 2027-01-02T07:15Z · obj-O1 · review → review
+- New head e8e61da8f: on main 07528d2d5 and T-P6-870 (52404d71a), with two repairs after the handoff.
+- **From the review (now 3256edd85):** a process that may start no thread (`--permission`) had an error, and now asks a fresh Node; so does one with other data about characters (`--icu-data-dir`). A row for each.
+- **Own finding, e8e61da8f:** node-reads-once was red after node-reads-kept in one process (five rows, 18 of 23 green). The last row of node-reads-kept left a front end whose reader it had ended, and the next test file loaded that one. With the order forced it is red with Node 26.13.0 and 22.22.0, and in the other order green. Now node-reads-kept empties the module registry at its end. The answers were right all the time; only the count of questions showed it.
+- The thread stands in the table of EL-COMP-009 §8.3 and of `tests/program-runs.test.ts` (T-P6-867), with CCR-EL-870.
