@@ -11,8 +11,8 @@
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 6 |
-| `done` | 1174 |
+| `review` | 5 |
+| `done` | 1175 |
 | `dropped` | 37 |
 | **total** | **1390** |
 
@@ -1317,7 +1317,7 @@ Sizes: S = 662, M = 558, L = 170 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-845](phases/P6-generality/tasks/T-P6-845-a-match-has-a-type-of-its-own.md) | A match has a type of its own: `m.index`, `m.input` and `m.groups` are accepted and proven | front | L |  | T-P6-840 |  | `claimed` | obj-O1 |
 | [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `claimed` | obj-O6 |
 | [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `claimed` | obj-O5 |
-| [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `review` | obj-O6 |
+| [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
 | [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `done` | obj-O3 |
 | [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `done` | obj-O1 |

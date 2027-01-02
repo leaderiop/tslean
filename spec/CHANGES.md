@@ -9,6 +9,7 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.687 | 2027-01-01 | [CCR-EL-854](changes/CCR-EL-854.md) | T-P6-848 | components/013-tsl-report | |
 | 1.686 | 2027-01-01 | [CCR-EL-859](changes/CCR-EL-859.md) | T-P6-859 | components/011-effect-adapter | |
 | 1.685 | 2027-01-01 | [CCR-EL-860](changes/CCR-EL-860.md) | T-P6-860 | components/008-tsl-diagnostics | |
 | 1.684 | 2027-01-01 | [CCR-EL-855](changes/CCR-EL-855.md) | T-P6-852 | components/006-jsnum-semantics, components/007-ownership-tier1, behaviors/004-tier1-ownership, components/005-tsir-v0 | |
