@@ -3,7 +3,7 @@ id: T-P6-886
 title: "A read of the panic sweep is known by its place in the script, and a question that two tests ask is run once"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T09:14Z
 size: S
@@ -36,10 +36,10 @@ The panic sweeps cost less for the same questions and the same judgement.
 
 ## Acceptance criteria
 
-- [ ] Each read has the same answer (query, asking line, its caller) as from the text of its own stack, over the whole of the four sweep files. (Until the review this said "the same key"; that does not hold, 339 of 8.4 million keys differ, where one function is called under several names.)
-- [ ] Only the two callers in the sweep use the place
-- [ ] The 27 questions are run once, and each test keeps its own judgement, alone and in both orders
-- [ ] Instructions before and after
+- [x] Each read has the same answer (query, asking line, its caller) as from the text of its own stack, over the whole of the four sweep files. (Until the review this said "the same key"; that does not hold, 339 of 8.4 million keys differ, where one function is called under several names.)
+- [x] Only the two callers in the sweep use the place
+- [x] The 27 questions are run once, and each test keeps its own judgement, alone and in both orders
+- [x] Instructions before and after
 
 ## Progress log
 
@@ -56,3 +56,10 @@ The panic sweeps cost less for the same questions and the same judgement.
 
 ### 2027-01-02T15:06Z · obj-O1 · review, second round, head 0cbf3a4cc
 - **Did:** the review found that no row held `faultyRun`'s key and its `recurs`. One row more: at one read number of both projects, once and again and again, each shared run is equal to a run of its own. Red for each of the three altered forms that lived (no `recurs` in the key, `run` with `false`, no name in the key) and for runs that are not kept. The first criterion says what holds.
+
+### 2027-01-02T15:19Z · a91488634540f9860/obj-O3 (reviewer) · review → done (0cbf3a4cc)
+- **Read:** the whole change at 9744e0062 and the one row that 0cbf3a4cc adds. Only the two callers in the sweep use the place.
+- **The first criterion, by a check of my own at 9744e0062:** in `recurring-panic-reads`, `lower-panic`, and the other files of the sweep, each read was answered by its place and by its own stack text. 27.3 million reads, none different.
+- **Mutants by hand at 9744e0062:** no position, one frame too many or too few, a frame of our own that stays, and two reads that share a run are killed. No script name and no function name live and change no answer here. Three in `faultyRun` lived: a key without `recurs`, a run that loses it, a key without the project. The new row kills these three, and runs that are not kept.
+- **Ran at 9744e0062:** the six files, 768 of 768. **At 0cbf3a4cc:** `lower-panic-fixtures` whole in a shuffled order (seed 41), 374 of 374.
+- **Not checked:** the instructions before and after are the author's. **Not run:** the gate, whole suites, `pnpm check` (the sentinel, §9.2).
