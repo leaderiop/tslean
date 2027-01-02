@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, s
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import { openTsRunner } from "@ts-lean/drt"
 import { withSchemaDomains } from "../src/pipeline/drt-corpus.ts"
 import { emittedForm, type EmittedForm } from "../src/pipeline/emitted-form.ts"
@@ -191,6 +191,20 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
     expect(form.sourcesRan).toBeUndefined()
   })
 
+  it("a file that who starts ts-lean has loaded first is not loaded by the compiler of the project (T-P6-867)", async () => {
+    const dir = projectOf({ "a.ts": "export const f = (): number => 1\n" })
+    mkdirSync(join(dir, "node_modules/.bin"), { recursive: true })
+    const tsc = join(dir, "node_modules/.bin/tsc")
+    writeFileSync(tsc, '#!/usr/bin/env node\nconsole.log(globalThis.changed === true ? "changed" : "as it is")\n')
+    chmodSync(tsc, 0o755)
+    writeFileSync(join(dir, "first.cjs"), "globalThis.changed = true\n")
+    vi.stubEnv("NODE_OPTIONS", `--require=${join(dir, "first.cjs")}`)
+    try {
+      expect((await formOf(dir, ["a.ts"])).sourcesRan?.why).toMatch(/says no version: as it is$/)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
   it("the compiler of the project is asked, and one that writes nothing is said, and the sources run", async () => {
     const dir = projectOf({ "a.ts": "export const f = (): number => 1\n" })
     mkdirSync(join(dir, "node_modules/.bin"), { recursive: true })

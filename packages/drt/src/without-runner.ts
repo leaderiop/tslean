@@ -1,6 +1,7 @@
 /** What `@ts-lean/drt` has besides the runs themselves: who reads a report, builds an oracle or draws a case takes it from here (`@ts-lean/drt/without-runner`).
  * It does not load the worker of `tsrunner.ts`, so a test that never runs a program does not read it, and does not run again when it changes. */
 export * from "./arbitrary.ts"
+export { withoutNodeOptions } from "./clean-start.ts"
 export { leaveExitCodeIn, leftEnded } from "./left-threads.ts"
 export { dropCompileCache, keepCompileCacheIn } from "./compile-cache.ts"
 export * from "./compare.ts"

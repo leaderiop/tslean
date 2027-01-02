@@ -891,9 +891,21 @@ post-state is compared (§8.2) and its erased facts (an undeclared field, a clas
 instance, an accessor) are the same `shape` observations as for a result. A
 module whose function mutates captured
 state runs every call in a fresh worker; other modules share one worker per
-module. A worker is started with fixed options and without `NODE_OPTIONS` (T-P6-867): a file
-that who runs ts-lean has loaded first (`--require`) would run in each worker too, and is
-no part of the program.
+module.
+
+*Where code of the program runs* (T-P6-867). A file that who runs ts-lean has loaded first
+(`node --require`, `--import`, `NODE_OPTIONS`) is no part of the program, and `--require` acts in
+each worker too. So what runs code of the program or of its packages gets fixed options, and an
+environment without `NODE_OPTIONS`. `tests/program-runs.test.ts` holds this table, and is red for a
+place that is not in it.
+
+| Place | What runs | Where | Options and environment |
+|---|---|---|---|
+| `packages/drt/src/tsrunner.ts`, `packages/drt/src/effect.ts` | the functions, constants and Effects of the program, for `drt`, for the replay of `analyze` and for the comparison of a library (`against-node.ts`) | a worker of ts-lean | `--no-warnings`, `--experimental-strip-types`, `--experimental-async-context-frame`, as far as the Node knows them; the environment without `NODE_OPTIONS` |
+| `packages/cli/src/pipeline/own-calls.ts` | the tests of a library | a process of its own | the permission model of Node (§8.8); only `TZ` |
+| `packages/cli/src/pipeline/emitted-form.ts` | the compiler that the project has | a process of its own | the command of `compiler-runs.ts`; the environment without `NODE_OPTIONS` |
+| `packages/front/src/node-reads.ts`, `packages/front/src/node-reads-child.ts` | nothing: Node only reads the text | a process of its own | fixed options; an empty `NODE_OPTIONS` |
+| `packages/drt/src/schema.ts` | the module of an Effect schema that inputs are drawn from, and its checks | the thread of ts-lean itself | **those of who runs ts-lean**: open, T-P6-868 |
 
 A module that leaves a **runner fault**, an unhandled promise rejection or an
 uncaught exception from a timer (for example `Promise.reject(new Error(...))`

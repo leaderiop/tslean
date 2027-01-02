@@ -76,7 +76,7 @@ declare module "node:child_process" {
   export function execFile(
     file: string,
     args: readonly string[],
-    options: { readonly cwd?: string; readonly encoding: "utf8"; readonly maxBuffer?: number },
+    options: { readonly cwd?: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly env?: Readonly<Record<string, string | undefined>> },
     callback: (error: ExecFileException | null, stdout: string, stderr: string) => void,
   ): unknown
 }

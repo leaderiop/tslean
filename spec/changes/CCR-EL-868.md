@@ -11,4 +11,4 @@ CCR-EL-868 — T-P6-867: the row of `TSL-E015`, point 10, says that the Node tha
 
 ## spec/components/009-drt-encoding.md
 
-CCR-EL-868 — T-P6-867: §8.6, the program that runs, names the one place; the functions of the program run in a worker that has no option of who runs ts-lean. Until now a file loaded with `--require`, by an option or by `NODE_OPTIONS`, changed Node's side of the comparison.
+CCR-EL-868 — T-P6-867: §8.6, the program that runs, names the one place; §8.3, a table of every place where code of the program or of its packages runs, each with fixed options and without those of who runs ts-lean; one is open (T-P6-868). Until now a file loaded with `--require`, by an option or by `NODE_OPTIONS`, changed Node's side of the comparison.

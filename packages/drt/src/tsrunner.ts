@@ -3,6 +3,7 @@ import type { DisguisedAs } from "./other-kind.ts"
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+import { withoutNodeOptions } from "./clean-start.ts"
 import { isStackLimit } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
@@ -65,15 +66,10 @@ export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectSe
 const FRAME = "--experimental-async-context-frame"
 const self = process as unknown as { readonly env: Readonly<Record<string, string | undefined>>; readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }
 
-/** All options of a worker (T-P6-867). None comes from who started ts-lean, and neither does `NODE_OPTIONS`: a file that they load first (`--require`) runs in each
+/** All options of a worker (T-P6-867). None comes from who started ts-lean (see `withoutNodeOptions` too): a file that they load first (`--require`) runs in each
  * worker too, and what it changes there is no part of the program. A module and its library can be TypeScript. And the call that a fault comes from is known
  * without a cost to the program (T-P6-604) by an option that Node 22 and 23 take and later ones have on. */
 export const workerFlags = (known: ReadonlySet<string> = self.allowedNodeEnvironmentFlags): readonly string[] => ["--no-warnings", "--experimental-strip-types", FRAME].filter((flag) => known.has(flag))
-/** What the program finds in `process.env`. Read at each start: the zone of a run is set there. */
-const workerEnvironment = (): Readonly<Record<string, string | undefined>> => {
-  const { NODE_OPTIONS: _, ...own } = self.env
-  return own
-}
 
 /** The object that a member of a class is called on (T-P6-610): `new C(…)` with the first `args` arguments of the call; `rest`: the last of
  * them is the list of a rest parameter of the constructor. With `filled` no code of the class runs: the first argument is a record, and the
@@ -1170,7 +1166,7 @@ class Runner implements TsRunner {
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
-    const start = (): Worker => new Worker(WORKER_SOURCE, { eval: true, execArgv: workerFlags(), env: workerEnvironment(), workerData: { moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, watched: this.watched, ledger: this.ledger, ...this.handed } })
+    const start = (): Worker => new Worker(WORKER_SOURCE, { eval: true, execArgv: workerFlags(), env: withoutNodeOptions(self.env), workerData: { moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, watched: this.watched, ledger: this.ledger, ...this.handed } })
     try {
       worker = start()
     } catch (failure) {

@@ -6,6 +6,7 @@ import { execFile } from "node:child_process"
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { SourcesRan } from "@ts-lean/drt"
+import { withoutNodeOptions } from "@ts-lean/drt/without-runner"
 import { compilerOf, compilerRun, writtenTo, type CompilerRun } from "@ts-lean/front/compiler-runs.ts"
 
 export interface EmittedForm {
@@ -52,7 +53,7 @@ const entriesOf = (sources: string, at: string) => readdirSync(join(sources, at)
 interface Said { readonly ok: boolean; readonly text: string }
 const run = (file: string, args: readonly string[], cwd: string, signal: AbortSignal | undefined): Promise<Said> =>
   new Promise((done) => {
-    execFile(file, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(signal === undefined ? {} : { signal }) }, (error, stdout, stderr) => { done({ ok: error === null, text: `${stdout}${stderr}`.trim() || (error?.message ?? "") }) })
+    execFile(file, args, { cwd, env: withoutNodeOptions(process.env), encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(signal === undefined ? {} : { signal }) }, (error, stdout, stderr) => { done({ ok: error === null, text: `${stdout}${stderr}`.trim() || (error?.message ?? "") }) })
   })
 
 type Manifest = Readonly<Record<string, unknown>> & { readonly type?: unknown }

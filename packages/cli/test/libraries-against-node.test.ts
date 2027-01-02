@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import { compareProjectWithNode, exportInner, innerName, troubleOf, verdictsOf } from "../src/pipeline/against-node.ts"
 import type { AgainstNodeOptions, ProjectAgainstNode } from "../src/pipeline/against-node.ts"
@@ -181,6 +181,18 @@ describe("lib", () => {
     const tsconfig = projectIn(sources, { "lib.ts": "export const n = (x: unknown): number => (x === 0 ? 0 : 1)\n", "lib.test.ts": test })
     return { sources, own: ownCalls({ tsconfig, sources, work, functions: [fn({ key: "v:src/lib.ts#n", module: "src/lib.ts", name: "n", exported: true, params: [NUM] })], ...(limitMs === undefined ? {} : { limitMs }) }) }
   }
+
+  it("the calls of a test are those without the files that who starts ts-lean has loaded first (T-P6-867)", { timeout: 120000 }, async () => {
+    const first = join(fresh(), "first.cjs")
+    writeFileSync(first, "Math.max = () => 42\n")
+    vi.stubEnv("NODE_OPTIONS", `--require=${first}`)
+    try {
+      const { own } = ownOf('import { it } from "vitest"\nimport { n } from "./lib"\nit("x", () => { n(Math.max(1, 2)) })\n')
+      expect((await own).calls.get("v:src/lib.ts#n")).toEqual([[2]])
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 
   it("a file outside of the folder of the project is in the copy, not beside its source, and gets no more of Node than a test does (T-P6-867)", { timeout: 120000 }, async () => {
     const [folder, work] = [fresh(), fresh()]
