@@ -373,7 +373,7 @@ function bracketsOf(words: readonly Word[]): Brackets {
     for (let i = from; i < words.length; i += 1) {
       const { kind, isFirst } = words[i]!
       if (kind === SyntaxKind.CommaToken || kind === SyntaxKind.SemicolonToken || CLOSES.has(kind)) return i - 1
-      if (isFirst && i > from && !CONTINUES.has(kind) && !(ASKS_FOR_A_VALUE.has(words[i - 1]!.kind) && !isMemberName(words, i - 1))) return i - 1
+      if (isFirst && !CONTINUES.has(kind) && !(ASKS_FOR_A_VALUE.has(words[i - 1]!.kind) && !isMemberName(words, i - 1))) return i - 1
       if (kind === SyntaxKind.QuestionToken) choices += 1
       if (kind === SyntaxKind.ColonToken) {
         if (choices === 0) return i - 1
@@ -418,7 +418,7 @@ const CALLS: ReadonlySet<string> = new Set(["call", "apply"])
 export function firstAwait(text: string): number | undefined {
   const words = wordsOf(text)
   const { kindAt, after, inBraces, endOfValue } = bracketsOf(words)
-  const isName = (i: number): boolean => (kindAt(i) ?? 0) >= SyntaxKind.Identifier || kindAt(i) === SyntaxKind.PrivateIdentifier
+  const isName = (i: number): boolean => (kindAt(i) ?? 0) >= SyntaxKind.Identifier
   /** The name of a member, or one of an import or an export: `await() {`, `await = 1`, `{ x as await }`. */
   const isOnlyName = (i: number): boolean => {
     const [next, open] = [kindAt(i + 1), i + 1]
@@ -441,7 +441,7 @@ export function firstAwait(text: string): number | undefined {
     if (kindAt(arrow) === SyntaxKind.EqualsGreaterThanToken) return inBraces(arrow + 1) ?? [arrow + 1, endOfValue(arrow + 1)]
     // A method. `async in (o)` and `async [k](1)` are values too, and a block can stand on the line below them.
     const key = kindAt(next) === SyntaxKind.AsteriskToken ? next + 1 : next
-    const open = kindAt(key) === SyntaxKind.OpenBracketToken ? after(key) : isName(key) || isText(words[key]) || kindAt(key) === SyntaxKind.NumericLiteral ? key + 1 : -1
+    const open = kindAt(key) === SyntaxKind.OpenBracketToken ? after(key) : key + 1
     return kindAt(open) === SyntaxKind.OpenParenToken && words[after(open)]?.isFirst === false ? inBraces(after(open)) : undefined
   }
   // What stands before the body, as a computed name or a default, is read as anything else is.
@@ -710,7 +710,7 @@ class Outside {
 
   /** By its ending, by the `type` of its package, or by a statement that only an ES module can have. */
   private isEsModule(path: string): boolean {
-    if (isNoCode(path) || /\.cjs$/i.test(path)) return false
+    if (isNoCode(path)) return false
     return this.kindOf({ fileName: path } as SourceFile) === "es" || this.loads(path).isEs
   }
 
