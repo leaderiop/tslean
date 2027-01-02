@@ -151,7 +151,7 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     for (const m of extraction.program.modules) {
       const realm = m.assumptions.filter((a) => /^a:realm\.\d+$/.test(a.id))
       expect(realm.map((a) => a.id)).toEqual(REALM_ASSUMPTIONS.map((_, i) => `a:realm.${i + 1}`))
-      expect(realm[6]?.note).toBe("a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` has the iterator that the library `effect` gives it, and no iterator of its own")
+      expect(realm[6]?.note).toBe("a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` from outside the program is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`")
     }
   })
 

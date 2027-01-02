@@ -1,10 +1,11 @@
 import { isDeepStrictEqual } from "node:util"
-import { Effect } from "effect"
+import { Effect, Option, Result } from "effect"
 import { beforeEach, describe, expect, it } from "vitest"
 import * as effect from "./fixtures/library-object-kind/effect.ts"
 import * as handed from "./fixtures/library-object-kind/handed.ts"
 import * as input from "./fixtures/library-object-kind/input.ts"
-import { EFFECT_ITERATOR, LIBRARY_OBJECTS } from "../src/ownership/realm.ts"
+import * as other from "./fixtures/library-object-kind/other-values.ts"
+import { LIBRARY_EFFECTS, LIBRARY_OBJECTS, REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-846 (EL-COMP-007 §10, realm assumption 7): the model answers what is asked of a `Map`, a `Set` or a `Date` by its content. Node asks the object, and
@@ -206,14 +207,43 @@ describe("a library object of a caller (T-P6-846)", () => {
     expect([has!.id, get!.id]).toEqual(["a:realm.7.mapWritable.1", "a:realm.7.mapWritable.2"])
     expect(has!.span.start).toBeLessThan(get!.span.start)
   })
-  it("`yield*` asks an `Effect` for its iterator, and `Effect.map` does not", () => {
-    const odd: Effect.Effect<number> = Object.defineProperty(Effect.succeed(1), Symbol.iterator, { value: () => Effect.succeed(7)[Symbol.iterator]() })
-    const run = (e: Effect.Effect<number>): number => Effect.runSync(e)
-    expect([effect.asked(odd), effect.askedOfField(odd), effect.askedOfCall(odd), effect.notAsked(odd)].map(run)).toEqual([7, 7, 7, 1])
-    const entry = "`yield*` asks an `Effect` for its iterator, and the `Effect` may come from outside the program"
-    expect(["asked", "askedHeld", "askedOfCall", "notAsked", "ownEffect", "askedService"].map((name) => says(name, "effect.ts"))).toEqual([[entry], [entry], [entry], [], [], []])
-    expect(outcome("askedService", "effect.ts")).toEqual(["extracted"])
-    expect(notes("asked", "effect.ts")[0]).toContain(`relies on realm assumption 7 (${EFFECT_ITERATOR}): `)
+  it("an `Effect` with a member of its own answers by the way it is run, so each place that runs one has the entry", () => {
+    const withMember = (key: PropertyKey, value: unknown): Effect.Effect<number> => Object.defineProperty(Effect.succeed(1), key, { value })
+    const iterator = withMember(Symbol.iterator, () => Effect.succeed(7)[Symbol.iterator]())
+    const ways = {
+      asked: effect.asked, askedOfField: effect.askedOfField, askedOfCall: effect.askedOfCall, mapped: effect.mapped, chained: effect.chained, given: effect.given,
+      givenByFunction: (e: Effect.Effect<number>) => effect.givenByFunction(() => e), caught: effect.caught, both: (e: Effect.Effect<number>) => Effect.map(effect.both(e), ([, n]) => n),
+      eitherWay: (e: Effect.Effect<number>) => effect.eitherWay(true, e), yieldsMapped: effect.yieldsMapped, keeps: effect.keeps,
+    }
+    const answers = (e: Effect.Effect<number>) => Object.fromEntries(Object.entries(ways).map(([name, way]) => [name, Effect.runSync(way(e))]))
+    const one = Object.fromEntries(Object.keys(ways).map((name) => [name, 1]))
+    expect(answers(Effect.succeed(1))).toEqual(one)
+    expect(answers(iterator)).toEqual({ ...one, asked: 7, askedOfField: 7, askedOfCall: 7 })
+    expect(answers(withMember("value", 7))).toEqual({ ...one, asked: 7, askedOfField: 7, askedOfCall: 7, given: 7, givenByFunction: 7, caught: 7, keeps: 7 })
+    expect(answers(withMember("pipe", () => 7))).toEqual(one)
+    const entry = (by: string): readonly string[] => [`${by} runs an \`Effect\` that may come from outside the program`]
+    expect(Object.fromEntries(program.modules.find((m) => m.path.endsWith("/effect.ts"))!.functions.map(({ name }) => [name, says(name, "effect.ts")]))).toEqual({
+      asked: entry("`yield*`"), askedHeld: entry("`yield*`"), askedOfCall: entry("`yield*`"), mapped: entry("`Effect.map`"), chained: entry("`Effect.flatMap`"), given: entry("`Effect.flatMap`"),
+      givenByFunction: entry("`Effect.flatMap`"), caught: entry("`Effect.catch`"), both: entry("`Effect.all`"), eitherWay: entry("`Effect.map`"), yieldsMapped: entry("`Effect.map`"),
+      askedOfField: [], back: [], keeps: [], holds: [], ownMapped: [], ownChained: [], ownEffect: [], made: [], askedService: [],
+    })
+    expect(notes("asked", "effect.ts")[0]).toContain(`relies on realm assumption 7 (${LIBRARY_EFFECTS}): `)
+  })
+  it("of an `Option` and a `Result` only fields are read, which another assumption is about; any other value of `effect` is refused", () => {
+    const refused = ["isSomeOf", "mapOf", "pipeOf", "pipeOfResult", "pipeOfEffect", "tagOfExit", "yieldOfExit", "reasons"]
+    expect(refused.map((name) => outcome(name, "other-values.ts"))).toEqual(refused.map(() => ["refused", "TSL-E401"]))
+    expect(["sizeOf", "loopOf"].map((name) => outcome(name, "other-values.ts"))).toEqual([["refused", "TSL-E116"], ["refused", "TSL-E116"]])
+    for (const name of ["isSome", "valueOr", "isSuccess", "successOr", "sameTag"]) expect([name, ...outcome(name, "other-values.ts"), says(name, "other-values.ts")]).toEqual([name, "extracted", []])
+    const answers = (o: Option.Option<number>, r: Result.Result<number, string>) => [other.isSome(o), other.valueOr(o), other.isSuccess(r), other.successOr(r), other.sameTag(o)]
+    const own = <T extends object>(value: T): T => Object.defineProperties(value, { [Symbol.iterator]: { value: () => [7][Symbol.iterator]() }, pipe: { value: () => 7 } })
+    const byHand = <T extends object>(value: object): T => value as T
+    expect(answers(Option.some(1), Result.succeed(1))).toEqual([true, 1, true, 1, true])
+    expect(answers(own(Option.some(1)), own(Result.succeed(1)))).toEqual([true, 1, true, 1, true])
+    expect(answers(byHand({ _tag: "Some", value: 1 }), byHand({ _tag: "Success", success: 1 }))).toEqual([true, 1, true, 1, true])
+    // The third part of the realm assumptions excludes this one.
+    let reads = 0
+    expect(other.sameTag(Object.defineProperty(Option.some(1), "_tag", { get: () => (reads++ === 0 ? "Some" : "None") }))).toBe(false)
+    expect(REALM_ASSUMPTIONS[2]).toBe("no accessors/`valueOf` on data types")
   })
   it("each way in which the program could make such an object is refused, and so is each type of a library without a model", () => {
     const refused = (file: string) => Object.fromEntries(outcomes.filter((o) => o.status === "refused" && o.decl.startsWith(`v:${DIR}/${file}#`)).map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.codes[0]]))

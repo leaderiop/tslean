@@ -127,8 +127,8 @@ REQUIREMENT: A first-position spread over a non-exact record, admitted only
 REQUIREMENT: A value whose runtime kind is not an object record (an array, a
   string, a `Map`, a `Set`, a function, a number) SHALL NOT flow into a
   declared record type (TSL-E305).
-REQUIREMENT: Each place that asks a `Date`, a `Map`, a `Set` or the iterator of
-  an `Effect`, which verified code did not make, admitted only under realm
+REQUIREMENT: Each place that asks a `Date`, a `Map` or a `Set`, or runs an
+  `Effect`, which verified code did not make, admitted only under realm
   assumption 7, SHALL be recorded as the located reliance
   `a:realm.7.<name>.<n>` of its declaration; a cast into `Date` of a value
   that is not a `Date` SHALL be refused (TSL-E305).
@@ -166,9 +166,10 @@ REQUIREMENT: Every extracted TSIR module SHALL carry the realm assumptions
   by hand: its prototype is the one of that constructor, and it has no own
   member with the name of a built-in one, or with a well-known symbol as its
   key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and
-  the others); an `Effect` has the iterator that the library `effect` gives it,
-  and no iterator of its own"; "every local-time operation of a run reads one
-  host time-zone offset function, which does not change during the run (e.g.
+  the others); an `Effect` from outside the program is as the library `effect`
+  made it, with no member of its own in place of one that the library gives it,
+  such as its iterator or its `value`"; "every local-time operation of a run
+  reads one host time-zone offset function, which does not change during the run (e.g.
   `process.env.TZ` is not reassigned; Node 26 breaks this by itself where a
   zone changes its offset twice within 19 days: its answer in between can
   depend on the dates read before), and LocalTime and UTC are computed from it

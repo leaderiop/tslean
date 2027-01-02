@@ -143,7 +143,11 @@ const ROWS: Readonly<Record<string, Row>> = {
   },
   "realm.7, located: an `Effect` with an iterator of its own": {
     files: one('import { Effect } from "effect"\nexport const f = (e: Effect.Effect<number>): Effect.Effect<number> => Effect.gen(function* () { return yield* e })'), usesEffect: true, holds: "return E.runSync(M.f(E.succeed(1))) === 1",
-    breaks: "return E.runSync(M.f(Object.defineProperty(E.succeed(1), Symbol.iterator, { value: () => E.succeed(7)[Symbol.iterator]() }))) === 1", words: "no iterator of its own", why: "`yield*` runs what the iterator gives",
+    breaks: "return E.runSync(M.f(Object.defineProperty(E.succeed(1), Symbol.iterator, { value: () => E.succeed(7)[Symbol.iterator]() }))) === 1", words: "such as its iterator", why: "`yield*` runs what the iterator gives",
+  },
+  "realm.7, located: an `Effect` with a `value` of its own": {
+    files: one('import { Effect } from "effect"\nexport const f = (e: Effect.Effect<number>): Effect.Effect<number> => Effect.map(e, (n) => n)'), usesEffect: true, holds: "const e = E.succeed(1); return E.runSync(M.f(e)) === E.runSync(e)",
+    breaks: 'const e = Object.defineProperty(E.succeed(1), "value", { value: 7 }); return E.runSync(M.f(e)) === E.runSync(e)', words: "or its `value`", why: "`Effect.map` runs the `Effect` another way than who runs it alone",
   },
   "realm.10": {
     files: one("declare const top: { readonly Math: { abs: (n: number) => number } }\nexport const f = (n: number): number => Math.abs(n)\nexport function other(): void { top.Math.abs = () => 7 }"),

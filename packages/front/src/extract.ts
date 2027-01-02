@@ -309,7 +309,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       }
       // The per-call reliances on the seventh (T-P6-52): one located `a:realm.7.<name>.<n>` per use of a `Date`, a `Map`, a `Set` or an
       // `Effect` that the program did not make (T-P6-846), read off the final program (every declaration in it survived).
-      const sevens = libraryObjectReliances(program).sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.span.start - b.span.start))
+      const sevens = libraryObjectReliances(program, EFFECT_APPLICATIONS).sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.span.start - b.span.start))
       const sevenCounters = new Map<string, number>()
       for (const reliance of sevens) {
         const n = (sevenCounters.get(reliance.decl) ?? 0) + 1

@@ -1,7 +1,8 @@
 import { resolveDecl, unaliased, walkExpr, walkStmts, type DeclId, type DeclTable, type TsirExpr, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinCallOf, isDateValueType, type BuiltinRef } from "@ts-lean/tsir/builtins"
-import { holdsMade, holdsType, madeByProgram } from "./made-by-program.ts"
-import { EFFECT_ITERATOR, LIBRARY_OBJECTS, type LocatedReliance } from "./realm.ts"
+import type { LibraryApplications } from "../function-sources.ts"
+import { holdsMade, holdsType, lambdaReturns, madeByProgram } from "./made-by-program.ts"
+import { LIBRARY_EFFECTS, LIBRARY_OBJECTS, type LocatedReliance } from "./realm.ts"
 
 /* A library object that the program did not make (T-P6-846, EL-COMP-007 §10). The model answers `m.get(k)`, `[...m]` and `d.getTime()` by the content of
  * the object. JavaScript asks the object: one of `class Counts extends Map { get(k) { … } }` has the type `Map` for TypeScript, and so has an object made
@@ -29,12 +30,12 @@ function kindsOf(type: TsirType, decls: DeclTable): readonly LibraryObject[] {
 }
 
 /** Every place of `program` that asks a library object which the program did not make, per function and constant in the order of the source. */
-export function libraryObjectReliances(program: TsirProgram): LocatedReliance[] {
+export function libraryObjectReliances(program: TsirProgram, library: LibraryApplications): LocatedReliance[] {
   const functions = program.modules.flatMap((m) => m.functions)
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const isMade = madeByProgram(functions, constants, decls)
-  const ofDecl = (decl: DeclId, visit: (visitor: TsirVisitor) => void): LocatedReliance[] => reliancesOf(decl, visit, decls, (value) => isMade(decl, value))
+  const ofDecl = (decl: DeclId, visit: (visitor: TsirVisitor) => void): LocatedReliance[] => reliancesOf(decl, visit, decls, library, (value) => isMade(decl, value))
   return [
     // A condition of a specification asks none: a parameter of such a type is no name there (`TSL-E262`).
     ...functions.flatMap((fn) => ofDecl(fn.id, (visitor) => walkStmts(fn.body, visitor))),
@@ -42,7 +43,7 @@ export function libraryObjectReliances(program: TsirProgram): LocatedReliance[] 
   ]
 }
 
-function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls: DeclTable, isMade: (value: TsirExpr) => boolean): LocatedReliance[] {
+function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls: DeclTable, library: LibraryApplications, isMade: (value: TsirExpr) => boolean): LocatedReliance[] {
   const found: LocatedReliance[] = []
   const rely = (at: TsirExpr, assumed: string, what: string): void => void found.push({ decl, span: at.span, note: `${decl} relies on realm assumption 7 (${assumed}): ${what} (spec 007 §10)` })
   /** The kinds of library object in a value of `type`, at any depth. */
@@ -62,7 +63,24 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
   const asksFor = (at: TsirExpr, by: string, kinds: readonly LibraryObject[]): void => {
     if (kinds.length > 0) rely(at, LIBRARY_OBJECTS, `${by} asks a ${[...new Set(kinds)].map((kind) => `\`${kind}\``).join(" or a ")} that may come from outside the program`)
   }
+  const operandsOf = (call: Extract<TsirExpr, { readonly k: "libCall" }>): { readonly operands: readonly TsirExpr[]; readonly by: string } | undefined => {
+    const applied = library.applied(call)
+    return applied !== undefined && "operands" in applied ? applied : undefined
+  }
+  /** Whether `value` is an `Effect` that the program does not make, or a function that may give one back. What a call of the library gives is made by the
+   * library, and the call has an entry of its own for what it is given. */
+  const givesEffect = (value: TsirExpr): boolean => {
+    if (value.k === "lambda") return lambdaReturns(value).some(givesEffect)
+    if (value.k === "libCall" && operandsOf(value) !== undefined) return false
+    const own = unaliased(value.type, decls)
+    const type = own.k === "fn" ? unaliased(own.result, decls) : own
+    return type.k === "lib" && library.computation(type.model) && !isMade(value)
+  }
+  /** An `Effect` is asked and not only run: with a `value` of its own, `Effect.succeed(1)` gives 7 by `yield*` and by `Effect.catch`, and 1 by `Effect.map`. */
+  const runsEffect = (at: TsirExpr, by: string): void => rely(at, LIBRARY_EFFECTS, `${by} runs an \`Effect\` that may come from outside the program`)
   const ofCall = (call: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>): void => {
+    const applied = call.k === "libCall" ? operandsOf(call) : undefined
+    if (applied?.operands.some(givesEffect)) runsEffect(call, applied.by)
     const ref = builtinCallOf(call)?.ref
     if (ref === undefined) return
     const keeps = KEEPS_ARGUMENTS.has(ref.member)
@@ -79,7 +97,7 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
       else if (expr.k === "typeTest" && expr.op === "instanceof") asksFor(expr, "`instanceof`", given(expr.arg))
       else if (expr.k === "array") for (const { k, value } of expr.items) { if (k === "spread") asksFor(value, "a spread", given(value)) }
       // A `yield*` is of an `Effect` always: of anything else it is refused (`TSL-E401`).
-      else if (expr.k === "yieldStar" && !isMade(expr.arg)) rely(expr, EFFECT_ITERATOR, "`yield*` asks an `Effect` for its iterator, and the `Effect` may come from outside the program")
+      else if (expr.k === "yieldStar" && givesEffect(expr.arg)) runsEffect(expr, "`yield*`")
     },
     stmt: (stmt) => { if (stmt.k === "forOf") asksFor(stmt.iterable, "`for…of`", given(stmt.iterable)) },
   })

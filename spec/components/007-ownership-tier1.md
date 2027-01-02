@@ -1487,23 +1487,24 @@ Nothing is refused by this rule, and nothing is said of what happens when the as
 
 Every verification report states the following realm assumptions verbatim:
 
-> builtins unmodified, and no native code that is loaded into the process, whichever way it got
-> in, changes them or a value of the program; no Proxies; no accessors/`valueOf` on data types; no
+> builtins unmodified, and no native code that is loaded into the process, whichever way it got in,
+> changes them or a value of the program; no Proxies; no accessors/`valueOf` on data types; no
 > cross-`await` shared mutable state; bounded recursion depth (no `RangeError` stack overflow);
 > declared properties are own, enumerable data properties; a value typed `Date`, `Map`,
 > `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm
 > itself, not by a class that extends it and not by hand: its prototype is the one of that
 > constructor, and it has no own member with the name of a built-in one, or with a well-known
 > symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the
-> others); an `Effect` has the iterator that the library `effect` gives it, and no iterator of its
-> own; every local-time operation of a run reads one host time-zone offset function, which does
-> not change during the run (e.g. `process.env.TZ` is not reassigned; Node 26 breaks this by
-> itself where a zone changes its offset twice within 19 days: its answer in between can depend on
-> the dates read before), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26
-> specify; no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript
-> engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888
-> UTF-16 code units in Node); the program runs in Node: its global object has the names that Node
-> gives it, and none that only a browser has (e.g. `top` or `document.defaultView`).
+> others); an `Effect` from outside the program is as the library `effect` made it, with no member
+> of its own in place of one that the library gives it, such as its iterator or its `value`; every
+> local-time operation of a run reads one host time-zone offset function, which does not change
+> during the run (e.g. `process.env.TZ` is not reassigned; Node 26 breaks this by itself where a
+> zone changes its offset twice within 19 days: its answer in between can depend on the dates read
+> before), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify; no text,
+> list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no
+> `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in
+> Node); the program runs in Node: its global object has the names that Node gives it, and none
+> that only a browser has (e.g. `top` or `document.defaultView`).
 
 Two of the ten are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf`/`toString`/`[Symbol.toPrimitive]`
@@ -2014,9 +2015,12 @@ member in the place of a built-in one. A well-known symbol counts also where the
   the result of a function of the program that gives one. Where the value comes out of something, an element, a field, a value of a `Map`, the result of a
   function that is handed in, the entry stands. What the program hands out can come back changed: that is in the entry of the place where it goes out
   (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, §9).
-- *An `Effect`.* `yield* e` asks `e` for its iterator, and `Effect.map(e, f)` does not. An `Effect` is an object that TypeScript also takes with an own
-  `Symbol.iterator`, and then Node runs another effect at the `yield*`. The last part of the seventh excludes it, with a located entry at each `yield*` of an
-  `Effect` which the program does not make. A list has no located entry: it is in `c:callers` (EL-COMP-013 §4).
+- *An `Effect`.* TypeScript takes an `Effect` with an own member too, and the library does not only run it. `Effect.succeed(1)` with an own `Symbol.iterator`
+  gives another answer by `yield*`, and with an own `value` it gives 7 by `yield*`, `Effect.catch` and `Effect.result`, and 1 by `Effect.map` and
+  `Effect.flatMap`; `Effect.map(e, (n) => n)` was proven equal to `e`. The last part of the seventh excludes it, with a located entry at each `yield*` and
+  at each function of `Effect` that runs an `Effect`, or what a function gives back, where the program does not make that
+  `Effect`. `Effect.succeed(e)` and `Effect.fail(e)` only hold it. Of an `Option` and a `Result` of a caller the program reads fields only, which the third and
+  the sixth are about; an `Exit`, a `Cause` and a `Chunk` are refused. A list has no located entry: it is in `c:callers` (EL-COMP-013 §4).
 - *What differential testing sees.* It hands in ordinary objects only (EL-COMP-009 §8.7), so it cannot find a place without its entry. The closed list
   of the places is tested value by value (`packages/front/test/library-object-kind.test.ts`): each is called with a subclass, with an own member, with
   a well-known symbol and with an object made by hand, and the part of the sentence that excludes it is named there.
@@ -2214,7 +2218,7 @@ transitively. Refusing can change another declaration's verdict (a call site dis
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
 into every surviving function's `ownership` field, and every module receives the ten realm
 assumptions of §10, then the per-declaration reliances on the sixth, those on the seventh (one per
-place that asks a `Date`, a `Map`, a `Set` or the iterator of an `Effect` which the program did not make, T-P6-846), those on the eighth
+place that asks a `Date`, a `Map`, a `Set` or an `Effect` which the program did not make, T-P6-846), those on the eighth
 (one per local-time member call, T-P6-54) and the declared exact
 boundaries of its surviving functions (§6).
 
