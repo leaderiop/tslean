@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: [T-P6-881, T-P6-882]
 human_gate: null
 touches:
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/fixtures/panic-visible-calls/**"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/cli/test/libraries-against-node.test.ts"
   - "packages/front/src/lower/packages-alone.ts"
