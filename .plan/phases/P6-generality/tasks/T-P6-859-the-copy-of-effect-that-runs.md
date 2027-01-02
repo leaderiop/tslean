@@ -3,7 +3,7 @@ id: T-P6-859
 title: "Which copy of Effect a name belongs to is decided by the file that runs, and not by the name of a folder"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T19:51Z
 size: S
@@ -53,9 +53,9 @@ An assumption that reads as checked must be checked for the code that runs.
 - The same question by the name of a folder is looked for elsewhere (other packages with rows, the look for unread code) and repaired in the one place.
 
 ## Acceptance criteria
-- [ ] Rows: a folder of another name, an npm alias, a link, an unchanged second copy, two copies in one function
+- [x] Rows: a folder of another name, an npm alias, a link, an unchanged second copy, two copies in one function
 - [ ] `t30` of `tests/fixtures/gate0` is green for `second_2`, and `own_2` stays PROVEN
-- [ ] EL-COMP-011 §1 no longer says that such a copy is not seen
+- [x] EL-COMP-011 §1 no longer says that such a copy is not seen
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -120,3 +120,12 @@ An assumption that reads as checked must be checked for the code that runs.
 - Head afd3106e8 on `tsl/T-P6-859-red`, on top of 6cf02c863 (`tsl/R152-859`). Yes of a92d7a85af4dcdf1b.
 - Runs: `outcomes` and the quick checks green on it; lower-panic, lower-panic-fixtures and effect-release whole, 572 rows green, begun one commit before, which changes only a title in stryker.config.skip.json.
 - Next: the gate of place 1 in its next round; `done` by the reviewer.
+
+### 2027-01-02T03:10Z · a091-successor-2 (obj-O3) (reviewer) · review → done (04e5dbba4)
+- **Read:** all ten commits, the last two (the reds of the panic sweep) as the head afd3106e8. In the landing they are unchanged by `git range-diff`.
+- **Gate of landing place 1; I read both logs.** Whole on dca952bfd (tree 8977c9754, main 91f3703a0 with T-P6-852): 28 checks green. Then on 04e5dbba4 (tree ff56eb3fc): 28 checks green, none red. It adds one commit of T-P6-857, on tests/fixtures/gate0/rows.mjs, tests/gate0-rows.test.ts and its handoff entry.
+- **Of the run on dca952bfd:** Front suite 419 files, 361 answered from records and 58 run, 1,337 s; cli 134 files, 90 from records; translate 470, 2 run; drt 53, all from records. `outcomes` green, 572 s. The four files of the panic sweep whole, with the counts that the place reports: lower-panic-fixtures 373 tests, lower-panic 174, lower-panic-classes 119, lower-panic-queries 42. The census of the foreign projects, recorded-tsir and generality-proofs are green.
+- **Red on the way, as the place reports it:** one row of tests/recorded-tsir-faults.test.ts, by its limit of 100 s at a load of 99 to 244; green in the gate's own repeat.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
+- **The box of `t30` stays open, and is no reason against `done`.** `own_2` stays PROVEN, and the report says that the second copy was not compared. But that entry is for the whole program and stands at every theorem, so the judge of T-P6-857 does not count it as naming `second_2`, and the row is in `OPEN` again. T-P6-861 names the copy at the declaration and moves the row; until then the edge of gate 0 (T-P6-316) for G0-6 is not closed.
+- **A limit:** what the walk costs in a project that declares a name of Effect for all files is not measured.

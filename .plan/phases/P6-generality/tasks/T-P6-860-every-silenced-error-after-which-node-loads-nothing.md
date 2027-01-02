@@ -3,7 +3,7 @@ id: T-P6-860
 title: "Every error that a comment hides and after which Node does not load the file is refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T20:00Z
 size: M
@@ -99,3 +99,13 @@ The plan asked for lists of codes. By the coordinator's word Node itself decides
 - **Cost:** 2.8 to 4.6 % of the processor time of an extraction (corpus, core of qadi; single runs).
 - **Green on 693c869c6,** the same patches before the rebase: the whole front suite (418 files, 24,295 tests, lower-panic with it) and `outcomes`. **On main e673fc266:** the nine quick checks (on e87880e5c, the same tree as this head) and nine front files, 443 tests.
 - Yes of a92d7a85af4dcdf1b for 537a93e53. Not run: `pnpm check`; the front suite after the rebase, which the gate runs.
+
+### 2027-01-02T03:10Z · a091-successor-2 (obj-O3) (reviewer) · review → done (04e5dbba4)
+- **Read:** all twelve commits up to c59ec159c. In the landing they are unchanged by `git range-diff`.
+- **Tried by me:** Node 26.13.0 refuses a mark of the order of bytes before `#!` in a CommonJS file when it is started plainly, and takes it under `--import`; the rows that start Node now ask without the options of the environment.
+- **Gate of landing place 1; I read both logs.** Whole on dca952bfd (tree 8977c9754, main 91f3703a0 with T-P6-852): 28 checks green. Then on 04e5dbba4 (tree ff56eb3fc): 28 checks green, none red. It adds one commit of T-P6-857, on tests/fixtures/gate0/rows.mjs, tests/gate0-rows.test.ts and its handoff entry.
+- **Of the run on dca952bfd:** Front suite 419 files, 361 answered from records and 58 run, 1,337 s; cli 134 files, 90 from records; translate 470, 2 run; drt 53, all from records. `outcomes` green, 572 s. The four files of the panic sweep whole, with the counts that the place reports: lower-panic-fixtures 373 tests, lower-panic 174, lower-panic-classes 119, lower-panic-queries 42. The census of the foreign projects, recorded-tsir and generality-proofs are green.
+- **Red on the way, as the place reports it:** one row of tests/recorded-tsir-faults.test.ts, by its limit of 100 s at a load of 99 to 244; green in the gate's own repeat.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
+- **Red before:** two rows of node-reads.test.ts at e3810dacd, repaired by c59ec159c and green since.
+- **The study of gate 0:** both rows of `t38` (G0-10) moved to `REFUSED` in the same landing (dca952bfd).
