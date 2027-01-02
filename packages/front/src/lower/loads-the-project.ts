@@ -362,8 +362,9 @@ interface Brackets {
   readonly after: (i: number) => number
   /** The first and the last word of the braces that open at `i`. */
   readonly inBraces: (i: number) => readonly [number, number] | undefined
-  /** The last word of the body of an arrow function that begins at `from` without braces. */
-  readonly endOfValue: (from: number) => number
+  /** The first and the last word of the body of an arrow function that begins at `from`. None where no value comes: Node cannot read such a file, and a body that ends
+   * before it begins would be read again and again. */
+  readonly bodyOfArrow: (from: number) => readonly [number, number] | undefined
   /** The bracket that the word at `i` stands in. */
   readonly around: (i: number) => number | undefined
 }
@@ -398,17 +399,21 @@ function bracketsOf(words: readonly Word[]): Brackets {
     }
     return words.length - 1
   }
+  const inBraces: Brackets["inBraces"] = (i) => (kindAt(i) === SyntaxKind.OpenBraceToken ? [i, ends.get(i) ?? i] : undefined)
   return {
-    kindAt, endOfValue,
+    kindAt, inBraces,
     around: (i) => around[i],
     after: (i) => (ends.get(i) ?? words.length) + 1,
-    inBraces: (i) => (kindAt(i) === SyntaxKind.OpenBraceToken ? [i, ends.get(i) ?? i] : undefined),
+    bodyOfArrow: (from) => {
+      const end = endOfValue(from)
+      return inBraces(from) ?? (end < from ? undefined : [from, end])
+    },
   }
 }
 
 /** The bodies of the functions of a file that it does not use where it writes them: what stands in one runs later, or never. In doubt something is no such body. */
 function bodiesOf(words: readonly Word[]): readonly (readonly [number, number])[] {
-  const { kindAt, after, inBraces, endOfValue, around } = bracketsOf(words)
+  const { kindAt, after, inBraces, bodyOfArrow, around } = bracketsOf(words)
   const openedBy = new Map(words.flatMap(({ kind }, i) => (kind === SyntaxKind.OpenParenToken ? [[after(i) - 1, i] as const] : [])))
   /** By the `{` of its body, where a class begins. */
   const classes = new Map(words.flatMap(({ kind }, i) => {
@@ -435,7 +440,7 @@ function bodiesOf(words: readonly Word[]): readonly (readonly [number, number])[
     const open = openedBy.get(i)
     // `if (x) {` and `catch (error) {` are no functions, and after `extends (Base) {` and `extends mixin(Base) {` comes the body of a class.
     if (!isArrow && (open === undefined || words[i + 1]?.isFirst !== false || headAt(open) === "statement" || NO_METHOD.has(kindAt(open - 1)) || classes.has(i + 1))) return []
-    const body = inBraces(i + 1) ?? (isArrow ? ([i + 1, endOfValue(i + 1)] as const) : undefined)
+    const body = isArrow ? bodyOfArrow(i + 1) : inBraces(i + 1)
     if (body === undefined) return []
     if (isArrow) return isUsed(i, body[1], true) ? [] : [body]
     if (headAt(open!) === "function") return isUsed(words.findLastIndex(({ kind }, at) => at < open! && kind === SyntaxKind.FunctionKeyword), body[1], false) ? [] : [body]
@@ -451,7 +456,7 @@ const NO_METHOD: ReadonlySet<SyntaxKind | undefined> = new Set([SyntaxKind.Catch
  * `await` runs: then a program is refused that Node would load, and never the other way round. */
 export function firstAwait(text: string): number | undefined {
   const words = wordsOf(text)
-  const { kindAt, after, inBraces, endOfValue } = bracketsOf(words)
+  const { kindAt, after, inBraces, bodyOfArrow } = bracketsOf(words)
   const isName = (i: number): boolean => (kindAt(i) ?? 0) >= SyntaxKind.Identifier
   /** The name of a member, or one of an import or an export: `await() {`, `await = 1`, `{ x as await }`. */
   const isOnlyName = (i: number): boolean => {
@@ -472,7 +477,7 @@ export function firstAwait(text: string): number | undefined {
       return kindAt(open) === SyntaxKind.OpenParenToken ? inBraces(after(open)) : undefined
     }
     const arrow = kindAt(next) === SyntaxKind.OpenParenToken ? after(next) : next + 1
-    if (kindAt(arrow) === SyntaxKind.EqualsGreaterThanToken) return inBraces(arrow + 1) ?? [arrow + 1, endOfValue(arrow + 1)]
+    if (kindAt(arrow) === SyntaxKind.EqualsGreaterThanToken) return bodyOfArrow(arrow + 1)
     // A method. `async in (o)` and `async [k](1)` are values too, and a block can stand on the line below them.
     const key = kindAt(next) === SyntaxKind.AsteriskToken ? next + 1 : next
     const open = kindAt(key) === SyntaxKind.OpenBracketToken ? after(key) : key + 1

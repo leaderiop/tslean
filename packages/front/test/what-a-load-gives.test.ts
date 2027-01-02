@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 
 import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { firstAwait } from "../src/lower/loads-the-project.ts"
+import { firstAwait, saidIn } from "../src/lower/loads-the-project.ts"
 import { WORK } from "../src/node-file.ts"
 import { outputOf, runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
@@ -262,6 +262,20 @@ describe("what a `require` of an ES module gives (T-P6-862)", () => {
     writeFileSync(join(dir, "ask.cjs"), `const loads = (i) => { try { require("./w" + i + ".mjs"); return "loads" } catch (error) { return error.code === "${NEVER}" ? "waits" : String(error) } }\nconsole.log(JSON.stringify([${CODE.map((_, i) => `loads(${i})`).join()}]))\n`)
     const node = JSON.parse(outputOf(process.execPath, ["--no-warnings", join(dir, "ask.cjs")])) as readonly string[]
     expect(CODE.map((code, i) => `${code}: ${firstAwait(files[i]![1]) === undefined ? "loads" : "waits"}`)).toEqual(CODE.map((code, i) => `${code}: ${node[i]}`))
+  })
+  // Node cannot read such a file: the program gets an answer of ours all the same, no exception, and no run without an end. So this is asked in a process with a limit.
+  it("a text that ends anywhere, and brackets that do not match, are read to their end", () => {
+    const whole = [...CODE, "exports.rate = 2\nrequire(\"./w\")\nconst f = x => x", "(class extends (A) { constructor() { require('./w') } }) =>", "if (a) { } ( ( function (b) { eval(c) } ) ( async d =>"]
+    const cut = whole.flatMap((code) => Array.from(code.matchAll(/\s|(?<=\W)|(?=\W)|$/g), ({ index }) => code.slice(0, index)))
+    expect(cut.length).toBeGreaterThan(2000)
+    const empty = ["async x => )", "async x => ;", "async x => }", "f(async x => )", "async x =>", "x =>", "x => )", "} [ ) new => { require('./w') } =>"]
+    const script = `import { readFileSync } from "node:fs"
+import { firstAwait, saidIn } from ${JSON.stringify(new URL("../src/lower/loads-the-project.ts", import.meta.url).href)}
+const broken = (text, i) => { try { saidIn(String(i), text); firstAwait(text); return false } catch { return true } }
+console.log(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).filter(broken)))`
+    const run = outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script], { input: JSON.stringify([...empty, ...cut]), processorMs: 60_000 })
+    expect(JSON.parse(run)).toEqual([])
+    expect(["require('./w')\nconst f = x =>", "const f = x => ) require('./w')"].map((text, i) => saidIn(`/cut/${i}.js`, text).loads)).toMatchObject([[{ isInFunction: false }], [{ isInFunction: false }]])
   })
   // In doubt an `await` runs.
   it.each(["let x\nconst f = async () => x +=\n  await 0"])("%s: refused, though Node loads it", (code) => expect(firstAwait(`export {}\n${code}\n`)).toBeDefined())
