@@ -1,9 +1,11 @@
-import type { ExternalId, LocalId, Place, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
-import { Option } from "effect"
+import type { ExternalId, LocalId, Place, SourceSpan, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+import { Effect, Option } from "effect"
 import { beforeEach, describe, expect, it } from "vitest"
 import * as elsewhere from "./fixtures/thenable/elsewhere.ts"
 import * as inside from "./fixtures/thenable/inside.ts"
 import * as outside from "./fixtures/thenable/outside.ts"
+import { otherAsyncFunctions } from "../src/adapters/async.ts"
+import { extractProgram } from "../src/extract.ts"
 import { thenRefusals } from "../src/hidden-then.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
@@ -83,6 +85,13 @@ const ASSUMED: Readonly<Record<string, () => Promise<unknown>>> = {
   assumedAt: () => outside.assumedAt([rec()]),
   assumedElement: () => outside.assumedElement([rec()]),
   assumedField: () => outside.assumedField({ of: rec() }),
+  assumedShownWalked: () => outside.assumedShownWalked(1, (all) => (hiding(all), 1)),
+  assumedShownInList: () => outside.assumedShownInList(([o]) => void (o === undefined ? o : hiding(o))),
+  assumedShownTwice: () => outside.assumedShownTwice((o) => void hiding(o)),
+  assumedShownAssigned: () => outside.assumedShownAssigned((o) => void hiding(o)),
+  assumedFound: () => outside.assumedFound([rec()]),
+  assumedThenEither: () => outside.assumedThenEither(false, Object.assign((give: (v: unknown) => void) => { give(TAKEN) }, { id: 1 })),
+  assumedNewThen: () => outside.assumedNewThen(Object.assign((give: (v: unknown) => void) => { give(TAKEN) }, { id: 1 })),
   assumedGiven: () => outside.assumedGiven(rec),
   assumedThrough: () => outside.assumedThrough(rec()),
   assumedShown: () => outside.assumedShown((o) => void hiding(o)),
@@ -110,10 +119,11 @@ describe("an async function that can give back an object from outside has an ent
   })
 
   it("has an entry too where the program makes the object in a form that the list does not name", async () => {
-    for (const name of ["widerByCall", "widerByAwait", "widerOwnCopy"] as const) {
+    for (const name of ["widerByCall", "widerByAwait", "widerOwnCopy", "widerTested"] as const) {
       expect([name, codes("outside.ts", name), entries(name).length]).toEqual([name, [], 1])
       expect(await comesTo(outside[name](4))).toEqual([{ id: 4 }])
     }
+    expect([codes("outside.ts", "widerEffect"), entries("widerEffect").length, (await comesTo(outside.widerEffect(4))).map(Effect.isEffect)]).toEqual([[], 1, [true]])
     expect([codes("outside.ts", "widerNoop"), entries("widerNoop").length, await comesTo(outside.widerNoop(4))]).toEqual([[], 1, [undefined]])
   })
 
@@ -150,6 +160,9 @@ const INSIDE: Readonly<Record<string, readonly [string, () => Promise<unknown>, 
   byQuotes: [WRITTEN, inside.byQuotes],
   bySpread: [WRITTEN, inside.bySpread],
   byMerge: [WRITTEN, () => inside.byMerge(true)],
+  bySpreadElse: [WRITTEN, () => inside.bySpreadElse(false)],
+  byKeysSpread: [ANY_KEY, () => inside.byKeysSpread(["then"], call)],
+  byPair: [ANY_KEY, () => inside.byPair(["then", call])],
   byOptional: [WRITTEN, () => inside.byOptional(call)],
   byUnknown: [WRITTEN, () => inside.byUnknown(call)],
   byVoid: [WRITTEN, () => inside.byVoid(() => call)],
@@ -258,6 +271,22 @@ describe("which async functions make an object with a `then` matter: each but th
     const { program: small, outcomes: all } = await extractCached(`${DIR}/refused-async/tsconfig.${name}.json`, ROOT)
     expect(all.find((o) => o.decl.endsWith("#build"))?.codes).toEqual(["TSL-E407"])
     expect(small.diagnostics.map((d) => d.message).join("\n")).toContain(`such as ${says} (${DIR}/refused-async/${name}.ts, line 1), of which nobody knows what it gives back since it is not in the accepted program, and takes`)
+  })
+  it("which they are: each that stands at no place of an accepted one, and each inside another function wherever it stands", async () => {
+    const found: string[][] = []
+    const at = (file: string, start: number, end: number): SourceSpan => ({ file: `${DIR}/refused-async/${file}.ts` as SourceSpan["file"], start, end, line: 1, column: 1 })
+    await extractProgram(`${DIR}/refused-async/tsconfig.places.json`, {
+      repoRoot: ROOT,
+      onLoaded: ({ sourceFiles }) => {
+        const names = (accepted: readonly SourceSpan[]) => otherAsyncFunctions(sourceFiles, accepted, ROOT).map(({ name, span }) => `${name} ${span.line}`)
+        const [outer, arrow] = otherAsyncFunctions(sourceFiles, [], ROOT).filter(({ name }) => name === "`outer`" || name === "`arrow`").map(({ span }) => span)
+        if (outer === undefined || arrow === undefined) throw new Error("both are there")
+        found.push(names([]), names([outer, arrow]), names([at("places", 0, 9999)]), names([at("method", 0, 9999)]), names([at("places", outer.start + 1, 9999)]), names([at("places", 0, arrow.end - 1)]))
+      },
+    })
+    const all = ["`load` 1", "`outer` 1", "`inner` 1", "`arrow` 2", "`member` 3"]
+    const without = (...names: readonly string[]) => all.filter((one) => !names.includes(one))
+    expect(found).toEqual([all, without("`outer` 1", "`arrow` 2"), without("`outer` 1", "`arrow` 2", "`member` 3"), without("`load` 1"), without("`arrow` 2", "`member` 3"), without("`outer` 1")])
   })
   it("and one that is there counts by what it gives back", async () => {
     const { outcomes: all } = await extractCached(`${DIR}/refused-async/tsconfig.accepted.json`, ROOT)

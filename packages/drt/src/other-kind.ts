@@ -53,7 +53,7 @@ export function underThen(args: readonly unknown[]): ReadonlySet<unknown> {
     const value = open.pop()
     if (value === null || typeof value !== "object" || met.has(value)) continue
     met.add(value)
-    if (Object.hasOwn(value, "then")) found.add((value as { readonly then: unknown }).then)
+    found.add((value as { readonly then?: unknown }).then)
     pushAll(open, value instanceof Map || value instanceof Set ? [...value.values()] : Object.values(value))
   }
   return found

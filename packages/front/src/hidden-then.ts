@@ -233,7 +233,6 @@ function givenIn(fn: TsirFunction): ReadonlySet<string> {
   const localsOf = (expr: TsirExpr): readonly string[] => identitySources(expr, { acrossRetyping: true }).flatMap((leaf) => (leaf.k === "var" ? [String(leaf.ref)] : []))
   const give = (expr: TsirExpr): void => { for (const local of localsOf(expr)) given.add(local) }
   const name = (to: string, expr: TsirExpr): void => { for (const local of localsOf(expr)) namesOf.set(to, [...(namesOf.get(to) ?? []), local]) }
-  const returns = new Set(returned(fn))
   walkStmts(fn.body, {
     stmt: (statement) => {
       if (statement.k === "let") { if (statement.init !== null) name(String(statement.id), statement.init) }
@@ -242,8 +241,7 @@ function givenIn(fn: TsirFunction): ReadonlySet<string> {
         give(statement.value)
         given.add(String(rootOf(statement.target)))
       } else if (statement.k === "throw") give(statement.value)
-      // The `return` of a lambda is no end of the function.
-      else if (statement.k === "return" && statement.value !== null && !returns.has(statement.value)) give(statement.value)
+      // What a lambda gives back is among what it captures, which is an operand of it.
     },
     expr: (expr) => {
       const reads = readBy(expr)
@@ -266,7 +264,6 @@ function readBy(expr: TsirExpr): ReadonlySet<TsirExpr> {
   switch (expr.k) {
     case "field": return new Set([expr.obj])
     case "index": return new Set([expr.arr, expr.index])
-    case "typeTest": return new Set([expr.arg])
     case "eq": case "rel": return new Set([expr.l, expr.r])
     case "not": return new Set([expr.arg])
     case "cond": return new Set([expr.test])

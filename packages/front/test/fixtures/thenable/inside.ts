@@ -44,6 +44,9 @@ export async function byTypeInList(xs: readonly WithThen[]): Promise<Rec> { retu
 export async function byTypeGiven(f: () => WithThen): Promise<Rec> { const r: Rec = f(); return r }
 export const readOnly = (o: WithThen): number => o.id
 
+export async function bySpreadElse(b: boolean): Promise<Rec> { const r: Rec = { id: 1, ...(b ? {} : { then: call }) }; return r }
+export async function byKeysSpread(ks: readonly string[], then: Call): Promise<Calls> { const r: Calls = Object.fromEntries([...ks.map((k): [string, Call] => [k, then])]); return r }
+export async function byPair(pair: readonly [string, Call]): Promise<Calls> { const r: Calls = Object.fromEntries([pair]); return r }
 export async function byVoid(g: () => void): Promise<object> { const r: object = { then: g() }; return r }
 
 /** A dictionary with other keys, and the types of a `then` that can never be called: each is accepted. */

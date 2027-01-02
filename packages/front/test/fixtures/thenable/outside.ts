@@ -1,6 +1,6 @@
 // T-P6-844: an async function gives back an object that a caller made. `assumed…` has the entry on a hidden `then`, `known…` has none, and
 // `wider…` has it although the program makes the object: the list of what is in sight does not name the form.
-import type { Option } from "effect"
+import { Effect, type Option } from "effect"
 export interface Rec { readonly id: number }
 export class Cls { readonly id: number; constructor(id: number) { this.id = id } }
 export type Tag = { readonly k: "a"; readonly x: number } | { readonly k: "b" }
@@ -38,6 +38,8 @@ export async function widerNoop(n: number): Promise<void> { return noop(n) }
 // A caller's function that gives nothing back by its type gives back what it likes.
 export async function assumedVoid(g: () => void): Promise<void> { return g() }
 export async function assumedVoidHeld(g: () => void): Promise<void> { const v = g(); return v }
+/** Made here, and a value of a library all the same. */
+export async function widerEffect(n: number): Promise<Effect.Effect<number>> { return Effect.succeed(n) }
 export async function knownNumberOrText(o: number | string | undefined): Promise<number | string | undefined> { return o }
 
 // The places of a `return`.
@@ -80,11 +82,29 @@ export async function useGeneric(o: Rec): Promise<number> { const r = await assu
 export async function assumedSecond(n: number, o: Rec): Promise<Rec> { if (n === 0) return { id: 0 }; if (n === 1) return o; return { id: n } }
 export async function assumedByKeyOf(d: Recs, k: string): Promise<Rec | undefined> { return d[k] }
 export async function assumedAt(xs: readonly Rec[]): Promise<Rec | undefined> { return xs[0] }
+export async function assumedShownWalked(n: number, f: (all: readonly number[]) => number): Promise<readonly number[]> { const r = [n]; const c = r.map((_x, _i, all) => f(all)); return c.length > 3 ? [c.length] : r }
+export async function assumedShownInList(f: (all: readonly Rec[]) => void): Promise<Rec> { const r = { id: 1 }; f([r]); return r }
+export async function assumedShownTwice(f: (o: Rec) => void): Promise<Rec> { const r = { id: 1 }; const s: Rec = r; const t: Rec = s; f(t); return r }
+export async function assumedShownAssigned(f: (o: Rec) => void): Promise<Rec> { const r = { id: 1 }; let s: Rec = { id: 2 }; s = r; f(s); return r }
+export async function assumedFound(xs: readonly Rec[]): Promise<Rec | undefined> { return xs.find((x) => x.id === 1) }
+export async function assumedThenEither(b: boolean, o: Rec): Promise<object> { const r: { readonly then: Rec } = { then: b ? { id: 1 } : o }; return r }
+class Holder { readonly then: Rec; constructor(then: Rec) { this.then = then } }
+export async function assumedNewThen(o: Rec): Promise<object> { const r: { readonly then: Rec } = new Holder(o); return r }
 export const shared: Rec = { id: 3 }
 export async function assumedConstant(): Promise<Rec> { return shared }
 
 export async function knownMade(n: number): Promise<Rec> { return { id: n } }
 export async function knownLocal(n: number): Promise<Rec> { const r = { id: n }; const s: Rec = r; return s.id > 1 ? s : r }
+// Each way to read a local that is given back: none hands it to anybody.
+export async function knownAsked(n: number): Promise<Rec> { const r: Rec | undefined = n > 1 ? { id: n } : undefined; return r ? r : { id: 0 } }
+export async function knownNot(n: number): Promise<Rec> { const r: Rec | undefined = n > 1 ? { id: n } : undefined; return !r ? { id: 0 } : r }
+export async function knownCompared(n: number): Promise<Rec> { const r: Rec | undefined = n > 1 ? { id: n } : undefined; return r === undefined ? { id: 0 } : r }
+export async function widerTested(n: number): Promise<Rec> { const r: Rec | number = n > 1 ? { id: n } : n; return typeof r === "number" ? { id: r } : r }
+export async function knownAtPlace(n: number): Promise<readonly number[]> { const r = [n]; return r[0] === 9 ? [] : r }
+export async function knownSpread(n: number): Promise<readonly number[]> { const r = [n]; const c = [...r]; return c.length > 3 ? [c.length] : r }
+export async function knownUpdated(n: number): Promise<Rec> { const r = { id: n }; const c = { ...r, id: 2 }; return c.id > 3 ? { id: 0 } : r }
+export async function knownWalked(n: number): Promise<readonly number[]> { const r = [n]; const c = r.map((x, i) => x + i); return c.length > 3 ? [c.length] : r }
+export async function knownMergedFrom(n: number): Promise<Rec> { const r = { id: n }; const c = { ...r, ...(n > 1 ? { id: 2 } : {}) }; return c.id > 9 ? { id: c.id } : r }
 export async function knownInField(o: Rec): Promise<{ readonly of: Rec }> { return { of: o } }
 export async function knownInList(o: Rec): Promise<readonly Rec[]> { return [o] }
 export async function widerOwnCopy(n: number): Promise<Rec> { const r = { id: n }; return { ...r } }
