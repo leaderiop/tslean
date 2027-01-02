@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 142 |
-| `claimed` | 17 |
+| `claimed` | 16 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 3 |
-| `done` | 1171 |
+| `done` | 1172 |
 | `dropped` | 37 |
 | **total** | **1388** |
 
@@ -1321,7 +1321,7 @@ Sizes: S = 660, M = 558, L = 170 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
 | [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `done` | obj-O3 |
 | [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `done` | obj-O1 |
-| [T-P6-852](phases/P6-generality/tasks/T-P6-852-the-time-zone-offset-as-node-gives-it.md) | `getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node | lean | S | ★ | — |  | `claimed` | obj-O6 |
+| [T-P6-852](phases/P6-generality/tasks/T-P6-852-the-time-zone-offset-as-node-gives-it.md) | `getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node | lean | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `done` | obj-O3 |
 | [T-P6-854](phases/P6-generality/tasks/T-P6-854-other-kernels-check-the-data.md) | A second kernel can check what `verify` checked | process | L |  | T-P6-474 |  | `todo` | — |
 | [T-P6-855](phases/P6-generality/tasks/T-P6-855-the-recorder-stops-a-call-once-where-its-answer-is-sure.md) | The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder | process | M | ★ | T-P6-850 |  | `in-progress` | obj-O3 |
