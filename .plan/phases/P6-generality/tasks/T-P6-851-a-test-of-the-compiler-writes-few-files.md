@@ -81,3 +81,24 @@ another-program.test.ts took 1,182 s in the gate of place 2 and 472 s at place 1
 - **The numbers of place 1 take their place**, in clock seconds under the recorder, last round before and round of 75af3ce89: another-program 1,192 → 379, changed-built-in-table 458 → 137. The loads of the two rounds were not the same, so this shows the size of the gain and no exact factor. Processor seconds were not measured in pairs.
 - **No file was over its time limit** in the round of 75af3ce89.
 - **Still open:** the list of the ten files with the most writes. It comes from the lists of the recorder, without new runs, after T-P6-860.
+
+### 2027-01-02T03:55Z · obj-O1 · note: where the ten slowest test files of the front end start what they start
+Read in the files, not measured: the machine was too busy for a measurement (load over 150). The seconds are those of the last whole front run of a gate. A Lean start: none found in those of these files that I read.
+
+| File | s | What it starts |
+|---|---|---|
+| `lower-panic-queries` | 734 | one extraction for each planted panic, up to two for each line that asks; one kept checker |
+| `panic-survivors` | 510 | one extraction for each case, kept; then `moduleInitRefusals` again for each question and each position, over 7 cases |
+| `unlinked-names` | 486 | one extraction for each program, with a kept checker (only skimmed) |
+| `long-programs` | 440 | 4 to 5 extractions for each shape, at lengths 60 and 240; the deep and chained ones in a thread for each row; no kept checker |
+| `lower-panic` | 429 | as `lower-panic-queries` |
+| `scale-sweep` | 334 | one extraction for each run, with its time (only skimmed) |
+| `lower-panic-classes` | 317 | as `lower-panic-queries` |
+| `module-state-package` | 307 | one extraction for each row, with a shared checker |
+| `import-cycles` | 290 | for each row one start of the compiler, one of Node, and one extraction with a checker of its own |
+| `exports-object` | 267 | the same, for 377 tests |
+
+- What can go without a check less, to be measured first: in `exports-object` and `import-cycles` the checker for each row (`shareChecker`, as `module-state-package` has it), and the compiler and Node for each row, where one start can take the programs of many rows. In `long-programs` the checker for each program.
+- What cannot go by reading alone: the planted panics. Each is another program state, so fewer extractions there are fewer checks.
+- The lists of the recorder hold no writes outside of the checkout, so they do not say which files write most.
+- Next: the measurement when the machine is quiet, then the changes as a task of their own.
