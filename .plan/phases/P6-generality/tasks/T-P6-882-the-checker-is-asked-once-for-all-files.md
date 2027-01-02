@@ -11,6 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/src/tsapi.ts"
   - "packages/front/src/lower/packages-alone.ts"
   - "packages/front/test/questions-to-the-checker.test.ts"
