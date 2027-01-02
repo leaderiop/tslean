@@ -93,3 +93,17 @@ The second run had the counter of the waits in it:
 - **What it costs once:** the recorder is in the key of every record, so the first round runs nearly everything again.
 - **Open:** the last box, the count of a day.
 - Not run: whole suites with the gate, `pnpm check`.
+
+### 2027-01-02T04:04Z · a091-successor-2 (obj-O3) · review (code dd1eaac14, branch `tsl/O3-join`, on main e058fc58c)
+- **A fourth commit, with a revert of its own:** dd1eaac14. A line of the recorder's log that the reader does not understand takes the key of the test file, and its reason names the line. Until now the reader passed over such a line.
+- **Two new rows.** One is about such a line, and is red with the old reader. In the other a program joins the users and a kind that nobody here has judged, the host name: no key. It is red when the recorder lets that kind through. A call that is newer than the recorder's table, and `io_uring`, had their rows before: the program gets "no such call".
+- **The three wall files that keep no key,** compared inside one run with the first three commits: the lists are the same in all three, none has a key, and none was red.
+  - `lean-wall`: it lists the processes of the machine, and reads a build of Lean that is not made from the sources.
+  - `lean-wall-reach`: these two, it asks how full a disk is, and connects to two sockets of the system.
+  - `lean-wall-trial`: it asks how full a disk is, lists the processes of the machine, and looks behind mounts at files whose place is not known.
+- **All files that the second part changes are compared; for the other 987 of the 1,016 this is an argument and no measurement.** The second part changes one thing: a `setns` that names only the users or the processes is no reason any more. With the first two commits every `setns` in a log took the key. 29 files had no key for that, and all 29 are compared now: 26 among the 36, and the three above. The other 987 had a key, so they made no such call, and the second part changes nothing for them.
+- **What holds it later.** The net runs every test file whose record is in use once a day with nothing kept, and its result must be the one of its record. It compares results and not lists, and it does not see files without a key; those run in every check. After this landing the first round has no older record to compare with, so the net begins with the records of that round.
+- **Green on dd1eaac14:** the nine quick checks; the 30 test files about the records, 1,084 rows passed and 1 skipped.
+- **Review** by a4acaf9379d5cf3d7: yes for dd1eaac14, on condition of these checks.
+- **Open:** the last box, the count of a day.
+- Not run: whole suites with the gate, `pnpm check`.
