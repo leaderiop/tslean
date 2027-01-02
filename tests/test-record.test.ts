@@ -374,6 +374,97 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(calling(`SYS_${call}, ${args}`).none).toContain(reason)
   })
 
+  describe.runIf(overlays)("a program that joins what another program has (T-P6-855)", () => {
+    /** A program starts another one with users, processes and mounts of its own, does `joins` in C, and then `then` in a child. `user`, `pid`, `mnt`: those of the other one. */
+    const joining = (joins: string, then = "show(\"a/one.txt\")") => {
+      writeFileSync(path.join(dir, "join.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <sched.h>
+#include <signal.h>
+#include <stdio.h>
+#include <sys/mount.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <unistd.h>
+static int of(int pid, const char *kind) {
+  char name[64];
+  snprintf(name, sizeof name, "/proc/%d/ns/%s", pid, kind);
+  return open(name, O_RDONLY);
+}
+static int show(const char *name) {
+  char text[16];
+  int file = open(name, O_RDONLY), size = read(file, text, sizeof text);
+  return size > 0 && write(1, text, size) == size ? 0 : 9;
+}
+int main(void) {
+  int ready[2], status;
+  char one;
+  if (pipe(ready) != 0) return 1;
+  int other = fork();
+  if (other == 0) {
+    if (unshare(CLONE_NEWUSER | CLONE_NEWPID | CLONE_NEWNS) != 0) _exit(1);
+    /* The first process of the new space: without one nobody can be started in it. */
+    if (fork() == 0) { write(ready[1], "1", 1); pause(); }
+    pause();
+  }
+  if (read(ready[0], &one, 1) != 1) return 2;
+  char of_child[64];
+  int first = 0;
+  snprintf(of_child, sizeof of_child, "/proc/%d/task/%d/children", other, other);
+  FILE *children = fopen(of_child, "r");
+  if (children == NULL || fscanf(children, "%d", &first) != 1) return 3;
+  fclose(children);
+  int user = of(first, "user"), pid = of(first, "pid"), mnt = of(first, "mnt"), handle = syscall(SYS_pidfd_open, first, 0);
+  if (user < 0 || pid < 0 || mnt < 0 || handle < 0) return 4;
+  int joined = (${joins}) ? 0 : 5;
+  if (joined == 0 && fork() == 0) _exit(${then});
+  if (joined == 0) wait(&status);
+  kill(first, SIGKILL);
+  kill(other, SIGKILL);
+  return joined != 0 ? joined : WEXITSTATUS(status);
+}
+`)
+      outputOf("cc", ["-w", "-o", path.join(dir, "join"), path.join(dir, "join.c")])
+      return trace(path.join(dir, "join"))
+    }
+    const USER = "setns(user, CLONE_NEWUSER) == 0"
+    const VIEW = "changes its view of the files"
+
+    it.each([
+      ["the users", USER],
+      ["the users, and then the processes", `${USER} && setns(pid, CLONE_NEWPID) == 0`],
+      ["both at once, by a handle of the process", "setns(handle, CLONE_NEWUSER | CLONE_NEWPID) == 0"],
+    ])("%s: the key stays, and what its child reads is in the record", (_, joins) => {
+      const { status, stdout, none, looks } = joining(joins)
+      expect({ status, stdout, none }).toEqual({ status: 0, stdout: "1\n", none: null })
+      expect(looks).toContain("a/one.txt")
+    })
+
+    it.each([
+      ["the mounts", `${USER} && setns(mnt, CLONE_NEWNS) == 0`],
+      ["the mounts, and does not say so", `${USER} && setns(mnt, 0) == 0`],
+      ["the users, and does not say so", "setns(user, 0) == 0"],
+      ["several kinds and the mounts among them, by a handle of the process", "setns(handle, CLONE_NEWUSER | CLONE_NEWPID | CLONE_NEWNS) == 0"],
+    ])("%s: no key", (_, joins) => {
+      const { status, none } = joining(joins, "0")
+      expect({ status, none }).toEqual({ status: 0, none: expect.stringContaining(VIEW) })
+    })
+
+    it("the users, and then it mounts: that call takes the key", () => {
+      // The mounts belong to other users, so the kernel refuses it. The call counts all the same.
+      expect(joining(USER, 'mount("b", "a", 0, MS_BIND, 0) == -1 ? 0 : 1')).toMatchObject({ status: 0, none: expect.stringContaining(VIEW) })
+    })
+
+    it("the users, and then it has mounts of its own: the record is that of a program that joined nobody", () => {
+      const own = 'unshare(CLONE_NEWNS) != 0 || mount("b", "a", 0, MS_BIND, 0) != 0 ? 1 : show("a/three.txt")'
+      const joined = joining(USER, own)
+      const alone = joining("unshare(CLONE_NEWUSER) == 0", own)
+      expect([joined, alone].map(({ status, stdout }) => [status, stdout])).toEqual([[0, "3\n"], [0, "3\n"]])
+      for (const { looks } of [joined, alone]) expect(looks).toContain("b/three.txt")
+      expect(joined.none).toBe(alone.none)
+    })
+  })
+
   it("how full a file system of the kernel is says nothing: every program that knows SELinux asks", () => {
     expect(calling('SYS_statfs, "/sys", b').none).toBeNull()
   })

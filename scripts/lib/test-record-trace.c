@@ -1059,6 +1059,16 @@ static void enter_here(pid_t tid, struct thread *t, const uint64_t *args) {
   }
 }
 
+/*
+ * Does the call join nothing but the users or the processes of another program? Then each path still means what it meant: that is a matter of the
+ * mounts alone, and a later call that mounts is seen by itself. Only the call can say so, and the kernel refuses one that says another kind than it
+ * joins. One that says none (0) may join the mounts.
+ */
+static int joins_no_mounts(const struct call *call, const uint64_t *args) {
+  uint32_t kinds = (uint32_t)args[1];
+  return call->number == SYS_setns && kinds != 0 && (kinds & ~(uint32_t)(CLONE_NEWUSER | CLONE_NEWPID)) == 0;
+}
+
 static void enter(pid_t tid, const struct user_regs_struct *regs) {
   struct thread *t = thread_of(tid);
   t->call = NULL;
@@ -1076,6 +1086,10 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
   if (t->call->number == SYS_shmget || t->call->number == SYS_semget || t->call->number == SYS_msgget || t->call->number == SYS_mq_open) {
     /* Without a key it is new, for this process and its children. */
     snprintf(t->path, sizeof t->path, "%s", t->call->number != SYS_mq_open && (int)args[0] == IPC_PRIVATE ? "" : "shared:");
+    return;
+  }
+  if (joins_no_mounts(t->call, args) && shares_view(tid)) {
+    t->call = NULL;
     return;
   }
   if (t->call->kind == 'v') views = 1;
