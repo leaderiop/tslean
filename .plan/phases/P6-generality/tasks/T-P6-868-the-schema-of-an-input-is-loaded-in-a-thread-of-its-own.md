@@ -17,6 +17,7 @@ touches:
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/test/drt.test.ts"
   - "packages/cli/test/emitted-form.test.ts"
+  - "packages/cli/test/report-size.test.ts"
   - "packages/cli/test/schema-domain-report.test.ts"
   - "packages/drt/src/clean-start.ts"
   - "packages/drt/src/left-threads.ts"
