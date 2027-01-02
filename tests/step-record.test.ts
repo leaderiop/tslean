@@ -10,11 +10,12 @@ import os from "node:os"
 import path from "node:path"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { MAX_AGE_MS, freshReason, openRecord, recordDirectory, stepHash } from "../scripts/lib/step-record.mjs"
+import { removeAtEnd } from "./support/removed-at-end.mjs"
 import { outputOf, runCommand } from "./support/run-command.mjs"
 
 const ROOT = process.cwd()
 const scratch = mkdtempSync(path.join(os.tmpdir(), "tsl-step-record-"))
-afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+removeAtEnd(() => [scratch])
 
 let root: string
 let cache: string

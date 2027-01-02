@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, constants, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { userInfo } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -200,7 +200,8 @@ describe("a run that trusts the code of others comes between", () => {
 
 type Child = { readonly pid?: number; kill(signal: string): boolean; on(event: "exit", listener: () => void): void }
 const start = spawn as unknown as (command: string, args: readonly string[], options: { readonly env: typeof ENV; readonly stdio: "ignore" }) => Child
-const copy = cpSync as unknown as (from: string, to: string, options: { readonly recursive: true; readonly preserveTimestamps: true }) => void
+const copy = cpSync as unknown as (from: string, to: string, options: { readonly recursive: true; readonly preserveTimestamps: true; readonly mode: number }) => void
+const CLONE = (constants as unknown as { readonly COPYFILE_FICLONE: number }).COPYFILE_FICLONE
 const sameBytes = (a: string, b: string): boolean => (readFileSync(a) as unknown as { equals(other: Uint8Array): boolean }).equals(readFileSync(b))
 
 /** Code that runs while the library is built, in words that the scan of the sources does not know. */
@@ -217,11 +218,11 @@ describe("a compiled file of the library that the build of another project chang
       }
     }
   })
-  /** What `verify` needs of the repository, with its compiled files. */
+  /** What `verify` needs of the repository, with its compiled files. Where the file system can, a copy shares the bytes until one of the two is written: 250 MB each time. */
   const copyOfLibrary = (): string => {
     const root = tempDir("tsl-kept-root-")
     for (const name of ["lakefile.toml", "lean-toolchain", "lake-manifest.json", "lean", "proof", ".lake/build"]) {
-      if (exists(join(REPO, name))) copy(join(REPO, name), join(root, name), { recursive: true, preserveTimestamps: true })
+      if (exists(join(REPO, name))) copy(join(REPO, name), join(root, name), { recursive: true, preserveTimestamps: true, mode: CLONE })
     }
     return root
   }

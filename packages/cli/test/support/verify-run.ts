@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, vi } from "vitest"
+import { vi } from "vitest"
 import type { ReportStep } from "../../src/commands/verify.ts"
 import type { LeanProgram, LeanInspection, LeanToolchain } from "../../src/lean/index.ts"
+import { removeAtEnd } from "../../../../tests/support/removed-at-end.mjs"
 import { runCommand } from "../../../../tests/support/run-command.mjs"
 
 /** What the `ts-lean verify` tests share: `verify.test.ts` (the corpus, `translate` and the report), `verify-project.test.ts` and
@@ -103,9 +104,7 @@ export function tempDir(prefix: string): string {
 /** Removes the directories of `tempDir` when the calling file ends. Each test file calls it: a worker evaluates this module once for
  * all the files it runs (`isolate: false`), so a hook registered here would belong to the first of them only. */
 export function removeScratch(): void {
-  afterAll(() => {
-    for (const d of scratch.splice(0)) rmSync(d, { recursive: true, force: true })
-  })
+  removeAtEnd(() => scratch.splice(0))
 }
 
 export type Report = {

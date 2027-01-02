@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { afterAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
+import { removeAtEnd } from "../../../tests/support/removed-at-end.mjs"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
@@ -17,9 +18,7 @@ shareChecker()
  * twice: as the compiler writes it, and as the source means it, which Node finds by taking the types out and leaving the parentheses. */
 
 const directories: string[] = []
-afterAll(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
-})
+removeAtEnd(() => directories.splice(0))
 const newDirectory = (name: string): string => {
   const directory = mkdtempSync(join(tmpdir(), name))
   directories.push(directory)

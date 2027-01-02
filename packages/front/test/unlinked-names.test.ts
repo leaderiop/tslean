@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
+import { removeAtEnd } from "../../../tests/support/removed-at-end.mjs"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { withProject } from "../src/project.ts"
 import { shareChecker } from "./support/kept-checker.ts"
@@ -17,9 +18,7 @@ shareChecker()
  * The files of all groups stand in one project, and groups with the same file share it (T-P6-851): a group names its files by their paths, and is joined alone. */
 
 const directories: string[] = []
-afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
-})
+removeAtEnd(() => directories.splice(0))
 
 /** Prints the numbers of the groups with a file that Node does not join with the others. */
 const JOIN = `

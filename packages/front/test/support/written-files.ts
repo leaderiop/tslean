@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { afterAll } from "vitest"
+import { removeAtEnd } from "../../../../tests/support/removed-at-end.mjs"
 
 /** A folder for the files of many rows, for a test that asks about many small programs (T-P6-851). The recorder of `scripts/test-record.mjs` stops a process at each call
  * that names a file, so a file that is made and removed for one row costs more than the question about it.
@@ -14,10 +14,11 @@ export class WrittenFiles {
   readonly #texts = new Map<string, string>()
   constructor(name: string) {
     this.#name = name
-    afterAll(() => {
-      if (this.#root !== undefined) rmSync(this.#root, { recursive: true, force: true })
+    removeAtEnd(() => {
+      const made = this.#root === undefined ? [] : [this.#root]
       this.#root = undefined
       this.#texts.clear()
+      return made
     })
   }
   get root(): string {
