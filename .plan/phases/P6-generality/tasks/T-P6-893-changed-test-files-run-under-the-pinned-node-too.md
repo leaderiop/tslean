@@ -3,7 +3,7 @@ id: T-P6-893
 title: "The test files that a round changes run under the Node of GitHub too"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-landing-2
 claimed_at: 2027-01-02T11:36Z
 size: S
@@ -64,3 +64,10 @@ The landing places have Node 26.13.0. GitHub and the box before a push have 22.2
 - Regenerated artifacts: none. Flakes: none.
 - Not run: whole suites, `pnpm check`, Stryker.
 - To go back: revert the one commit.
+
+### 2027-01-02T15:19Z · a91488634540f9860/obj-O3 (reviewer) · review → done (7fb490b4d)
+- **Read:** the whole change with its rows, and how the records, the first stage and `redBefore` use what it writes. A red under the pinned Node ends no record of the other one. Its red files can come earlier in a later first stage here, which changes the order and no result.
+- **The four rows of d924f8127:** that tree under Node 22.22.0 has 4 red rows. `other-node.mjs --stage first`, on this head with the text of the test file from there, finds 3 of them, in the second stage too; the fourth is green there with the source of today. The records of Node 26 were untouched.
+- **Ran on 7fb490b4d:** both stages with the test files as they are, green, the second one reusing the first; other-node, gate-table, test-reuse-commands, vitest-projects, gate-stages and gate-words, 151 of 151.
+- **My own mutants:** 9, 8 killed: that Node last in the PATH; the records of all; a red that is lost; the usual times not asked, in two places; every file taken to fill the stage; files that were removed. One lives: the name of the file of the first stage from the first test file alone. It gives no wrong result, for what is kept there holds by the tree and by each file.
+- **Not checked:** the price of the last ten rounds and the count of the reds of a week are the author's. **Not run:** the gate, whole suites, `pnpm check` (the sentinel, §9.2).
