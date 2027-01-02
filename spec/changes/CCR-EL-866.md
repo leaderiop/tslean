@@ -9,6 +9,10 @@ CCR-EL-866 — T-P6-846, a library object of a caller, and a value that contains
 
 CCR-EL-866 — T-P6-846: BEH-EL-015 and BEH-EL-016, the seventh realm assumption and its entry.
 
+## spec/behaviors/007-p5-library-adapters.md
+
+CCR-EL-866 — T-P6-846: BEH-EL-025, `packages/front/src/ownership/realm.ts` holds the assumption on an `Effect` that the program did not make.
+
 ## spec/components/005-tsir-v0.md
 
 CCR-EL-866 — T-P6-846: §6, `instanceof` of a value that the program makes has no entry.
@@ -24,3 +28,7 @@ CCR-EL-866 — T-P6-846: §8.7, library objects are ordinary ones.
 ## spec/components/013-tsl-report.md
 
 CCR-EL-866 — T-P6-846: §4, *The caller*: an ordinary list, and a value that contains itself.
+
+## spec/invariants.md
+
+CCR-EL-866 — T-P6-846: INV-EL-021 names the same file in its closed list.
