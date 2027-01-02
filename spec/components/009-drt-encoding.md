@@ -1173,7 +1173,7 @@ port stub answers one reply: no run tests the reliance `a:function-input.<name>.
 `node_modules/.bin/tsc` above its `tsconfig.json`, else that of ts-lean) with its options and the files that `tsc --showConfig` names; only where the output goes and that
 it is written is set, and each option of the project that is not about what the JavaScript does is taken away, so nothing else is written. A `.ts` import ending is
 rewritten from TypeScript 5.7 on. Every run of the compiler on a project of the user gets its command from one place, by what the run is for
-(`packages/front/src/compiler-runs.ts`, T-P6-867), and none writes into the project. A schema that inputs are drawn from (EL-COMP-011 §6) is loaded from the output too, and `analyze` replays a counterexample in it.
+(`packages/front/src/compiler-runs.ts`, T-P6-867), and none writes into the project: each output goes to its whole path below a temporary folder, also that of a file outside of the folder of the project. A schema that inputs are drawn from (EL-COMP-011 §6) is loaded from the output too, and `analyze` replays a counterexample in it.
 
 The output is made in a temporary folder. Beside it lie copies of the scripts and JSON files that the compiler leaves out, links to the other files, and the `package.json`
 files, in which `imports`, `exports` and `main` name the output where they named a source. A script stays in its own folder, as a link, where the copy would have
@@ -1181,7 +1181,7 @@ another module form (`type: module` under `module: commonjs`). A package that is
 forms. The exports are read from the object that the file has at each call, so that a later write shows; `require.cache` says whether a module is such a file.
 
 A project without `notEs` runs from its sources and nothing is compiled. The whole project runs from its sources where a file of the program has no output, where an older TypeScript would leave
-`.ts` in the imports of the output, or where a file lies outside of the folder of the sources: the compiler would write its output beside it, so it is not started. The report then has `sourcesRan`, with the reason (`why`) and the files
+`.ts` in the imports of the output, or where a file lies outside of the folder of the sources, since only that folder gets beside its output what is not compiled. The report then has `sourcesRan`, with the reason (`why`) and the files
 of `notEs` (`files`); `analyze` has the same field in its report, for its replays. A merged report of shards has it when one shard has it. The next blind spot holds.
 
 One blind spot is of the project and not of every run (T-P6-626): Node takes a `.ts` file with `import` or `export`

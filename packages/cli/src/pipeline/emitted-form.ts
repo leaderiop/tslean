@@ -121,12 +121,13 @@ function layModules(from: string, to: string, sources: string, out: string): voi
 export async function emittedForm({ tsconfig: ofProject, sources: root, notEs, work, signal }: EmittedFormOptions): Promise<EmittedForm> {
   if (notEs.length === 0) return SOURCE_FORM
   const sources = resolve(root)
-  const out = join(resolve(work), "js")
   const none = (why: string): EmittedForm => ({ ...SOURCE_FORM, sourcesRan: { why: `the project was not compiled to CommonJS: ${why}`, files: [...notEs].sort() } })
   try {
     const config = resolve(ofProject)
     const folder = dirname(config)
-    const { compilerOf, compilerRun } = await import("@ts-lean/front")
+    const { compilerOf, compilerRun, writtenTo } = await import("@ts-lean/front")
+    const copy = join(resolve(work), "js")
+    const out = writtenTo(copy, sources)
     const own = compilerOf(above(folder), existsSync)
     const [compiler] = compilerRun({ for: "version" }, own)
     const ask = (asked: CompilerRun): Promise<Said> => run(...compilerRun(asked, own), folder, signal)
@@ -143,11 +144,11 @@ export async function emittedForm({ tsconfig: ofProject, sources: root, notEs, w
     if (options.allowImportingTsExtensions === true && !atLeast(5, 7)) return none(`TypeScript ${version[1]}.${version[2]} does not rewrite the \`.ts\` ending of an import (\`allowImportingTsExtensions\`)`)
     const tsconfig = join(resolve(work), "tsconfig.json")
     writeFileSync(tsconfig, JSON.stringify({ extends: config, ...inputs }))
-    const output = { for: "node", tsconfig, sources, out, set: Object.keys(options), form: { ...(atLeast(5, 6) ? { noCheck: true } : {}), ...(atLeast(5, 7) ? { rewriteRelativeImportExtensions: true } : {}) } } as const
+    const output = { for: "node", tsconfig, out: copy, set: Object.keys(options), form: { ...(atLeast(5, 6) ? { noCheck: true } : {}), ...(atLeast(5, 7) ? { rewriteRelativeImportExtensions: true } : {}) } } as const
     const listed = await ask({ ...output, listsFiles: true })
     const program = listed.text.split("\n").filter((line) => /^(?:\/|[A-Za-z]:[\\/]).*\.(?:[cm]?[jt]sx?|json)$/.test(line) && !line.includes("/node_modules/")).map((line) => resolve(line))
     const isInside = (path: string): boolean => path.startsWith(`${sources}/`)
-    // The output of such a file would lie beside the output folder: for one, beside the source itself. The compiler writes it all the same.
+    // Only the folder of the sources gets beside its output what is not compiled (`layBeside`).
     const outside = program.find((path) => !isInside(path) && (!isDeclaration(path) || JS_OF_DECLARATION.some((ending) => existsSync(path.replace(/\.d\.[cm]?ts$/, ending)))))
     if (outside !== undefined) return none(`${outside} is outside of ${sources}`)
     const files = program.filter((path) => isInside(path) && isCode(path)).map((path) => path.slice(sources.length + 1))

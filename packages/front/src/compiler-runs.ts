@@ -7,7 +7,7 @@
  *
  * The module does not load the compiler's API: `node-reads-child.ts` is a program of its own and starts for every project.
  */
-import { join, parse } from "node:path"
+import { join, parse, resolve } from "node:path"
 import { type InJavaScript, optionsThatAre } from "./compiler-options.ts"
 import { compilerProgram } from "./tsapi/compiler-program.ts"
 
@@ -23,13 +23,12 @@ export type CompilerRun =
   | { readonly for: "config"; readonly tsconfig: string }
   /** What it says of the types. No file is written. */
   | { readonly for: "errors"; readonly tsconfig: string }
-  /** JavaScript that is parsed and never run, below `out`, each file at its whole path, with its map in it. `keepsJsx`: the project leaves JSX for a bundler, and it is written as calls. */
+  /** JavaScript that is parsed and never run, with its map in it. `keepsJsx`: the project leaves JSX for a bundler, and it is written as calls. */
   | { readonly for: "parser"; readonly tsconfig: string; readonly out: string; readonly keepsJsx: boolean }
-  /** JavaScript that runs, below `out` as the sources lie below `sources`. */
+  /** JavaScript that runs. */
   | {
       readonly for: "node"
       readonly tsconfig: string
-      readonly sources: string
       readonly out: string
       readonly form: JavaScriptForm
       /** Of a compiler that is not ours: the options that the project sets, as that compiler says them. It writes nothing when it is given one that it does not know. */
@@ -42,6 +41,11 @@ const taken = (kinds: readonly InJavaScript[], set?: Iterable<string>): Readonly
   const known = set === undefined ? undefined : new Set(set)
   return Object.fromEntries(optionsThatAre(...kinds).filter((name) => known?.has(name) !== false).map((name) => [name, null]))
 }
+/** Where the JavaScript goes: each file to its whole path below `out`, so none lands beside its source, also of a program with files outside of its own folder. */
+const below = (tsconfig: string, out: string): Readonly<Record<string, string>> => ({ rootDir: parse(resolve(tsconfig)).root, outDir: out })
+/** Where a run has written what `path` is compiled to, a folder or a file with the ending of its output. */
+export const writtenTo = (out: string, path: string): string => join(out, path.slice(parse(path).root.length))
+
 const flags = (options: Readonly<Record<string, string | boolean | null>>): readonly string[] => Object.entries(options).flatMap(([name, value]) => [`--${name}`, String(value)])
 
 function argumentsOf(run: CompilerRun): readonly string[] {
@@ -52,14 +56,14 @@ function argumentsOf(run: CompilerRun): readonly string[] {
     // No type decides what Node makes of the text, so nothing is checked and no library is read.
     case "parser": return ["-p", run.tsconfig, ...flags({
       ...taken(["always written", "left out", "names of types"]),
-      noEmit: false, noCheck: true, noLib: true, inlineSourceMap: true, pretty: false, rootDir: parse(run.tsconfig).root, outDir: run.out,
+      noEmit: false, noCheck: true, noLib: true, inlineSourceMap: true, pretty: false, ...below(run.tsconfig, run.out),
       // `force` puts an `export {}` into JavaScript that is CommonJS by hand.
       moduleDetection: "auto",
       ...(run.keepsJsx ? { jsx: "react" } : {}),
     })]
     case "node": return ["-p", run.tsconfig, ...flags({
       ...taken(["always written", "left out"], run.set),
-      noEmit: false, pretty: false, rootDir: run.sources, outDir: run.out,
+      noEmit: false, pretty: false, ...below(run.tsconfig, run.out),
       // The program is type-valid: it was extracted.
       ...(run.set === undefined ? { noCheck: true } : {}),
       ...run.form,

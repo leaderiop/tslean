@@ -174,7 +174,7 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
     mkdirSync(join(dir, "node_modules/.bin"), { recursive: true })
     const tsc = join(dir, "node_modules/.bin/tsc")
     // A compiler that leaves one file out.
-    writeFileSync(tsc, `#!/bin/sh\n"${join(REPOSITORY, "node_modules/.bin/tsc")}" "$@"\ns=$?\nfor a in "$@"; do case "$a" in */tsconfig.json) rm -f "$(dirname "$a")/js/e.mjs";; esac; done\nexit $s\n`)
+    writeFileSync(tsc, `#!/bin/sh\n"${join(REPOSITORY, "node_modules/.bin/tsc")}" "$@"\ns=$?\nfor a in "$@"; do case "$a" in */tsconfig.json) find "$(dirname "$a")/js" -name e.mjs -delete 2>/dev/null;; esac; done\nexit $s\n`)
     chmodSync(tsc, 0o755)
     const form = await formOf(dir, ["a.ts"])
     expect(form.sourcesRan).toEqual({ why: "the project was not compiled to CommonJS: e.mts has no output", files: ["a.ts"] })

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { optionsThatAre } from "../src/compiler-options.ts"
-import { AS_COMMONJS, compilerOf, compilerRun, type CompilerRun } from "../src/compiler-runs.ts"
+import { AS_COMMONJS, compilerOf, compilerRun, writtenTo, type CompilerRun } from "../src/compiler-runs.ts"
 import { programConfig } from "./support/program-config.ts"
 import { WrittenFiles } from "./support/written-files.ts"
 
@@ -63,9 +63,9 @@ describe("a run writes nothing into a project that asks for every file the compi
     "its options and files": [{ for: "config", tsconfig }, undefined],
     "its type errors": [{ for: "errors", tsconfig }, undefined],
     "JavaScript for a parser": [{ for: "parser", tsconfig, out: out("parser"), keepsJsx: false }, ["a.js"]],
-    "JavaScript that runs": [{ for: "node", tsconfig, sources: folder, out: out("node"), form: AS_COMMONJS }, ["a.js"]],
-    "the names of its files": [{ for: "node", tsconfig, sources: folder, out: out("listed"), form: {}, listsFiles: true }, []],
-    "JavaScript of a compiler that says the options of the project itself": [{ for: "node", tsconfig, sources: folder, out: out("set"), form: {}, set: Object.keys(EVERY) }, ["a.js"]],
+    "JavaScript that runs": [{ for: "node", tsconfig, out: out("node"), form: AS_COMMONJS }, ["a.js"]],
+    "the names of its files": [{ for: "node", tsconfig, out: out("listed"), form: {}, listsFiles: true }, []],
+    "JavaScript of a compiler that says the options of the project itself": [{ for: "node", tsconfig, out: out("set"), form: {}, set: Object.keys(EVERY) }, ["a.js"]],
   }
   it.each(Object.entries(FORMS))("%s", (_, [run, written]) => {
     const before = below(folder)
@@ -78,6 +78,16 @@ describe("a run writes nothing into a project that asks for every file the compi
 })
 
 describe("what a run gives", () => {
+  it("a file outside of the folder of the project below the output too, and not beside its source", () => {
+    files.write("wide/n.ts", "export const n: number = 1\n")
+    const { tsconfig } = project("wide/app", { noEmit: false, outDir: "own" }, { "a.ts": 'import { n } from "../n.js"\nexport const a = n\n' })
+    const before = below(join(files.root, "wide"))
+    for (const run of [{ for: "parser", tsconfig, out: join(files.root, "wide-parser"), keepsJsx: false }, { for: "node", tsconfig, out: join(files.root, "wide-node"), form: AS_COMMONJS }] as const) {
+      said(run)
+      expect(below(join(files.root, "wide"))).toEqual(before)
+      for (const name of ["n.js", "app/a.js"]) expect(readFileSync(writtenTo(run.out, join(files.root, "wide", name)), "utf8"), name).toMatch(/\b[an] = /)
+    }
+  })
   it("the type errors under the options of the project", () => {
     const { tsconfig } = project("errors", { ...EVERY, noUnusedLocals: true, exactOptionalPropertyTypes: true }, { "a.ts": "const unused = 1\nexport const a: { b?: 1 } = { b: undefined }\n" })
     const { code, stdout } = said({ for: "errors", tsconfig })
@@ -90,19 +100,19 @@ describe("what a run gives", () => {
     const { folder, tsconfig } = project("metadata", { emitDecoratorMetadata: true, experimentalDecorators: true }, { "a.ts": text })
     const textOf = (run: CompilerRun & { readonly out: string }): string => {
       expect(said(run).code).toBe(0)
-      return readFileSync(join(run.out, "a.js"), "utf8")
+        return readFileSync(writtenTo(run.out, join(folder, "a.js")), "utf8")
     }
     const [program] = compilerRun({ for: "version" })
     runCommand(program, ["-p", tsconfig, "--outDir", join(files.root, "metadata-own")])
     const own = readFileSync(join(files.root, "metadata-own/a.js"), "utf8")
     expect(own).toContain("design:paramtypes")
-    expect(textOf({ for: "node", tsconfig, sources: folder, out: join(files.root, "metadata-node"), form: {} })).toBe(own)
+    expect(textOf({ for: "node", tsconfig, out: join(files.root, "metadata-node"), form: {} })).toBe(own)
   })
   it("JavaScript also where the types are wrong, and where the project writes none after an error", () => {
     const { folder, tsconfig } = project("wrong", { noEmitOnError: true, noEmit: true }, { "a.ts": 'export const a: number = "a"\n' })
     const out = join(files.root, "wrong-out")
-    expect(said({ for: "node", tsconfig, sources: folder, out, form: AS_COMMONJS }).code).toBe(0)
-    expect(readFileSync(join(out, "a.js"), "utf8")).toContain('exports.a = "a"')
+    expect(said({ for: "node", tsconfig, out, form: AS_COMMONJS }).code).toBe(0)
+    expect(readFileSync(writtenTo(out, join(folder, "a.js")), "utf8")).toContain('exports.a = "a"')
   })
 })
 

@@ -182,6 +182,17 @@ describe("lib", () => {
     return { sources, own: ownCalls({ tsconfig, sources, work, functions: [fn({ key: "v:src/lib.ts#n", module: "src/lib.ts", name: "n", exported: true, params: [NUM] })], ...(limitMs === undefined ? {} : { limitMs }) }) }
   }
 
+  it("a file outside of the folder of the project is in the copy, not beside its source, and gets no more of Node than a test does (T-P6-867)", { timeout: 120000 }, async () => {
+    const [folder, work] = [fresh(), fresh()]
+    writeFileSync(join(folder, "help.ts"), `import { writeFileSync } from "node:fs"\nwriteFileSync(${JSON.stringify(join(folder, "written"))}, "x")\nexport const five = 5\n`)
+    const sources = join(folder, "app")
+    const tsconfig = projectIn(sources, { "lib.ts": "export const n = (x: unknown): number => (x === 0 ? 0 : 1)\n", "lib.test.ts": `import { it } from "vitest"\nimport { five } from "../../help"\nimport { n } from "./lib"\nit("x", () => { n(five) })\n` })
+    const own = await ownCalls({ tsconfig, sources, work, functions: [fn({ key: "v:src/lib.ts#n", module: "src/lib.ts", name: "n", exported: true, params: [NUM] })] })
+    expect(own.calls.get("v:src/lib.ts#n")).toEqual([[5]])
+    expect(own.standIns).toEqual(["node:fs", "vitest"])
+    expect(readdirSync(folder, { withFileTypes: true }).map((entry) => entry.name).sort()).toEqual(["app", "help.ts"])
+  })
+
   it("no clock ends the recording: a late call is kept, a test that waits for ever loses nothing, and one that never rests is an error", { timeout: 120000 }, async () => {
     const late = await ownOf(`import { it } from "vitest"
 import { n } from "./lib"

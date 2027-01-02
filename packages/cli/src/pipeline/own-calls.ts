@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { deserialize } from "node:v8"
 import type { DrtFunction } from "@ts-lean/drt"
-import { AS_COMMONJS, compilerRun } from "@ts-lean/front"
+import { AS_COMMONJS, compilerRun, writtenTo } from "@ts-lean/front"
 
 /** The most different argument lists that are kept of one function. */
 export const MOST = 200
@@ -61,7 +61,7 @@ const { writeFileSync } = require("node:fs")
 const Module = require("node:module")
 const { join, sep } = require("node:path")
 const TOO_DEEP = ${JSON.stringify(TOO_DEEP)}
-const [, , root, listed, out, project] = process.argv
+const [, , root, listed, out, project, copy] = process.argv
 const { files, most, lookedAt, mostLevels, afterFirst, now } = JSON.parse(require("node:fs").readFileSync(listed, "utf8"))
 
 const HostDate = Date
@@ -235,7 +235,7 @@ const COMPUTES = /^(?:node:)?(?:path|util|url|buffer|querystring|string_decoder|
 const load = Module._load
 const standIns = new Set()
 const ARGUMENTS = /^(?:effect|fast-check)(?:\/|$)/
-const inCopy = root + sep
+const inCopy = copy + sep
 Module._load = (request, parent, ...rest) => {
   // A path, a module that only computes, and what a package that was really loaded needs itself.
   if (/^(?:\/|\.{1,2}(?:\/|$))/.test(request) || COMPUTES.test(request) || parent?.filename?.startsWith(inCopy) === false) return load(request, parent, ...rest)
@@ -293,14 +293,16 @@ const atParameters = (fn: DrtFunction, args: readonly unknown[]): unknown[] =>
 export async function ownCalls({ tsconfig, sources, work, functions, limitMs = LIMIT_MS }: { readonly tsconfig: string; readonly sources: string; readonly work: string; readonly functions: readonly DrtFunction[]; readonly limitMs?: number }): Promise<OwnCalls> {
   const tests = testsIn(sources).sort()
   if (tests.length === 0) return { calls: new Map(), inexact: new Set(), lost: new Map(), files: 0, unread: [], standIns: [], stopped: 0 }
-  const root = join(work, "js")
+  const copy = join(work, "js")
+  const root = writtenTo(copy, resolve(sources))
   const config = join(work, "tsconfig.json")
   writeFileSync(config, JSON.stringify({ extends: tsconfig, compilerOptions: { types: [] }, files: tests.map((file) => join(sources, file)), include: [], exclude: [] }))
   // Unchecked: the packages that the tests import are not there. A file that was not written shows below as one that cannot be read.
-  const emitted = await exec(...compilerRun({ for: "node", tsconfig: config, sources, out: root, form: AS_COMMONJS }), { cwd: work })
+  const emitted = await exec(...compilerRun({ for: "node", tsconfig: config, out: copy, form: AS_COMMONJS }), { cwd: work })
   const inCopy = (path: string): string => path.replace(/\.ts$/, ".js")
   if (tests.every((file) => textOf(join(root, inCopy(file))) === undefined)) throw new Error(`the tests of ${tsconfig} were not emitted: ${emitted.text.split("\n")[0] ?? ""}`)
-  writeFileSync(join(root, "package.json"), '{"type":"commonjs"}\n')
+  // A file outside of the folder of the sources lies beside that folder in the copy.
+  for (const folder of [copy, root]) writeFileSync(join(folder, "package.json"), '{"type":"commonjs"}\n')
 
   const byKey = new Map(functions.filter((f) => f.kind === "function" && !f.name.includes(".")).map((f) => [f.key, f]))
   for (const f of byKey.values()) {
@@ -318,7 +320,7 @@ export async function ownCalls({ tsconfig, sources, work, functions, limitMs = L
   const [recorder, listed, out] = [join(work, "record.cjs"), join(work, "files.json"), join(work, "calls.json")]
   writeFileSync(recorder, RECORDER)
   writeFileSync(listed, JSON.stringify({ files: tests.map(inCopy), most: MOST, lookedAt: LOOKED_AT, mostLevels: LEVELS, afterFirst: AFTER_FIRST, now: NOW }))
-  const { error, text } = await exec(process.execPath, [...WITHOUT_RIGHTS, `--allow-fs-write=${out}`, recorder, root, listed, out, dirname(resolve(tsconfig))], { cwd: root, env: { TZ: "UTC" }, timeout: limitMs })
+  const { error, text } = await exec(process.execPath, [...WITHOUT_RIGHTS, `--allow-fs-write=${out}`, recorder, root, listed, out, dirname(resolve(tsconfig)), copy], { cwd: root, env: { TZ: "UTC" }, timeout: limitMs })
   const written = textOf(out)
   if (error !== null || written === undefined) throw new Error(`the calls of the tests of ${tsconfig} were not recorded: ${text.split("\n")[0] || error?.message || "no result"}`)
   const got = JSON.parse(written) as { readonly unread: readonly string[]; readonly standIns: readonly string[]; readonly stopped: number; readonly calls: readonly (readonly [string, readonly (readonly [string, boolean])[], Readonly<Record<string, number>>])[] }

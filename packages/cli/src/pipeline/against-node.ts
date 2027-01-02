@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { lastChanges, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport, DrtZone } from "@ts-lean/drt"
-import { AS_COMMONJS, compilerRun } from "@ts-lean/front"
+import { AS_COMMONJS, compilerRun, writtenTo } from "@ts-lean/front"
 import type { FormOutcome, TsirType, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { corpusFunctions } from "./drt-corpus.ts"
 import { extractTypeValid } from "./extract.ts"
@@ -86,14 +86,15 @@ export const innerName = (module: string, local: string): string => `tsl:inner:$
 const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u
 
 /** The project as CommonJS under `out`. The gate config has type-checked, and no type is checked here: an error of this run is one of the emission. */
-async function emitJavaScript(options: AgainstNodeOptions, sources: string, out: string): Promise<void> {
+async function emitJavaScript(options: AgainstNodeOptions, out: string): Promise<void> {
   await new Promise<void>((done, fail) => {
-    execFile(...compilerRun({ for: "node", tsconfig: options.tsconfig, sources, out, form: AS_COMMONJS }), { cwd: options.repository, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(...compilerRun({ for: "node", tsconfig: options.tsconfig, out, form: AS_COMMONJS }), { cwd: options.repository, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error === null) done()
       else fail(new Error(`the JavaScript of ${options.tsconfig} was not emitted: ${`${stdout}${stderr}`.trim().split("\n")[0] ?? error.message}`))
     })
   })
-  writeFileSync(join(out, "package.json"), '{"type":"commonjs"}\n')
+  // A file outside of the folder of the project lies beside that folder in the copy.
+  for (const folder of [out, writtenTo(out, dirname(resolve(options.tsconfig)))]) writeFileSync(join(folder, "package.json"), '{"type":"commonjs"}\n')
 }
 
 /** `functions` as the private copy has them: in the emitted files, and with every module-level name exported. A default export gets a name
@@ -190,9 +191,10 @@ const CHANGES = 4
  * the project is refused, or there is no JavaScript or no oracle: then nothing was compared, and no verdict says otherwise. */
 export async function compareProjectWithNode(options: AgainstNodeOptions): Promise<ProjectAgainstNode> {
   const sources = dirname(resolve(options.tsconfig))
-  const js = join(options.work, "js")
+  const out = join(options.work, "js")
+  const js = writtenTo(out, sources)
   const { program, declaredValues } = await extractTypeValid(options.tsconfig, sources)
-  await emitJavaScript(options, sources, js)
+  await emitJavaScript(options, out)
   const corpus = corpusFunctions(program.modules, js, { effects: "run", declared: declaredValues })
   const own = join(options.work, "own")
   mkdirSync(own)

@@ -11,10 +11,10 @@ import { existsSync } from "node:fs"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { SourceMap } from "node:module"
 import { tmpdir } from "node:os"
-import { join, parse } from "node:path"
+import { join } from "node:path"
 import { SourceTextModule, compileFunction } from "node:vm"
 
-import { compilerRun } from "./compiler-runs.ts"
+import { compilerRun, writtenTo } from "./compiler-runs.ts"
 import type { Question, Unread } from "./node-reads.ts"
 
 /** What Node gives to the function that it makes of a CommonJS file: a `const` at the top of the file cannot have one of these names. */
@@ -53,8 +53,8 @@ function answer({ tsconfigs, files, keepsJsx }: Question, folder: string): Reado
     return { out, said: write(tsconfig, out, keepsJsx) }
   })
   const placeOf = (file: string): string | undefined => {
-    const name = file.slice(parse(file).root.length).replace(/\.([cm]?)[jt]sx?$/, ".$1js")
-    return outs.map(({ out }) => join(out, name)).find((path) => existsSync(path))
+    const name = file.replace(/\.([cm]?)[jt]sx?$/, ".$1js")
+    return outs.map(({ out }) => writtenTo(out, name)).find((path) => existsSync(path))
   }
   // A file that the project reaches through `node_modules`, such as the source of a package of the workspace, is written only when the project names it.
   const left = files.filter(({ file }) => placeOf(file) === undefined).map(({ file }) => file)
