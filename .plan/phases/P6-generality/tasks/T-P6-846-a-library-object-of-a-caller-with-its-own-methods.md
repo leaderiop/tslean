@@ -48,6 +48,8 @@ touches:
   - "spec/invariants.md"
   - "spec/traceability.md"
   - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
