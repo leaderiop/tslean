@@ -21,7 +21,7 @@ import { byKey, describeLean, describeNode, describeUndecided, FAULT_WARNING, fi
 import type { DivergenceRecord, DrtInputDomain, DrtModuleHash, DrtReport, FunctionReport, HarnessRecord, NotRun, SituationCount, SourcesRan } from "./report.ts"
 import { hostZoneName, zonelessProblem, zoneProblem } from "./run-zone.ts"
 import type { DrtZone } from "./run-zone.ts"
-import { dischargeInputDomain, drawnFrom, SchemaDraw, SchemaFailure, SchemaValue, schemaArgumentsArbitrary } from "./schema.ts"
+import { dischargeInputDomain, drawnFrom, SchemaDraw, SchemaFailure, SchemaValue, schemaArbitrary, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import { DEFAULT_PATIENCE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, MadeObject, TsCall, TsCallback, TsFault, TsOutcome, TsRunner, TsRunnerOptions } from "./tsrunner.ts"
@@ -1163,9 +1163,10 @@ function leftOut(failure: unknown): LeftOut {
   return { reason: `no generator: ${why}`, failed: false }
 }
 
-/** So many values are drawn from a schema before anything is said of how different they are. */
-const COLLAPSE_CASES = 10
-/** The part of the cases that one value may have at a parameter that is drawn from its schema. */
+/** By how many values a schema is judged: the cases of the PR profile. A run of few cases can meet one value of an honest schema again and again by chance, so it
+ * draws the others for this question only. */
+const JUDGED_DRAWS = 200
+/** The part of them that one value may have. */
 const COLLAPSE_SHARE = 0.95
 
 /** Whether `type` has one value only, so a schema for it has no more. */
@@ -1180,20 +1181,34 @@ function oneValued(type: TsirType, codec: ValueCodec, within: readonly string[] 
   return decl?.k === "record" && decl.fields.every((field) => !field.optional && oneValued(field.type, codec, inside))
 }
 
-/** The parameters whose schema gave (nearly) one value again and again (T-P6-868). The schema is code of the program and alone decides which inputs there are: a
- * comparison of one input many times is none of many, and it must not look like one. */
-function collapsed(fn: DrtFunction, cases: readonly DrtCase[], codec: ValueCodec): HarnessRecord[] {
-  if (cases.length < COLLAPSE_CASES) return []
-  return (fn.schemaDomains ?? []).filter((d) => d.schema !== undefined && !oneValued(fn.params[d.param]!, codec)).flatMap(({ param, schemaId }) => {
-    const times = new Map<string, number>()
-    for (const c of cases) {
-      const text = jsonText(toJson(c.args[param]!))
-      times.set(text, (times.get(text) ?? 0) + 1)
+/** The value that `texts` has most often, by its number, and how many different ones there are. */
+function mostOf(texts: readonly string[]): { readonly most: number; readonly different: number } {
+  const times = new Map<string, number>()
+  for (const text of texts) times.set(text, (times.get(text) ?? 0) + 1)
+  return { most: [...times.values()].reduce((a, b) => Math.max(a, b), 0), different: times.size }
+}
+
+/** The parameters whose schema gives (nearly) one value again and again (T-P6-868). The schema is code of the program and alone decides which inputs there are: a
+ * comparison of one input many times is none of many, and it must not look like one. A type with one value only has a schema with one: nothing is missing there. */
+async function collapsed(fn: DrtFunction, seed: number, cases: readonly DrtCase[], codec: ValueCodec): Promise<HarnessRecord[]> {
+  const records: HarnessRecord[] = []
+  for (const { param, schemaId, schema } of fn.schemaDomains ?? []) {
+    const type = fn.params[param]!
+    if (schema === undefined || oneValued(type, codec)) continue
+    const textOf = (value: TslValue): string => jsonText(toJson(value))
+    let { most, different } = mostOf(cases.map((c) => textOf(c.args[param]!)))
+    let draws = cases.length
+    if (most < COLLAPSE_SHARE * draws) continue
+    if (draws < JUDGED_DRAWS) {
+      const tuples = fc.sample(schemaArbitrary({ param, schemaId, schema }), { seed, numRuns: JUDGED_DRAWS }).map((draw) => [draw])
+      const values = (await drawnFrom(tuples, [type], codec)).map(([value]) => (value as SchemaValue).encoded)
+      draws = JUDGED_DRAWS
+      ;({ most, different } = mostOf(values.map((encoded) => (encoded.ok ? textOf(encoded.value) : `${encoded.path}: ${encoded.reason}`))))
+      if (most < COLLAPSE_SHARE * draws) continue
     }
-    const most = [...times.values()].reduce((a, b) => Math.max(a, b), 0)
-    if (most < COLLAPSE_SHARE * cases.length) return []
-    return [{ key: fn.key, caseIndex: -1, input: [], detail: `the schema ${schemaId} gave one value ${most} times in ${cases.length} cases (${times.size} different ones): too few inputs for a comparison` }]
-  })
+    records.push({ key: fn.key, caseIndex: -1, input: [], detail: `the schema ${schemaId} gives one value ${most} times in ${draws} draws (different values: ${different}): too few inputs for a comparison` })
+  }
+  return records
 }
 
 /** Run one function's cases, or say why the run leaves the function out: a value of its cases could not be drawn, or a schema of its parameters gave
@@ -1210,12 +1225,13 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     return leftOut(failure)
   }
   const drawn = cases.length
-  const fewInputs = collapsed(fn, cases, opts.codec)
   const given = givenCases(fn, cases, opts)
   pushAll(cases, given.cases)
   // Before any case runs: a schema that gives no answer leaves nothing half done.
   let inputDomains: readonly DrtInputDomain[]
+  let fewInputs: readonly HarnessRecord[]
   try {
+    fewInputs = await collapsed(fn, seed, cases.slice(0, drawn), opts.codec)
     inputDomains = await inputDomainsOf(fn, cases, opts.codec)
   } catch (failure) {
     return leftOut(failure)

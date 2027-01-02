@@ -234,6 +234,9 @@ export interface SourcesRan {
 export const otherFormBlindSpot = (files: readonly string[], unsure = false): string =>
   `the module form: TypeScript does not take these files for ES modules, and this run ${unsure ? "may have" : "has"} loaded them as such: ${files.join(", ")}. Nobody can write the exports of an ES module, so an agreement says nothing about code that writes an export of one of them, which an entry a:unwritten excludes`
 
+/** What a run does not show of a parameter that is drawn from an Effect schema (T-P6-868). */
+export const SCHEMA_BLIND_SPOT = "a parameter drawn from an Effect schema: the schema is code of the program, and it alone gives the inputs and takes them, so agreement holds for a module that does not work against ts-lean on purpose; one that does can choose the inputs that agree (EL-COMP-009 §8.3)"
+
 /** An oracle that wrote `n` lines more than it was asked for. */
 export const tooManyLines = (n: number): string => `the oracle wrote ${n} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)`
 
@@ -394,7 +397,7 @@ export function finalizeReport(
     ...(ranAsEs.length === 0 ? {} : { ranAsEs }),
     ...(mayHaveRunAsEs.length === 0 ? {} : { mayHaveRunAsEs }),
     warnings,
-    blindSpots: [...BLIND_SPOTS, ...(ranAsEs.length === 0 ? [] : [otherFormBlindSpot(ranAsEs)]), ...(mayHaveRunAsEs.length === 0 ? [] : [otherFormBlindSpot(mayHaveRunAsEs, true)])],
+    blindSpots: [...BLIND_SPOTS, ...(inputDomains.some(({ drawn, cases }) => drawn === "schema" && cases > 0) ? [SCHEMA_BLIND_SPOT] : []), ...(ranAsEs.length === 0 ? [] : [otherFormBlindSpot(ranAsEs)]), ...(mayHaveRunAsEs.length === 0 ? [] : [otherFormBlindSpot(mayHaveRunAsEs, true)])],
     divergences,
     harness,
   }

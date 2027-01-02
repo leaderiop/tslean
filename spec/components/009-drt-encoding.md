@@ -911,15 +911,17 @@ So no code of the program runs in the thread that compares and writes the report
 changes is changed in its own worker only.
 
 *What the thread of a schema is trusted with* (T-P6-868). Only with what nobody else knows: which values the
-schema gives, and which it takes. It answers on a port that the module cannot come by: `parentPort` is the
-module's, and what it sends there is read by nobody. An answer counts once, for the part of the question
+schema gives, and which it takes. It answers on a port of its own: the module does not get it by `parentPort`,
+`workerData`, an event or the handles of Node, and what it sends by `parentPort` is read by nobody. An answer counts once, for the part of the question
 that is asked next. What ts-lean itself uses there after the module has loaded is taken before. A value comes
 over as Node copies it, with each field that can be read of it, and is encoded at the type of the parameter in
 the thread of ts-lean, which also decides whether it inhabits that type. Between two questions the worker sleeps,
 so a timer of the module does not run any more.
 
-Three limits stay. Effect itself draws and checks there, with the built-ins as the module leaves them, so a module can choose its
-inputs, and can take each of them: §8.6 says what becomes of a schema that gives one value again and again.
+Two limits stay. Effect itself draws and checks there, with the built-ins as the module leaves them, so a module can choose its
+inputs, and can take each of them. One that opens a debugger on its own thread (`node:inspector`) finds the port of ts-lean there and can answer in place of its
+schema, which gives it no more than that. So a `pass` with a parameter that is drawn from a schema holds for a module that does not work against ts-lean
+on purpose: `blindSpots` of every such report says it, and so does `ts-lean drt`. §8.6 says what becomes of a schema that gives one value again and again.
 A worker keeps memory apart, not the system: a file that the module writes is written, and a signal that it
 sends to its process (`process.kill(process.pid)`) ends ts-lean without a report. The command then ends by that signal, which is no
 success, and `drt` takes away the reports of an earlier run before code of the program runs, so that none of them stands
@@ -1353,7 +1355,9 @@ thread, it throws, it gives up, or its thread works or stands still for 60 s wit
 first is processor time, and a thread that waits for a processor does not stand still, so a busy machine takes nothing from it, and 10 minutes end every wait) leaves nobody who can say what the domain
 is. Then no case of the declaration runs: it stands in `notRun` with the reason, and in `harness` with
 `caseIndex: -1`, so the verdict is `fail` (T-P6-868); the other declarations run. A schema that gives one
-value in at least 95 % of 10 or more drawn cases, at a parameter whose type has more than one, leaves too few inputs for a comparison: the cases run and are
+value in at least 95 % of its draws, at a parameter whose type has more than one, leaves too few inputs for a comparison. It is judged by the 200 draws of the PR profile or more: a
+shorter run whose cases look so draws 200 values for this question only, so that it does not fail an honest schema by chance. Whether there is one value only is asked of the TSIR type (a literal, a
+record of literals), never of the schema, since a module could say it. The cases run and are
 counted, and a record in `harness` with `caseIndex: -1` says how often the value came and how many different ones there were, so the verdict
 is `fail` too. A narrow schema with more values is no fault; `distinctInputs` of the declaration says how many different
 inputs were compared. The record is raw evidence and names no level (D-08):

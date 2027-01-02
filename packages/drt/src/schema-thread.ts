@@ -11,8 +11,9 @@ import type { SchemaAnswer, SchemaQuestion, SchemaThreadData } from "./schema.ts
  * nothing is looked up on a prototype then: no method, no `for…of`, no spread, no destructuring of an array. What it sends is the value itself, which Node copies
  * without a call of a method; the thread of ts-lean encodes it.
  *
- * It answers on a port of its own, which the module cannot come by: it is taken out of `workerData` before, it has no listener (Node hands an
- * event to `dispatchEvent`, which the module may have changed), and it holds no event loop, so Node does not list it. `parentPort` is the module's. */
+ * It answers on a port of its own, which the module does not get by `parentPort`, `workerData`, an event or the handles of Node: it is taken out of `workerData` before, it has no listener (Node hands an
+ * event to `dispatchEvent`, which the module may have changed), and it holds no event loop, so Node does not list it. `parentPort` is the module's. A module that opens a debugger on its own thread (`node:inspector`) finds the port all the same. It can
+ * then answer for the schema, which is what it can do without the port too: it chooses its inputs, and takes each of them. Every report with such an input says so (`SCHEMA_BLIND_SPOT`). */
 
 const { port, turn, moduleUrl } = workerData as SchemaThreadData
 delete (workerData as { port?: unknown }).port

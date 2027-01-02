@@ -9,7 +9,7 @@ import type { TsirType } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "../src/arbitrary.ts"
 import { caseArbitrary, drawCases, functionSeed, generateCases, inputDomainsOf, makeCase, runDrt } from "../src/run.ts"
 import { SchemaModules } from "../src/schema.ts"
-import { mergeReports } from "../src/report.ts"
+import { SCHEMA_BLIND_SPOT, mergeReports } from "../src/report.ts"
 import type { DrtFunction } from "../src/run.ts"
 import type { SchemaParam } from "../src/schema.ts"
 import type { DrtInputDomain, DrtReport } from "../src/report.ts"
@@ -208,7 +208,7 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
     })
 
     /** The report of `f` of a module with `first` at its top and `check` in its schema, beside one of a function without a schema. */
-    const reportOf = async (first: string, check = "", limitMs?: number, { schema = "Schema.String.check(Schema.isPattern(/^[a-z]+$/))", type = STR, f = "(s) => s.length", answer = "{ ok: { int: \"999999\" } }" }: { readonly schema?: string; readonly type?: TsirType; readonly f?: string; readonly answer?: string } = {}): Promise<DrtReport> => {
+    const reportOf = async (first: string, check = "", limitMs?: number, { schema = "Schema.String.check(Schema.isPattern(/^[a-z]+$/))", type = STR, f = "(s) => s.length", answer = "{ ok: { int: \"999999\" } }", seed = 7, cases = 12 }: { readonly schema?: string; readonly type?: TsirType; readonly f?: string; readonly answer?: string; readonly seed?: number; readonly cases?: number } = {}): Promise<DrtReport> => {
       const file = join(dir, "m.mjs")
       writeFileSync(file, `import { Schema } from ${JSON.stringify(join(REPO, "node_modules/effect/dist/index.js"))}\n${first}\nexport const S = ${schema}${check}\nexport const f = ${f}\n`)
       writeFileSync(join(dir, "oracle.mjs"), oracleOf(answer))
@@ -217,7 +217,7 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
         const domain = await own.load(file, "S").then((schema) => ({ schema }), (failure: Error) => ({ schema: undefined, failure: failure.message }))
         const plain = { ...describeRole(undefined), key: "v:n.mjs#f", module: "n.mjs", name: "f", params: [STR], result: INT, modulePath: join(dir, "n.mjs") }
         const fn: DrtFunction = { ...plain, key: "v:m.mjs#f", module: "m.mjs", params: [type], modulePath: file, schemaDomains: [{ param: 0, schemaId: "m.mjs#S", ...domain }] }
-        return await runDrt({ functions: [fn, plain], modules: [{ path: "m.mjs", tsirHash: "h" }, { path: "n.mjs", tsirHash: "h" }], codec, oracle: { command: process.execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, seed: 7, casesPerFunction: 12, timeoutMs: 20_000, profile: "pr" })
+        return await runDrt({ functions: [fn, plain], modules: [{ path: "m.mjs", tsirHash: "h" }, { path: "n.mjs", tsirHash: "h" }], codec, oracle: { command: process.execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, seed, casesPerFunction: cases, timeoutMs: 20_000, profile: "pr" })
       } finally {
         own.close()
       }
@@ -259,9 +259,18 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
       const RIGHT = { type: STR, f: "(s) => s.length", answer: "{ ok: { int: String(args[0].length) } }" }
       const one = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.String.check(Schema.isPattern(/^a$/))" })
       expect([one.verdict, one.totals.divergences, one.functions.find((f) => f.key === "v:m.mjs#f")]).toMatchObject(["fail", 0, { ok: 12, distinctInputs: 1, harness: 0 }])
-      expect(one.harness).toEqual([{ key: "v:m.mjs#f", caseIndex: -1, input: [], detail: "the schema m.mjs#S gave one value 12 times in 12 cases (1 different ones): too few inputs for a comparison" }])
+      expect(one.harness).toEqual([{ key: "v:m.mjs#f", caseIndex: -1, input: [], detail: "the schema m.mjs#S gives one value 200 times in 200 draws (different values: 1): too few inputs for a comparison" }])
       const literal = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.Literal(\"a\")", type: { k: "lit", value: "a" } })
       expect([literal.verdict, literal.harness]).toEqual(["pass", []])
+      // A run of three cases meets one of two values only by chance, in one seed out of four.
+      let met = 0
+      for (let seed = 0; seed < 12; seed += 1) {
+        const few = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.Literals([\"a\", \"bb\"])", seed, cases: 3 })
+        if (few.functions.find((f) => f.key === "v:m.mjs#f")!.distinctInputs === 1) met += 1
+        expect([few.verdict, few.harness]).toEqual(["pass", []])
+      }
+      expect(met).toBeGreaterThan(0)
+      expect([one.blindSpots, literal.blindSpots].map((spots) => spots.includes(SCHEMA_BLIND_SPOT))).toEqual([true, true])
       const many = await reportOf("", "", undefined, { ...RIGHT, schema: PARTLY.text.schema })
       expect([many.verdict, many.harness]).toEqual(["pass", []])
     }, 180_000)

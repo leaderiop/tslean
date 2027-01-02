@@ -495,6 +495,12 @@ exported function is left. Only for whole modules that export nothing at all doe
 the run print `NOTHING TO COMPARE` and exit 0. What the front end refused is in no number; a line before the last says how many
 functions and constants that is.
 
+A parameter that is declared with an Effect schema gets its inputs from that schema, which is code of your
+program. So a `PASS` with such a parameter holds for a module that does not work against ts-lean on purpose: one
+that does can choose the inputs for which both sides agree. The run prints a line that starts with `drt: not shown:` then. A schema
+that gives (nearly) one value again and again, for a type that has more, fails the run. So does one whose type is `string` and that really takes one
+text only: declare it as a literal (`Schema.Literal("a")`), and its type says that there is no other.
+
 ## `ts-lean report`: the combined per-property claims report
 
 ```

@@ -331,7 +331,7 @@ describe("the module of a schema has a thread of its own (T-P6-868)", () => {
     }
   }), 120_000)
 
-  it("what it says by the port of its thread is no answer, and it cannot come by the port of ts-lean", () => inDir(async (dir) => {
+  it("what it says by the port of its thread is no answer, and it does not get the port of ts-lean by what Node hands it", () => inDir(async (dir) => {
     const own = new SchemaModules(3000)
     try {
       const file = moduleOf(dir, "m", [

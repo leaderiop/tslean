@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { DRT_REPORT_FORMAT, SchemaModules, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, leftEnded, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, SCHEMA_BLIND_SPOT, SchemaModules, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, leftEnded, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, realFiles, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -624,6 +624,7 @@ function printSummary(report: DrtReport, notExtracted: number, floorMet: boolean
   if (report.sourcesRan !== undefined) console.log(`drt: ${sourcesRanLine(report.sourcesRan)}`)
   for (const n of report.notRun) console.log(`drt: not run: ${n.key}: ${n.reason}`)
   for (const d of report.inputDomains ?? []) console.log(`drt: input domain ${d.decl} #${d.param}: drawn from ${d.drawn === "schema" ? d.schemaId : `its TSIR type (${d.schemaId} did not load)`}, ${d.cases} argument(s) checked by Schema.is, ${d.outside} outside`)
+  if (report.blindSpots.includes(SCHEMA_BLIND_SPOT)) console.log(`drt: not shown: ${SCHEMA_BLIND_SPOT}`)
   for (const w of report.warnings) console.log(`drt: warning: ${w}`)
   for (const d of report.divergences) {
     console.log(`drt: DIVERGENCE ${d.key} [${d.kind}] ${d.status}, ${d.occurrences} case(s), first #${d.caseIndex} (function seed ${d.functionSeed}): ${d.detail}`)
