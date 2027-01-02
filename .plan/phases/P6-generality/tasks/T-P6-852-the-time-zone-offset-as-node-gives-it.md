@@ -3,7 +3,7 @@ id: T-P6-852
 title: "`getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01
 size: S
@@ -110,3 +110,13 @@ What is proven about local time is true in Node, also where the offset of a zone
 - On the order of the coordinator the text of the first assumption says also: "and no native code that is loaded into the process, whichever way it got in, changes them or a value of the program" (gate 0, t33: `clientCertEngine` of an agent from a JSON text). It stands in the same files as the eighth, so the goldens and recordings are made once more for both. Spec 005 §2.1 points to it.
 - The new texts give the modules of the corpus new hashes, so the comparison with Node (`.reports/tsl/drt/pr.json`, same seed) is made again, then the report and its digest. The comparison differs by the hashes alone: 229 functions, 44,407 cases, no divergence, no rise of what is outside the model. The report differs by the two texts and the hashes alone.
 - No other committed result has one of the two texts or the hash of an old recording: the census of qadi, the census of generality, qadi end to end and the scenarios have neither, so nothing is left for the landing but what it always makes.
+
+### 2027-01-02T02:07Z · obj-O7-rev-421 (reviewer) · review → done (837e0250c)
+- **Verdict:** yes, given at cf2ae096c and extended to 837e0250c. The seven commits of this task are equal by range-diff on main de6478aab. aec903fa9 below the head is of T-P6-856 and no part of this yes.
+- **The eighth commit, 837e0250c:** the last entry of the author says that nothing is left for the landing; the census of generality was. No commit of the task had made it again, and generality-census was red on 6f80661b5. Exactly eight values of census.json change: twelve cases of tempo's `diffDays` and `diffWeeks`, in Paris and Kolkata, go from `fail:nonIntegral` to equal to Node, none differs. Both functions subtract two values of `getTimezoneOffset`, which are whole minutes now.
+- **Run by me, at caa6cff14:** Lean built anew, `gen-judge --check` and `spec-changes --check` green, five near files with 53 tests green; the two files of 50d78022e, 72 tests green; all generated files compared, and they differ by the two new texts and the hashes. 837e0250c I checked by reading. Not run by me: whole suites, types, lint, the census, the mutants of drt.
+- **Gate of landing place 2** (branch tsl/together-2): GREEN, 36 checks on tree 7b1f67190, the tree of 837e0250c; I read that line in its log. By its report, files / tests, with the files that ran in this gate; the others are reused:
+  - front 417 / 24,415 (58 ran); translate 470 / 5,930 (11); cli 134 / 3,271 and 1 skipped (83); drt 53 / 1,156 and 1 skipped (3); features 15 / 231 (12); tsir 65 / 2,775 (none).
+- **Conditions of the review, by the same report, all on 837e0250c:** generality-census ran (275 s) and equals the two new files; the proofs of Tempo ran, 83 of 83 PROVEN, 22 of them about a function that was never compared with Node; `gen-judge --check` clean; plan-state green; gate-readers green, 1,369 of 1,369 test files with a record.
+- **Not run by anybody here:** `pnpm check`, Stryker, and drt-mutation, which the gate did not choose. The author's `drt-mutation --check-fresh` ended with exit 0; all 717 mutants are older than a shared input, so the next complete run repeats them (D-35).
+- **Open:** Node 26 where a zone changes its offset twice within 19 days; the text of realm.8 names it.
