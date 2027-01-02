@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/test/node-syntax.test.ts"
   - "packages/front/src/node-syntax.ts"
   - "packages/front/test/scale-sweep.test.ts"
   - "packages/front/test/support/work-count.ts"
