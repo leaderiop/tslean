@@ -42,9 +42,9 @@ jobs:
       seed: ${{ steps.seed.outputs.seed }}
       summary: ${{ steps.summary.outputs.summary }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -53,7 +53,7 @@ jobs:
           curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Cache Lean toolchains
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.elan/toolchains
           key: lean-${{ hashFiles('lean-toolchain') }}
@@ -81,7 +81,7 @@ jobs:
           console.log(`DRT nightly: ${line}`)
           appendFileSync(process.env.GITHUB_OUTPUT, `summary=${line}\n`)
           EOF
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: drt-nightly
@@ -94,9 +94,9 @@ jobs:
     outputs:
       note: ${{ steps.canary.outputs.note }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -114,7 +114,7 @@ jobs:
             echo "::notice title=TypeScript canary::$note: exactly what scripts/ts-canary-known.txt names"
             echo "note=$note" >> "${GITHUB_OUTPUT:-/dev/null}"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: ts-canary
@@ -127,7 +127,7 @@ jobs:
     outputs:
       note: ${{ steps.canary.outputs.note }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install elan (Lean version manager)
         run: |
           curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
@@ -144,7 +144,7 @@ jobs:
             echo "::notice title=Lean canary::$note: exactly what scripts/lean-canary-known.txt names"
             echo "note=$note" >> "${GITHUB_OUTPUT:-/dev/null}"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: lean-canary
@@ -157,9 +157,9 @@ jobs:
     outputs:
       note: ${{ steps.liveness.outputs.note }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -198,9 +198,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -209,7 +209,7 @@ jobs:
           curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Cache Lean toolchains
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.elan/toolchains
           key: lean-${{ hashFiles('lean-toolchain') }}
