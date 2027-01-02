@@ -8,12 +8,15 @@ owner: obj-O6
 claimed_at: 2027-01-02T08:44Z
 size: M
 priority: normal
-depends_on: [T-P6-847, T-P6-882]
+depends_on: [T-P6-847]
 human_gate: null
 touches:
-  - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/tsapi.ts"
-  - "packages/front/test/module-init.test.ts"
+  - "packages/front/test/kept-answers.test.ts"
+  - "packages/front/test/support/kept-answers.ts"
+  - "packages/front/test/support/object-literal-places.ts"
+  - "packages/front/test/missing-answers.test.ts"
+  - "packages/front/test/src-memo-order.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -35,7 +38,7 @@ Measured at fc78d3357 (T-P6-847) in processor seconds, two runs each, on a loade
 | fixtures/apps | 1.0 + 1.0 | 7.7 + 3.6 | 18 % |
 | qadi core (two calls of it) | 8.8 + 3.3 | 28.1 + 9.0 | 33 % |
 
-In a profile of qadi core 57 % of the time of the judgement in Node goes through `requestSync`, one request for each node: `reference`, `canonicalSymbol` and `pastEmptyTuple` ask most. Keeping answers alone saved about 8 % in an earlier trial, so the gain is in asking for many nodes at once and not in asking less often.
+In a profile of qadi core 57 % of the time of the judgement in Node goes through `requestSync`, one request for each node: `reference`, `canonicalSymbol` and `pastEmptyTuple` ask most. (A sentence stood here that an earlier trial of keeping answers saved 8 %, and that the gain is therefore not in asking less often. It is struck, by its author: see the entry of the handoff that explains the 8 %.)
 
 ## Scope
 - Ask for the symbols and the types of all nodes that a walk will need in one request, as 692f251ab does for the values of type `any`. Ask nothing twice.
