@@ -25,7 +25,11 @@ export const STAGES = ["first", "second"]
 /** `ms`: how long the file took the last time. One without a time counts as cheap, and so does one that was `red` here: else a file near the limit could go to the second stage and its check be green. */
 export const isFirst = (file, ms, red = new Set()) => ALSO_FIRST.has(file) || red.has(file) || !Number.isFinite(ms) || ms <= CHEAP_MS
 
-const fileOf = (root, names) => path.join(recordsOf(root), `first-stage.${names.map((name) => name.replace(/\/$/, "").replaceAll("/", "-")).sort().join("+")}.json`)
+/** The names of the suite, or a hash of them where they are many: a run of single files (other-node.mjs) would have a longer name than a file can. */
+function fileOf(root, names) {
+  const name = names.map((each) => each.replace(/\/$/, "").replaceAll("/", "-")).sort().join("+")
+  return path.join(recordsOf(root), `first-stage.${name.length > 100 ? createHash("sha256").update(name).digest("hex") : name}.json`)
+}
 
 /** On what a result of the first stage rests: the tree of git and what every key holds. Null with an edit in the worktree, or when a part is not known: then nothing is kept, and nothing taken. */
 export function standOf(root) {

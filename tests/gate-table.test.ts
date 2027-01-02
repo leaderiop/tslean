@@ -202,9 +202,9 @@ describe("the table (T-P6-385)", () => {
   }
 
   it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
-    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "cli-suite", "cli-first", "script-tests"])
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "cli-suite", "cli-first", "other-node-first", "other-node-suite", "script-tests"])
     const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
-    expect(suites.length).toBe(6)
+    expect(suites.length).toBe(7)
     for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])
   })
 
@@ -229,9 +229,20 @@ describe("the table (T-P6-385)", () => {
     expect(CHECKS.filter(givesOneResult).map(({ name }) => name).sort()).toEqual(["generality-census", "lean-scenarios", "outcomes", "qadi-e2e", "throw-free"])
     expect(CHECKS.filter(({ planOnly }) => planOnly).map(({ name }) => name)).toEqual(["plan-state"])
     const two = CHECKS.filter(({ name }) => name.endsWith("-first"))
-    expect(two.map(({ name }) => name)).toEqual(["front-first", "translate-first", "cli-first", "drt-first"])
+    expect(two.map(({ name }) => name)).toEqual(["front-first", "translate-first", "cli-first", "drt-first", "other-node-first"])
     for (const { name, when, reads } of two) expect(CHECKS.find((row) => row.name === name.replace("-first", "-suite")), name).toMatchObject({ when, reads })
     for (const file of ALSO_FIRST.keys()) expect(existsSync(path.join(ROOT, file)), file).toBe(true)
+  })
+
+  it("the test files that a change adds or edits run under the Node of .node-version too, in two stages; no other path asks for it (T-P6-893)", () => {
+    const files = ["tests/gate-table.test.ts", "packages/front/test/what-a-load-gives.test.ts"]
+    const command = (part: string) => [["node", "scripts/heavy.mjs", "--kind", "suite", "--train", "--wide", "--", "node", "scripts/other-node.mjs", "--stage", part, ...files]]
+    expect(commandsOf("other-node-first", ...files, "scripts/gate.mjs", "tests/gone.test.ts")).toEqual(command("first"))
+    expect(commandsOf("other-node-suite", ...files)).toEqual(command("second"))
+    expect(commandsOf("other-node-suite", "tests/gone.test.ts"), "one that is removed").toEqual([])
+    expect(names("packages/front/src/tsapi.ts", "tests/support/run-command.mjs", "packages/front/test/support/scale-projects.ts").filter((name) => name.startsWith("other-node"))).toEqual([])
+    // Another run of a file is no reason to leave it out of its suite.
+    expect(runsWhole(command("second")[0]!)(files[0]!)).toBe(false)
   })
 
   it("the two longest suites of the queue are those of cli and front, and the next is that of translate: a landing begins with them (T-P6-703)", () => {

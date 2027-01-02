@@ -2,11 +2,12 @@
  * The records of what each test file reads (T-P6-374; the rules are in scripts/lib/test-record.mjs), and the runs that use them
  * (T-P6-375; scripts/lib/test-reuse.mjs).
  *
- *   node scripts/test-record.mjs run [--fresh] [--stage first|second] [--project=stress|!stress] <file or folder…>
+ *   node scripts/test-record.mjs run [--fresh] [--stage first|second] [--fill] [--project=stress|!stress] <file or folder…>
  *       Runs test files as `npx vitest run` does, but not those that were green with exactly the inputs they have now, here or
  *       in another worktree. The output says for each file whether it ran, or from which commit its result is.
  *       `--look` runs nothing: it ends as the run would when each file has a record that counts, and else with 3 (T-P6-850).
  *       `--stage first` runs only the cheap files and names how many it leaves; `--stage second` runs all but what that one ran green on this tree (scripts/lib/first-stage.mjs).
+ *       `--fill`: the first stage also takes dear files, the shortest first, while that makes it at most 3 minutes longer.
  *   node scripts/test-record.mjs on
  *       Turns the reuse on again after a run without reuse found a wrong record, and drops all records.
  *   node scripts/test-record.mjs measure [--jobs N] [--all] [file…]
@@ -45,7 +46,7 @@ import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { endWith } from "./lib/end-of-output.mjs"
 import { isFirst, keepFirst, readFirst, STAGES, standOf } from "./lib/first-stage.mjs"
-import { redBefore } from "./lib/red-before.mjs"
+import { fitting, redBefore } from "./lib/red-before.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import "./lib/memory-limit.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -55,7 +56,7 @@ import { eachOf, findRecord, listedFiles, resultsOf, startReuse, turnOn, withInp
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { all: { type: "boolean" }, stage: { type: "string" }, fresh: { type: "boolean" }, look: { type: "boolean" }, project: { type: "string" }, edits: { type: "string" }, jobs: { type: "string" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
+  options: { all: { type: "boolean" }, stage: { type: "string" }, fill: { type: "boolean" }, fresh: { type: "boolean" }, look: { type: "boolean" }, project: { type: "string" }, edits: { type: "string" }, jobs: { type: "string" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
 })
 const [command, ...rest] = positionals
 const root = process.cwd()
@@ -331,9 +332,13 @@ async function run() {
     const list = path.join(root, "tests/known-failures.json")
     const stand = stage === undefined || isFresh !== null ? null : standOf(root)
     const earlier = stage === undefined ? undefined : readFirst(root, names, stand)
+    /** How long a file took. With records of its own (other-node.mjs) it is new there, and dear all the same. */
+    const usual = (file) => [directory, recordDirectory()].flatMap((dir) => (dir === null ? [] : [readRecord(dir, file)?.ms])).find((ms) => ms > 0)
+    const dear = values.fill ? files.map((file) => ({ file, ms: usual(file), times: 1 })).filter(({ file, ms }) => !isFirst(file, ms, earlier?.red)) : []
+    const filled = fitting(dear.map((each) => ({ ...each, last: -each.ms })), jobs)
     const suspects = stage === undefined ? { files: new Map(), problem: null } : redBefore(root)
     if (suspects.problem !== null && values.look !== true) console.log(`test-record: of the files that were red in the long checks of the last days: ${suspects.problem}`)
-    const reuse = await startReuse({ root, directory, jobs, select, likely: suspects.files, look: values.look === true, before: earlier?.green, only: stage === "first" ? (file, ms) => isFirst(file, ms, earlier.red) : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
+    const reuse = await startReuse({ root, directory, jobs, select, likely: suspects.files, look: values.look === true, before: earlier?.green, only: stage === "first" ? (file, ms) => filled.has(file) || isFirst(file, Number.isFinite(ms) ? ms : usual(file), earlier.red) : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
     if (reuse === null) return void (process.exitCode = HAS_TO_RUN)
     // Without records nothing says what is dear, and the second stage runs every file.
     const left = reuse.vitest ?? (stage === "first" ? [] : files)

@@ -578,6 +578,24 @@ describe.runIf(linux)("the commands", () => {
     expect(check(ofQueue)).toContain("heavy: REUSED")
   })
 
+  it("--fill: the first stage takes dear files too, the shortest first, for 3 minutes at most; with records of their own their time is that of the usual ones (T-P6-893)", () => {
+    install()
+    const stage = (name: string) => node(["scripts/test-record.mjs", "run", "--records", path.join(root, ".tmp/other-records"), "--stage", name, "--fill", LEAF, DATA, PACKAGE], { TSL_VITEST_WORKERS: "1" })
+    expect(node(["scripts/test-record.mjs", "run", LEAF, DATA, PACKAGE]).status).toBe(0)
+    for (const [file, ms] of [[LEAF, 110_000], [DATA, 100_000], [PACKAGE, 1_000]] as const) {
+      const record = readRecord(store, file)!
+      writeRecord(store, { ...record, ms, aloneMs: ms })
+    }
+    const order = (text: string) => [...text.matchAll(/^ ✓ \|\w+\| (\S+) \(.*alone/gm)].map(([, file]) => file).sort()
+    const first = stage("first")
+    expect(first, first.text).toMatchObject({ status: 0 })
+    expect(order(first.text)).toEqual([DATA, PACKAGE].sort())
+    expect(first.text).toContain("1 dear test file(s) are left to the second stage")
+    const second = stage("second")
+    expect(second, second.text).toMatchObject({ status: 0 })
+    expect(order(second.text)).toEqual([LEAF])
+  })
+
   it("a file that was red in a long check of the last days goes into the first stage, or runs first in the second one, when an input of it changed, and no other one (T-P6-885)", () => {
     install()
     const settings = { TSL_VITEST_WORKERS: "1" }

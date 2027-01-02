@@ -345,6 +345,7 @@ export const FIRST_STAGE = new Map([
   ["qadi-e2e", "red in the same 3 rounds"],
   ["generality-census", "red in one of them, after 434 s of a round of 41 min"],
   ["lean-scenarios", "red in one of them, after 88 s of a round of 35 min"],
+  ["other-node-first", "an engine that says something else: main was red by it after the merge, and nothing could be pushed (T-P6-893)"],
   ...["front", "translate", "cli", "drt"].map((name) => [`${name}-first`, "the cheap test files of the suite: in 9 of them one of these was red, often after a second"]),
 ])
 /** The suites that run in two stages: the seconds and the commands of the first one. */
@@ -535,6 +536,14 @@ export const CHECKS = [
     name: "drt-suite", seconds: 370, builds: true, when: ["packages/drt/src/", "packages/drt/test/", LEAN_RUNNER], reads: CODE,
     run: [restOf("drt")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
   },
+  ...[["other-node-first", "first", 1, 240, "those that took 40 s or less the last time, and longer ones for 3 minutes"], ["other-node-suite", "second", 2, 400, "the others"]].map(([name, part, stage, seconds, which]) => ({
+    name, stage, seconds, when: ["tests/*.test.ts", "packages/*/test/*.test.ts", "features/*.test.ts"], reads: CODE,
+    run: ({ paths }) => {
+      const files = runnable(paths)
+      return files.length === 0 ? [] : [queued(["node", "scripts/other-node.mjs", "--stage", part, ...files], "--wide")]
+    },
+    why: `The test files that the change adds or edits, under the Node of .node-version too, which GitHub and the box before a push have: ${which}. Every one of them, since each runs in the engine that it is about; for the last ten rounds that is 1,100 s each, and with only those that name Node or its engine 750 s (T-P6-893).`,
+  })),
   {
     name: "throw-free", seconds: 400, builds: true, leads: true, reads: CODE,
     // What its six files read, for a day only written down beside the real run (T-P6-853). Whole folders: a new file there is read, or may be.

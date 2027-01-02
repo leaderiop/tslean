@@ -661,6 +661,7 @@ export const SPAWNING_TESTS = [
   "tests/gate-main-moved.test.ts",
   "tests/gate-merge.test.ts",
   "tests/red-before.test.ts",
+  "tests/other-node.test.ts",
   "tests/gate-stages.test.ts",
   "tests/gate-table.test.ts",
   "tests/heavy-guards.test.ts",
