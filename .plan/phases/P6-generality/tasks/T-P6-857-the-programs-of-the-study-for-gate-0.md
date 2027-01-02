@@ -104,3 +104,11 @@ The study found eight ways (G0-1 to G0-8) in which a PROVEN theorem is false in 
 - Deviations: none
 - Open: the rows of `OPEN`, until their repairs land
 - Next: whoever lands second moves the row. The whole study runs again when the repairs have landed.
+
+### 2027-01-02T03:10Z · obj-O1 (reviewer) · done → done (the judge, second part, at 04e5dbba4)
+- Judged head: 04e5dbba4551f1402b12fd39a9a821d26995d8b9. I read each commit of it since the landing 24014be7b.
+- **The replaced lines:** I agree with the author that nothing meant to stay is gone. By command I compared the lists of `rows.mjs` at 24014be7b and at this head: no theorem has lost its row, no file is deleted. `inside_1` has moved from `t32` to `t45`. The other moves between the lists are those of his entry: `t13` (2), `t14` (2), `t24`, `t35`, `t01` (2), `t38` (2) and `t43`. Each makes the row ask for more, or follows a repair.
+- One thing his entry leaves out: `t36 count_2` is new in `REFUSED`. It takes nothing away.
+- **Gate of landing place 1, by its report:** the joined gate with T-P6-859 and T-P6-860 is green, 28 checks on dca952bfd, on main 91f3703a0. On 04e5dbba4 itself (tree ff56eb3fc) his gate is green too, 28 checks, ended 04:09:46 local time; I read the end of its log.
+- By the author's report: `t13` in full with Node 22.22.0, no red row; 71 of 71 tests of his own.
+- I did not run the study or the test myself. The whole study has not run on this head; it runs again when the repairs have landed.
