@@ -12,6 +12,7 @@ depends_on: [T-P6-847]
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
+  - "packages/front/src/adapters/async.ts"
   - "packages/front/test/kept-answers.test.ts"
   - "packages/front/test/call-flows.test.ts"
   - "packages/front/test/support/kept-answers.ts"
