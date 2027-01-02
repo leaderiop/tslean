@@ -39,7 +39,8 @@ export function runCommand(command, args = [], { cwd, env = process.env, input, 
   const run = isWatched
     ? spawnSync(process.execPath, ["--no-warnings", WATCH, JSON.stringify({ mark, processorMs, stillMs }), command, ...args], { ...options, stdio: ["pipe", "pipe", "pipe", "pipe"] })
     : spawnSync(command, args, { ...options, timeout: limits[0], killSignal: "SIGKILL" })
-  const end = isWatched && run.output?.[3] ? JSON.parse(run.output[3]) : undefined
+  // An error of Node comes first: output that was cut is no answer, even when the watching process had written how the command ended.
+  const end = isWatched && run.error === undefined && run.output?.[3] ? JSON.parse(run.output[3]) : undefined
   if (end?.code !== undefined) return { code: end.code, stdout: run.stdout, stderr: run.stderr }
   if (!isWatched && run.error === undefined && run.signal === null) return { code: run.status, stdout: run.stdout, stderr: run.stderr }
   const others = end === undefined ? endFamily(mark) : (end.others ?? 0)
