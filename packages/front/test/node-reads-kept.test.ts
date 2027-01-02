@@ -61,6 +61,8 @@ afterAll(() => {
   host.Worker = Worker
   starts.mockRestore()
   syncBuiltinESMExports()
+  // The next test file of this process would get the front end of the last row, whose reader has ended.
+  vi.resetModules()
 })
 
 const BAD = "export const r = /(/"

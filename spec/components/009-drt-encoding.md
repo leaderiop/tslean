@@ -904,7 +904,7 @@ place that is not in it.
 | `packages/drt/src/tsrunner.ts`, `packages/drt/src/effect.ts` | the functions, constants and Effects of the program, for `drt`, for the replay of `analyze` and for the comparison of a library (`against-node.ts`) | a worker of ts-lean | `--no-warnings`, `--experimental-strip-types`, `--experimental-async-context-frame`, as far as the Node knows them; the environment without `NODE_OPTIONS` |
 | `packages/cli/src/pipeline/own-calls.ts` | the tests of a library | a process of its own | the permission model of Node (§8.8); only `TZ` |
 | `packages/cli/src/pipeline/emitted-form.ts` | the compiler that the project has | a process of its own | the command of `compiler-runs.ts`; the environment without `NODE_OPTIONS` |
-| `packages/front/src/node-reads.ts`, `packages/front/src/node-reads-child.ts` | nothing: Node only reads the text | a process of its own | fixed options; an empty `NODE_OPTIONS` |
+| `packages/front/src/node-reads.ts`, `packages/front/src/node-reads-child.ts` | nothing: Node only reads the text | a thread of ts-lean that stays for all projects, and a process of its own for each answer that is not "every file is read" (T-P6-871) | fixed options; an empty `NODE_OPTIONS` |
 | `packages/drt/src/schema.ts`, `packages/drt/src/schema-thread.ts` | the module of an Effect schema that inputs are drawn from, and its checks (T-P6-868) | a worker of ts-lean for each module | as for `packages/drt/src/tsrunner.ts` |
 
 So no code of the program runs in the thread that compares and writes the report: a built-in that it
