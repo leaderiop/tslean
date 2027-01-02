@@ -11,7 +11,9 @@ priority: critical-path
 depends_on: [T-P6-881, T-P6-882]
 human_gate: null
 touches:
-  - "packages/front/src/lower/package-order.ts"
+  - "packages/front/test/support/says-of-packages.ts"
+  - "packages/front/test/packages-alone.test.ts"
+  - "packages/front/src/lower/package-copies.ts"
   - ".plan/mutation-scope.json"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
