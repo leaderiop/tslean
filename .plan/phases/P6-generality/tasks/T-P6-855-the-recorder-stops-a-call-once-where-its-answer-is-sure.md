@@ -3,7 +3,7 @@ id: T-P6-855
 title: "The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T19:27Z
 size: M
@@ -133,3 +133,10 @@ The second run had the counter of the waits in it:
 - **Review** by a4acaf9379d5cf3d7: yes for 0a6bc2a3a, on condition of these checks.
 - **Open:** the comparison in the landing round; the last box, the count of a day.
 - Not run: whole suites with the gate, `pnpm check`.
+
+### 2027-01-02T09:10Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (judged head 0a6bc2a3a, landed as e95104dab)
+- **The same code.** The files that this task changes are the same in 0a6bc2a3a, which has my yes, and in e95104dab, compared by `git diff`. Between 6f6aaa6c3, where the gate ran, and e95104dab only the plan, a tracker and `spec/CHANGES.md` differ.
+- **The gate of place 2** on 6f6aaa6c3: green, 30 checks on tree ca65706cb, 08:50:26 to 09:49:35, none red and none repeated. I read the end of its log and looked for a red in it.
+- **The condition of the last entry, the records of the round against main's newest,** by the numbers of place 2, which I did not count again: 1,013 of 1,016 files have a key, more than the 987 that were asked for. The three without are the wall files that had none before. Each path that is missing from a list is explained.
+- **Time,** also from place 2: `another-program` with both recorders in turn took 133 and 139 s of processor time with the new one, 151 and 145 s with main's, and was never slower by the clock.
+- **Still open, and only possible after the landing:** the last box, the count of a day. The box stays empty until then.
