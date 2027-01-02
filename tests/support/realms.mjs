@@ -34,16 +34,20 @@ export function openRealms({ stillMs = STILL_MS } = {}) {
     const all = next + programs.length + 1
     thread.next = all
     port.postMessage(programs.map((program) => (typeof program === "string" ? [program] : program)))
+    let said
     for (let at = Atomics.load(count, 0); at !== all; at = Atomics.load(count, 0)) {
       if (at !== -1 && Atomics.wait(count, 0, at, stillMs) !== "timed-out") continue
+      // (A thread can end after its answer: that is an answer.)
+      said = at === -1 ? receiveMessageOnPort(port) : undefined
+      if (said !== undefined) break
       thread = undefined
       void worker.terminate()
       if (at === -1) throw new Error("the thread of the realms has ended by itself")
       throw new Error(`no program ended for ${stillMs} ms. Number ${at - next + 1} of ${programs.length} runs:\n${String(programs[at - next]).slice(0, 2000)}`)
     }
-    const { said, failed } = receiveMessageOnPort(port).message
+    const { answers: given, failed } = (said ?? receiveMessageOnPort(port)).message
     if (failed !== undefined) throw new Error(failed)
-    return said
+    return given
   }
   return {
     answers,

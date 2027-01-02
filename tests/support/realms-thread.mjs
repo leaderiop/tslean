@@ -36,7 +36,7 @@ port.on("message", (programs) => {
     step()
   }
   try {
-    port.postMessage(failed === undefined ? { said } : { failed })
+    port.postMessage(failed === undefined ? { answers: said } : { failed })
   } catch (error) {
     port.postMessage({ failed: `an answer cannot leave the thread: ${error}` })
   }
