@@ -104,3 +104,8 @@ The two copies also run at the same moment and slow each other and the rest. `an
 - Deviations: 1. The 5,038 s that stay are for the most part `spec-readers`, 15 to 50 s a round: it answers in the first stage and the suites only in the second, so taking its files out would delay the answer. 2. A whole run that `heavy.mjs` takes over names no files; it counts for each file of its folder.
 - Open: the first round with this rule starts with an empty history and says so. Not to land under a round of place 1 that is running.
 - Next: review by a92d7a85af4dcdf1b.
+
+### 2027-01-02T10:21Z · obj-landing-2 · review → review
+- Did: after the review of c66962a98. `--merge` compares by name too (`requireGreen` in scripts/gate.mjs), since checks made green one by one with `--only`, or by a gate that was ended before its comparison, landed with a left file that had no result. `--only` prints which files its check leaves to another one.
+- Probes: one row for both; two more mutants by hand, both killed: 28 in all.
+- Next: the word of a92d7a85af4dcdf1b.

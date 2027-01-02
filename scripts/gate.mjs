@@ -814,7 +814,7 @@ async function only(values) {
     process.exit(2)
   }
   requireCommitted(root)
-  const { paths, jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
+  const { paths, jobs, left } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
   const job = [...jobs, STRESS].find(({ name }) => name === values.only)
   if (values.front === "first" && job?.name === "front-suite") job.commands = FRONT_SUITE.first
   if (values.front === "first" && job?.name === "front-first") job.commands = FRONT_SUITE.cheap.first
@@ -824,6 +824,7 @@ async function only(values) {
     process.exitCode = NOTHING_RAN
     return
   }
+  sayLeft(left.filter(({ name }) => name === job.name))
   const kept = known(job, treeNow()).state === "green"
   if (kept) say(`kept   ${job.name} (green)`)
   const ok = kept || (await runCheck(job))
@@ -870,6 +871,11 @@ async function prepare() {
   }
 }
 
+/** Which test files a check leaves to another one. Its own green says nothing of them. */
+const sayLeft = (left) => {
+  for (const { name, other, files } of left) say(`${name} leaves ${files.length} test file(s) to ${other}${name === "script-tests" ? `: ${files.join(", ")}` : ""}`)
+}
+
 /**
  * Has each test file that a check left to another one a result there (T-P6-885)? One without is red by its name, and the check that should have it has no record any more, so that the next gate
  * runs it: a file that nobody ran is never green.
@@ -890,7 +896,7 @@ async function judge(values) {
   const base = git(root, "merge-base", "main", "HEAD")
   const { paths, suites, jobs, left } = checksOf(base, tasksOf(values), values)
   if (paths.length === 0) refuse("no change to main")
-  for (const { name, other, files } of left) say(`${name} leaves ${files.length} test file(s) to ${other}${name === "script-tests" ? `: ${files.join(", ")}` : ""}`)
+  sayLeft(left)
   if (suites.length > 0) say(`asked for with --suite, now or by an earlier gate of the task here: ${suites.join(", ")}`)
   const unknown = unknownPaths(paths)
   if (unknown.length > 0) say(`no rule knows ${unknown.join(", ")}: every check runs`)
@@ -936,13 +942,16 @@ function requireDone(task) {
 
 /** Refuses unless every check of the change is green; only what the plan alone made old runs again. */
 async function requireGreen(base, tasks, values) {
-  const states = checksOf(base, tasks, values).jobs.map((job) => ({ job, ...known(job, treeNow()) }))
+  const { jobs, left } = checksOf(base, tasks, values)
+  const states = jobs.map((job) => ({ job, ...known(job, treeNow()) }))
   const byPlan = ({ state, changed }) => state === "stale" && changed.every(isPlan)
   const open = states.filter((entry) => entry.state !== "green" && !byPlan(entry) && !(entry.job.later && entry.state === "running"))
   if (open.length > 0) refuse(`not judged, run the gate:\n${open.map(({ job, state, detail }) => `  ${state} ${job.name}: ${detail}`).join("\n")}`)
   const again = states.filter(byPlan).map(({ job }) => job)
   if (again.length > 0) say(`the plan changed: ${again.map(({ name }) => name).join(", ")} again`)
   if (!(await runAll(again))) refuse("red on the plan as it is now")
+  // A gate says it at its end. With `--only`, or after a gate that was ended before, nobody has compared yet.
+  if (!hasAll(left)) refuse("a test file has no result, run the gate")
 }
 
 const MAX_ROUNDS = 5

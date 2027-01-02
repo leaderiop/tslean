@@ -246,6 +246,32 @@ describe("a test file of two checks runs in one of them (T-P6-885)", { timeout: 
     expect(started(ran())).toEqual(["drt-suite"])
   })
 
+  it("checks that were made green one by one do not land while a left file has no result; the gate runs the suite again, and then they do", () => {
+    const made = world({ ...KNOWN, ...DONE })
+    const says = (...lines: string[]) => writeFileSync(path.join(made.dir, "uses-drt-suite"), lines.join("\n"))
+    says(row("✓", "a"))
+    const before = git(made.work, "rev-parse", "main")
+    for (const name of ["slow-quick", "plan", "drt-suite", "script-tests"]) {
+      const { status, out } = made.gate("--only", name, "--asked-by", "HEAD", "--front", "whole")
+      expect(status, out).toBe(0)
+      // Its green says nothing of them, and the line says so.
+      expect(out.includes("script-tests leaves 2 test file(s) to drt-suite: packages/drt/test/a.test.ts, packages/drt/test/b.test.ts"), name).toBe(name === "script-tests")
+    }
+    const refused = made.gate("--merge")
+    expect(refused.status, refused.out).not.toBe(0)
+    expect(refused.out).toContain("RED  drt-suite has no result of packages/drt/test/b.test.ts, which script-tests left to it")
+    expect(refused.out).toContain("a test file has no result, run the gate")
+    expect(git(made.work, "rev-parse", "main")).toBe(before)
+    made.ran()
+    says(row("✓", "a"), row("✓", "b"))
+    const again = made.gate()
+    expect(again.status, again.out).toBe(0)
+    expect(started(made.ran())).toEqual(["drt-suite"])
+    const merged = made.gate("--merge")
+    expect(merged.status, merged.out).toBe(0)
+    expect(git(made.work, "rev-parse", "main")).not.toBe(before)
+  })
+
   it("a red suite makes the gate red, and a whole run that counts from before has a result of each file", () => {
     const { dir, gate } = twice("heavy: REUSED npx vitest run packages/drt → exit 0. Nothing was run; --fresh runs it.")
     writeFileSync(path.join(dir, "red-drt-suite"), "")
