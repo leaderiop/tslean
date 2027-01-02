@@ -1,7 +1,8 @@
-import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { expect, it } from "vitest"
+
+import { outputOf } from "./support/run-command.mjs"
 
 /* T-P6-867: the compiler does what the tsconfig of a project says, so a run on a project of the user writes into it unless the options are taken away. Who starts it asks
  * `packages/front/src/compiler-runs.ts` for the command. Everybody else would have to name the program, and each place that does stands here. */
@@ -37,7 +38,7 @@ const MAY: Readonly<Record<string, string>> = {
 const codeOf = (text: string): string => text.replace(/^\s*(?:\/?\*|\/\/|#).*$/gm, "")
 const naming = (sources: Iterable<readonly [file: string, text: string]>): readonly string[] => [...sources].filter(([, text]) => NAMES.some((name) => name.test(codeOf(text)))).map(([file]) => file).sort()
 
-const SOURCES = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "packages", "scripts"], { cwd: ROOT, encoding: "utf8" })
+const SOURCES = outputOf("git", ["ls-files", "--cached", "--others", "--exclude-standard", "packages", "scripts"], { cwd: ROOT })
   .split("\n")
   .filter((file) => /\.(?:[cm]?[jt]s|sh)$/.test(file) && (file.startsWith("scripts/") || /^packages\/[^/]+\/src\//.test(file)))
 

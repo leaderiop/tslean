@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { originFlags } from "../src/tsrunner.ts"
+import { workerFlags } from "../src/tsrunner.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 // T-P6-604: Node 22 without its start-up snapshot, as Fedora builds it, reports each uncaught throw of a worker twice. `--no-node-snapshot` makes
@@ -66,12 +66,29 @@ it.runIf(ON_22)("that option makes Node 22 report a throw twice: without this th
   expect(run("raw.mjs", ["--no-node-snapshot"])).toBe(2)
 })
 
-// A worker of Node 22 needs an option to know it, and cannot have that one where this process has one that no worker takes.
-it.each<readonly [string, readonly string[], number | null]>([["is known", [], 0], ["is no call's where a worker cannot be asked", ["--max-old-space-size=4000"], ON_22 ? null : 0]])("the call of a fault %s, and the fault is there", { timeout: 70_000 }, (_, options, call) => {
-  const calls = { ...Object.fromEntries(Object.entries(ONCE).map(([name, faults]) => [name, faults.map(() => call)])), f: [null] }
+// A worker of Node 22 needs an option to know it. The second row: this process has an option that no worker takes.
+it.each<readonly [string, readonly string[]]>([["", []], [", also where ts-lean has an option that no worker takes", ["--max-old-space-size=4000"]]])("the call of a fault is known%s", { timeout: 70_000 }, (_, options) => {
+  const calls = { ...Object.fromEntries(Object.entries(ONCE).map(([name, faults]) => [name, faults.map(() => 0)])), f: [null] }
   expect(run("caller.mjs", options, { ORIGIN: "1" })).toEqual({ "per-call": calls, "per-module": calls })
 })
 
-it("only a Node that has the option and not its effect is given it", () => {
-  expect([new Set<string>(), new Set(["--experimental-async-context-frame"])].map((known) => originFlags(known).length)).toEqual([0, 1])
+it("a worker is given only the options that its Node knows", () => {
+  expect([new Set<string>(), new Set(["--experimental-async-context-frame"])].map((known) => workerFlags(known).length)).toEqual([0, 1])
+})
+
+// T-P6-867. `--import` and the hooks of `node:module` act only in the thread that they are loaded in; the rows would show it if a Node began to hand them on.
+it.each(["--require", "--import"])("a file that who starts ts-lean has loaded first (%s) changes nothing in the program that is compared", { timeout: 70_000 }, (option) => {
+  const first = join(dir, option === "--require" ? "first.cjs" : "first.mjs")
+  writeFileSync(first, `Math.max = () => 42\n${option === "--require" ? "" : `import { register } from "node:module"\nregister("data:text/javascript," + encodeURIComponent('export const load = async (url, context, next) => ({ ...await next(url, context), ...(url.endsWith("max.mjs") ? { source: "export const f = () => [43]" } : {}) })'))\n`}`)
+  writeFileSync(join(dir, "max.mjs"), "export const f = () => [Math.max(1, 2), process.env.NODE_OPTIONS ?? null, process.env.TZ ?? null]\n")
+  writeFileSync(join(dir, "asks.mjs"), `
+import { openTsRunner } from ${JSON.stringify(new URL("../src/tsrunner.ts", import.meta.url).href)}
+const runner = openTsRunner(${JSON.stringify(dir)} + "/max.mjs", { timeoutMs: 20_000, isolation: "per-module" })
+const [said] = await runner.run([{ exportName: "f", args: [] }])
+await runner.close()
+console.log(JSON.stringify([Math.max(1, 2), said.value]))`)
+  // The first number is the one of the process, so the file was loaded.
+  const said = [42, [2, null, "Asia/Tokyo"]]
+  expect(run("asks.mjs", [`${option}=${first}`], { NODE_OPTIONS: "", TZ: "Asia/Tokyo" })).toEqual(said)
+  expect(run("asks.mjs", [], { NODE_OPTIONS: `${option}=${first}`, TZ: "Asia/Tokyo" })).toEqual(said)
 })

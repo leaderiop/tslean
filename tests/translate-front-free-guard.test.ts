@@ -190,7 +190,7 @@ describe("the tests of the translator leave the front end", () => {
       "t/cycle.ts": `import "./none.ts"`,
     }
     const of = (name: string) => reachesFront(`t/${name}.ts`, (file) => files[file]) !== undefined
-    expect(Object.fromEntries(["direct", "dynamic", "named", "helper", "deep", "none"].map((name) => [name, of(name)]))).toEqual({ direct: true, dynamic: true, runs: false, named: true, helper: true, deep: true, none: false })
+    expect(Object.fromEntries(["direct", "dynamic", "named", "helper", "deep", "none"].map((name) => [name, of(name)]))).toEqual({ direct: true, dynamic: true, named: true, helper: true, deep: true, none: false })
   })
 })
 

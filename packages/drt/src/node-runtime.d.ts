@@ -6,6 +6,8 @@
 declare module "node:worker_threads" {
   export interface WorkerOptions {
     readonly eval?: boolean
+    readonly execArgv?: readonly string[]
+    readonly env?: Readonly<Record<string, string | undefined>>
     readonly workerData?: unknown
   }
 

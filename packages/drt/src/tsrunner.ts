@@ -63,11 +63,17 @@ export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectSe
  * answers each with an `EffectOutcome` (the Exit on the model's channels). */
 
 const FRAME = "--experimental-async-context-frame"
-const self = process as unknown as { readonly execArgv: readonly string[]; readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }
+const self = process as unknown as { readonly env: Readonly<Record<string, string | undefined>>; readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }
 
-/** What a worker of this Node needs so that the call a fault comes from is known without a cost to the program (T-P6-604): Node 22 and 23 take the option that
- * later ones have on. */
-export const originFlags = (known: ReadonlySet<string> = self.allowedNodeEnvironmentFlags): readonly string[] => (known.has(FRAME) ? [FRAME] : [])
+/** All options of a worker (T-P6-867). None comes from who started ts-lean, and neither does `NODE_OPTIONS`: a file that they load first (`--require`) runs in each
+ * worker too, and what it changes there is no part of the program. A module and its library can be TypeScript. And the call that a fault comes from is known
+ * without a cost to the program (T-P6-604) by an option that Node 22 and 23 take and later ones have on. */
+export const workerFlags = (known: ReadonlySet<string> = self.allowedNodeEnvironmentFlags): readonly string[] => ["--no-warnings", "--experimental-strip-types", FRAME].filter((flag) => known.has(flag))
+/** What the program finds in `process.env`. Read at each start: the zone of a run is set there. */
+const workerEnvironment = (): Readonly<Record<string, string | undefined>> => {
+  const { NODE_OPTIONS: _, ...own } = self.env
+  return own
+}
 
 /** The object that a member of a class is called on (T-P6-610): `new C(…)` with the first `args` arguments of the call; `rest`: the last of
  * them is the list of a rest parameter of the constructor. With `filled` no code of the class runs: the first argument is a record, and the
@@ -214,7 +220,7 @@ export interface TsRunnerOptions {
 export interface TsFault {
   readonly message: string
   readonly afterCall: number
-  /** `null`: no call's. The module raised it while it loaded, or left behind then what did, or Node cannot tell (`originFlags`). Absent for a worker that died or was blocked between two calls: only `afterCall` is known of it. */
+  /** `null`: no call's. The module raised it while it loaded, or left behind then what did, or Node cannot tell. Absent for a worker that died or was blocked between two calls: only `afterCall` is known of it. */
   readonly call?: number | null
   /** Present when nothing came: the worker was stopped in a later call, and what it held then went with it, a fault that was still to come too (T-P6-604).
    * What it held is of the calls from this one to `afterCall`. `call` is `null` and `undecided` is set. */
@@ -344,12 +350,12 @@ if (workerData.watched.length > 0) {
     },
   })
 }
-// Which call a fault comes from (T-P6-604): Node hands the store on to every timer, promise and request that a call leaves behind. Without the flag of
-// \`originFlags\` it is not asked: Node 22 then runs code of its own at every promise, and an async recursion without end stops there and ends the worker.
+// Which call a fault comes from (T-P6-604): Node hands the store on to every timer, promise and request that a call leaves behind.
+// Without the flag of \`workerFlags\` Node 22 runs code of its own for that at every promise, and an async recursion without end stops there and ends the worker.
 const { AsyncLocalStorage } = require("node:async_hooks")
-const origins = workerData.origins ? new AsyncLocalStorage() : null
-const originOf = () => origins?.getStore()
-const during = origins === null ? (_, act) => act() : origins.run.bind(origins)
+const origins = new AsyncLocalStorage()
+const originOf = origins.getStore.bind(origins)
+const during = origins.run.bind(origins)
 const beatEvery = setInterval
 const calm = clearInterval
 const holdPort = parentPort.ref.bind(parentPort)
@@ -1164,15 +1170,9 @@ class Runner implements TsRunner {
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
-    const start = (flags: readonly string[] | null): Worker => new Worker(WORKER_SOURCE, { eval: true, ...(flags === null || flags.length === 0 ? {} : { execArgv: [...self.execArgv, ...flags] }), workerData: { origins: flags !== null, moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, watched: this.watched, ledger: this.ledger, ...this.handed } })
+    const start = (): Worker => new Worker(WORKER_SOURCE, { eval: true, execArgv: workerFlags(), env: workerEnvironment(), workerData: { moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, watched: this.watched, ledger: this.ledger, ...this.handed } })
     try {
-      try {
-        worker = start(originFlags())
-      } catch (failure) {
-        // An option of this process that only a process may have (`--max-old-space-size`): a worker then has either all of ours or the flag.
-        if ((failure as { readonly code?: unknown } | null)?.code !== "ERR_WORKER_INVALID_EXEC_ARGV") throw failure
-        worker = start(null)
-      }
+      worker = start()
     } catch (failure) {
       this.worker = null
       this.failAll({ k: "runner", cause: "died", message: `cannot start the worker: ${messageOf(failure)}` })

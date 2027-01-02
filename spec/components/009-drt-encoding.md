@@ -891,7 +891,9 @@ post-state is compared (§8.2) and its erased facts (an undeclared field, a clas
 instance, an accessor) are the same `shape` observations as for a result. A
 module whose function mutates captured
 state runs every call in a fresh worker; other modules share one worker per
-module.
+module. A worker is started with fixed options and without `NODE_OPTIONS` (T-P6-867): a file
+that who runs ts-lean has loaded first (`--require`) would run in each worker too, and is
+no part of the program.
 
 A module that leaves a **runner fault**, an unhandled promise rejection or an
 uncaught exception from a timer (for example `Promise.reject(new Error(...))`

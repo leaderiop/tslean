@@ -22,6 +22,8 @@ import { run as step86 } from "../scripts/check-steps/86-drt-mutation-fresh.mjs"
  * stale ones and writes the bytes a complete run writes. Nothing is built. */
 
 const REPO = resolve(import.meta.dirname, "..")
+/** What makes the command of the compiler (T-P6-867): the JavaScript that runs for a CommonJS project follows from it. */
+const COMMANDS = ["packages/front/src/compiler-options.ts", "packages/front/src/compiler-runs.ts", "packages/front/src/tsapi/compiler-program.ts"]
 /** The scripts among the code that runs a mutant. All of scripts/lib made this file run after a change of any script (T-P6-622). */
 const LIBRARIES = codeClosure({ text: (rel: string) => (existsSync(join(REPO, rel)) ? readFileSync(join(REPO, rel), "utf8") : null) }, HARNESS_ENTRIES).files.filter((file: string) => file.startsWith("scripts/"))
 const scratch: string[] = []
@@ -57,7 +59,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
   beforeAll(() => {
     root = tempDir("tsl-drt-key-")
     for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", ...LIBRARIES, "packages/translate/src/index.ts",
-      ...["cli", "drt", "tsir"].flatMap((p) => [`packages/${p}/src`, `packages/${p}/package.json`]), "packages/cli/test/support", ...PROGRAM_SOURCES]) cpSync(join(REPO, path), join(root, path), { recursive: true })
+      ...["cli", "drt", "tsir"].flatMap((p) => [`packages/${p}/src`, `packages/${p}/package.json`]), "packages/cli/test/support", "packages/front/package.json", ...COMMANDS, ...PROGRAM_SOURCES]) cpSync(join(REPO, path), join(root, path), { recursive: true })
     ;({ mutants, keys: before } = keysNow())
     unchanged = scopeOf(leanCorpus(corpusFiles(root)))
   })
@@ -327,7 +329,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     expect(() => codeClosure({ ...read, text: (f) => (f === "packages/drt/src/zones.ts" ? null : read.text(f)) }, HARNESS_ENTRIES)).toThrow("packages/drt/src/zones.ts")
     const small: Readonly<Record<string, string>> = { "a.mjs": 'const late = () => import("./b.mjs")\n', "b.mjs": "" }
     expect(codeClosure({ text: (f) => small[f] ?? null, hash: () => "" }, ["a.mjs"]).files).toEqual(["a.mjs", "b.mjs"])
-    expect(files.filter((f) => /^packages\/(translate|front|smt)\//.test(f))).toEqual([])
+    expect(files.filter((f) => /^packages\/(translate|front|smt)\//.test(f))).toEqual(COMMANDS)
     expect([...new Set(packages.map(([, name]) => name))].sort()).toEqual(["effect", "fast-check"])
     // Each loads the module under test (its TypeScript is in the key), `effect` as that module resolves it, the command
     // (an entry of the closure) or this file's own neighbour. `oracle-build.ts` loads none: it looks for the lakefile of the
