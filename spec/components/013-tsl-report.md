@@ -1326,7 +1326,7 @@ one `external` assumption, `a:own-keys.<name>.<n>`, for each value from outside 
 values to each declaration that has no such entry (EL-COMP-009 §8.7), so a missing one shows.
 
 **A hidden `then` (T-P6-844).** Node calls the member `then` of the object that an async function gives back, and takes what it hands on. The front end records
-one `external` assumption, `a:then.<name>.<n>`, for each `return` of an async function that can give back an object from outside, or one that other code was given; EL-COMP-007 §10 (*A hidden `then`*)
+one `external` assumption, `a:then.<name>.<n>`, for each `return` of an async function that can give back an object which the function does not make itself and keep; EL-COMP-007 §10 (*A hidden `then`*)
 has the rule. No case of differential testing has such a member (EL-COMP-009 §8.7).
 
 **The kind of a value (T-P6-843).** `typeof`, `Array.isArray`, a truth test, `flat` and `concat` are answered by the type of the value, and so is every question about an `unknown` that a list or a dictionary

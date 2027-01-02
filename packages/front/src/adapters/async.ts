@@ -29,15 +29,16 @@
  * is modelled ({@link asyncAssumptions}). The translator needs no adapter: the lowered body is the sequential one,
  * the `JsResult` bind is `await`, and a rejection is a throw on the model's channel. The DRT runner awaits a function
  * whose `effects.async` is set and captures its rejection as the throw (`packages/drt/src/tsrunner.ts`). */
-import type { Assumption, Diagnostic, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { pushAll, type Assumption, type Diagnostic, type SourceSpan, type TsirFunction, type TsirModule, type TsirType } from "@ts-lean/tsir"
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
-import type { Node, TypeRef } from "../tsapi.ts"
+import type { Node, SourceFile, TypeRef } from "../tsapi.ts"
 import { mapType } from "../types/context.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, resolveModuleDecl, ownSignature } from "../lower/context.ts"
-import { same } from "../lower/syntax-shape.ts"
+import { children, isFunctionLike, same } from "../lower/syntax-shape.ts"
 import { letWrittenAt } from "../lower/written-names.ts"
+import { spanOf } from "../span.ts"
 
 /** The `Promise` statics the adapter admits: `all`, only as the operand of `await` (below). Every other static is a
  * scheduling operation (TSL-E407). */
@@ -100,6 +101,26 @@ function hasModifier(node: Node, kind: SyntaxKind): boolean {
 /** An `async` function-like node (declaration, arrow, function expression or method). */
 export function isAsyncFunction(node: Node): boolean {
   return hasModifier(node, SyntaxKind.AsyncKeyword)
+}
+
+/** The async functions in `files` that are none of `accepted`: a refused one, one inside another function, a member of a class, one of which no instance is
+ * made. Nobody has read what such a function gives back (T-P6-844). */
+export function otherAsyncFunctions(files: readonly SourceFile[], accepted: readonly SourceSpan[], repoRoot: string): readonly { readonly name: string; readonly span: SourceSpan }[] {
+  return files.flatMap((file) => {
+    const found: { readonly name: string; readonly span: SourceSpan }[] = []
+    const open = children(file).map((node) => ({ node, name: "an async function without a name", isInside: false }))
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      const { node, isInside } = next
+      const own = (node as Node & { readonly name?: Node }).name
+      const name = own === undefined ? next.name : `\`${own.getText(file)}\``
+      if (isAsyncFunction(node)) {
+        const span = spanOf(node, file, repoRoot)
+        if (isInside || !accepted.some((fn) => fn.file === span.file && fn.start <= span.start && span.end <= fn.end)) found.push({ name, span })
+      }
+      pushAll(open, children(node).map((child) => ({ node: child, name, isInside: isInside || isFunctionLike(node) })))
+    }
+    return found.sort((a, b) => a.span.start - b.span.start)
+  })
 }
 
 export function skipParentheses(node: Node): Node {

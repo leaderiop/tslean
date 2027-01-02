@@ -1,8 +1,10 @@
+import type { TsirFunction } from "@ts-lean/tsir"
 import { Option } from "effect"
 import { beforeEach, describe, expect, it } from "vitest"
 import * as elsewhere from "./fixtures/thenable/elsewhere.ts"
 import * as inside from "./fixtures/thenable/inside.ts"
 import * as outside from "./fixtures/thenable/outside.ts"
+import { thenRefusals } from "../src/hidden-then.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-844 (EL-COMP-007 §10): Node calls the member `then` of what an async function gives back, and takes what it hands on. TypeScript lets a caller's object
@@ -22,7 +24,8 @@ const messages = (file: string, name: string): readonly string[] => {
   const at = outcomes.find((o) => o.decl === ofDecl(file, name))?.span
   return program.diagnostics.filter((d) => d.code === "TSL-E407" && at !== undefined && d.span?.file === at.file && d.span.start >= at.start && d.span.start < at.end).map((d) => d.message)
 }
-const entries = (name: string) => program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(`a:then.${name}.`))
+/** The entries of a function, or of the one instance of a generic one. */
+const entries = (name: string) => program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(`a:then.${name}.`) || a.id.startsWith(`a:then.${name}__`))
 
 const TAKEN = "taken"
 type Call = (give: (v: unknown) => void) => void
@@ -73,6 +76,10 @@ const ASSUMED: Readonly<Record<string, () => Promise<unknown>>> = {
   assumedThenRecord: () => outside.assumedThenRecord(Object.assign((give: (v: unknown) => void) => { give(TAKEN) }, { id: 1 })),
   assumedEither: () => outside.assumedEither(false, rec()),
   assumedAssigned: () => outside.assumedAssigned(true, rec()),
+  assumedGeneric: () => outside.assumedGeneric(rec()),
+  assumedSecond: () => outside.assumedSecond(1, rec()),
+  assumedByKeyOf: () => outside.assumedByKeyOf({ a: rec() }, "a"),
+  assumedAt: () => outside.assumedAt([rec()]),
   assumedElement: () => outside.assumedElement([rec()]),
   assumedField: () => outside.assumedField({ of: rec() }),
   assumedGiven: () => outside.assumedGiven(rec),
@@ -88,17 +95,25 @@ const ASSUMED: Readonly<Record<string, () => Promise<unknown>>> = {
 
 describe("an async function that can give back an object from outside has an entry", () => {
   it.each(Object.keys(ASSUMED))("%s: Node takes what the `then` hands on", async (name) => {
-    expect(codes("outside.ts", name)).toEqual([])
+    expect(codes("outside.ts", name) ?? []).toEqual([])
     expect(entries(name)).toHaveLength(1)
     expect(await comesTo(ASSUMED[name]!())).toEqual([TAKEN])
   })
 
   it("has a row for each function of the fixture, and no entry where the program makes the value and keeps it", () => {
     const names = outcomes.flatMap((o) => (o.decl.startsWith(ofDecl("outside.ts", "")) ? [o.decl.slice(ofDecl("outside.ts", "").length)] : []))
-    expect(names.filter((name) => name.startsWith("assumed")).sort()).toEqual(Object.keys(ASSUMED).sort())
+    expect(names.filter((name) => name.startsWith("assumed")).map((name) => name.replace(/__.*$/, "")).sort()).toEqual(Object.keys(ASSUMED).sort())
     const known = names.filter((name) => name.startsWith("known"))
     expect(known.length).toBeGreaterThan(15)
     for (const name of known) expect([name, codes("outside.ts", name), entries(name)]).toEqual([name, [], []])
+  })
+
+  it("has an entry too where the program makes the object in a form that the list does not name", async () => {
+    for (const name of ["widerByCall", "widerByAwait", "widerOwnCopy"] as const) {
+      expect([name, codes("outside.ts", name), entries(name).length]).toEqual([name, [], 1])
+      expect(await comesTo(outside[name](4))).toEqual([{ id: 4 }])
+    }
+    expect([codes("outside.ts", "widerNoop"), entries("widerNoop").length, await comesTo(outside.widerNoop(4))]).toEqual([[], 1, [undefined]])
   })
 
   it("the words of the entry: a `then` of its own or inherited, and one that hands on nothing", async () => {
@@ -166,8 +181,8 @@ describe("an object with a `then` that the program makes is refused where there 
     expect(messages("inside.ts", "WithRefused.constructor").join("\n")).toContain("the class `WithRefused` has a method or an accessor `then`, and an accessor is refused whatever it gives. Node calls it")
   })
 
-  it("the refusal names an async function, which can stand in another file", () => {
-    expect(messages("inside.ts", "wide").join("\n")).toMatch(/Node calls it when an async function gives the object back, such as `\w+` \(packages\/front\/test\/fixtures\/thenable\/\w+\.ts, line \d+\), and takes what it hands on for the result: give the member another name/)
+  it("the refusal names an async function and the `return` that matter, which can stand in another file", () => {
+    expect(messages("inside.ts", "wide").join("\n")).toMatch(/Node calls it when an async function gives the object back, such as `\w+` \(packages\/front\/test\/fixtures\/thenable\/\w+\.ts, line (\d+)\) by its `return` in line \1, and takes what it hands on for the result: give the member another name/)
   })
 
   it("a dictionary with other keys is accepted, and a `then` of each type that can never be called", () => {
@@ -187,6 +202,52 @@ describe("an object with a `then` that the program makes is refused where there 
   })
 })
 
+/** What is refused of `build`, which makes an object with a `then` in a program of its own, beside these async functions and no other. */
+const buildBeside = async (functionsOf: (fns: readonly TsirFunction[]) => readonly TsirFunction[]): Promise<readonly string[]> => {
+  const { program: building } = await extractCached(`${DIR}/no-async/tsconfig.json`, ROOT)
+  const modules = program.modules.map((m) => ({ ...m, constants: [], functions: [...m.functions.filter((fn) => !fn.effects.async), ...functionsOf(m.functions.filter((fn) => fn.effects.async))] }))
+  return thenRefusals({ ...program, modules: [...building.modules, ...modules] }, [], () => []).filter(({ decl }) => decl.endsWith("no-async/input.ts#build")).map(({ message }) => message)
+}
+const beside = (names: readonly string[]) => buildBeside((fns) => fns.filter((fn) => names.includes(fn.name.replace(/__.*$/, ""))))
+
+describe("which async functions make an object with a `then` matter: each but those that give back what is in sight", () => {
+  const namesOf = (start: string) => program.modules.flatMap((m) => m.functions).filter((fn) => fn.effects.async && fn.name.startsWith(start)).map((fn) => fn.name.replace(/__.*$/, ""))
+  it("the forms of the list, all in one program", async () => {
+    expect(namesOf("known").length).toBeGreaterThan(15)
+    expect(await beside(namesOf("known"))).toEqual([])
+  })
+  it("any other form, each beside all of the list, with the function and its `return`", async () => {
+    const others = [...namesOf("assumed"), ...namesOf("wider")]
+    expect(others.length).toBeGreaterThan(40)
+    for (const name of others) {
+      const [message = ""] = await beside([...namesOf("known"), name])
+      const fn = program.modules.flatMap((m) => m.functions).find((f) => f.name.replace(/__.*$/, "") === name)!
+      const line = fn.span.line + (name === "assumedTry" ? 2 : 0)
+      expect([name, message.includes(`such as \`${fn.name}\` (${DIR}/outside.ts, line ${fn.span.line}) by its \`return\` in line ${line}, and takes`)], message).toEqual([name, true])
+    }
+  })
+  it("a local that is written to is none of the list, which no accepted program has today", async () => {
+    const withWrite = (write: boolean) => buildBeside((fns) => fns.filter((fn) => fn.name === "knownLocal").map((fn) => {
+      const [first, ...rest] = fn.body
+      if (first?.k !== "let" || first.init === null) throw new Error("the first statement is `const r`")
+      return !write ? fn : { ...fn, body: [first, { k: "assign" as const, target: { k: "field" as const, base: { k: "local" as const, local: first.id }, name: "then" }, value: first.init }, ...rest] }
+    }))
+    expect(await withWrite(false)).toEqual([])
+    expect((await withWrite(true)).join()).toContain("such as `knownLocal`")
+  })
+  it.each([
+    ["method", "`load`"], ["inner", "`inner`"], ["partly", "`partly`"], ["generic", "`never`"],
+  ])("an async function that is not in the accepted program counts, whatever it gives back: %s", async (name, says) => {
+    const { program: small, outcomes: all } = await extractCached(`${DIR}/refused-async/tsconfig.${name}.json`, ROOT)
+    expect(all.find((o) => o.decl.endsWith("#build"))?.codes).toEqual(["TSL-E407"])
+    expect(small.diagnostics.map((d) => d.message).join("\n")).toContain(`such as ${says} (${DIR}/refused-async/${name}.ts, line 1), of which nobody knows what it gives back since it is not in the accepted program, and takes`)
+  })
+  it("and one that is there counts by what it gives back", async () => {
+    const { outcomes: all } = await extractCached(`${DIR}/refused-async/tsconfig.accepted.json`, ROOT)
+    expect(all.filter((o) => o.codes.length > 0)).toEqual([])
+  })
+})
+
 /** Other ways to such an object. Who makes the front end accept one has to ask about its `then`: until then the row is red. */
 const ELSEWHERE: Readonly<Record<string, readonly [string, () => Promise<unknown>]>> = {
   byAssign: ["TSL-E214", () => elsewhere.byAssign(rec())],
@@ -199,6 +260,7 @@ const ELSEWHERE: Readonly<Record<string, readonly [string, () => Promise<unknown
   byClassField: ["TSL-E205", () => elsewhere.byClassField(1)],
   byClassItself: ["TSL-E213", elsewhere.byClassItself],
   byFunction: ["TSL-E230", elsewhere.byFunction],
+  byLaterWrite: ["TSL-E314", () => elsewhere.byLaterWrite(1)],
 }
 
 describe("other ways to an object with a `then` are refused for a reason of their own", () => {
@@ -206,6 +268,11 @@ describe("other ways to an object with a `then` are refused for a reason of thei
     const [code, run] = ELSEWHERE[name]!
     expect(codes("elsewhere.ts", name)).toContain(code)
     expect(await comesTo(run())).toEqual([TAKEN])
+  })
+
+  it("an object that is written to before the `return` is refused, whatever field it is", async () => {
+    expect(codes("elsewhere.ts", "byWriteOfField")).toEqual(["TSL-E314"])
+    expect(await comesTo(elsewhere.byWriteOfField(1))).toEqual([{ id: 2 }])
   })
 
   it("a function of the program has no record type, so a record under the key `then` cannot be called", () => {

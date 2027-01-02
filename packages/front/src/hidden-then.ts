@@ -6,12 +6,12 @@
  * anything but a call, `Promise.resolve`, `p.then(…)` and `for await` are refused (EL-COMP-011 §11).
  *
  * What the PROGRAM makes is refused where the member is written: an object, a class or a dictionary. How it gets to an async function is not asked, so no
- * way is missed. Only where each async function gives back nothing but primitives, lists and objects that are made on the way there, with members that
- * are all in sight and none of them a `then`, is there nothing to refuse.
+ * way is missed. Only where each async function of the source gives back nothing but what it makes itself, in sight and without a `then`, is there
+ * nothing to refuse.
  *
  * What comes from OUTSIDE is assumed: one located `external` entry, `a:then.<declaration>.<n>`, for each `return` of an async function that can give back
- * an object which the program did not make, or which somebody else was given. A copy, `{ ...o }`, is made by the program and has the members of `o`. */
-import { exprParts, pushAll, resolveDecl, unaliased, walkExpr, walkStmts, type Assumption, type DeclTable, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+ * an object which the function did not make itself, or which somebody else was given. A copy, `{ ...o }`, has the members of `o`. */
+import { exprParts, pushAll, resolveDecl, unaliased, walkExpr, walkStmts, type Assumption, type DeclTable, type LocalId, type ObjectSource, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { formOfValue } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./diagnostics.ts"
 import { entriesOf } from "./no-prototype.ts"
@@ -62,16 +62,34 @@ function bodiesOf(program: TsirProgram): readonly { readonly id: string; readonl
 
 const asyncFunctions = (program: TsirProgram): readonly TsirFunction[] => program.modules.flatMap((module) => module.functions.filter((fn) => fn.effects.async))
 
+/** Words for an async function that can give back an object which is not all in sight, and for its `return`; `undefined`: there is none. */
+function giverOf(program: TsirProgram, decls: DeclTable, others: (accepted: readonly SourceSpan[]) => readonly { readonly name: string; readonly span: SourceSpan }[]): string | undefined {
+  const fns = asyncFunctions(program)
+  const [open] = openReturns(program, decls)
+  if (open !== undefined) return `\`${nameOf(open.fn.id)}\` (${open.fn.span.file}, line ${open.fn.span.line}) by its \`return\` in line ${open.value.span.line}`
+  const [other] = others(fns.map((fn) => fn.span))
+  return other === undefined ? undefined : `${other.name} (${other.span.file}, line ${other.span.line}), of which nobody knows what it gives back since it is not in the accepted program`
+}
+
+/** Each value that an async function of `program` gives back and that can be an object which is not all in sight. */
+function openReturns(program: TsirProgram, decls: DeclTable): readonly { readonly fn: TsirFunction; readonly value: TsirExpr }[] {
+  const own = ownObjects(program, decls)
+  return asyncFunctions(program).flatMap((fn) => returned(fn).flatMap((value) => (own(fn, value) ? [] : [{ fn, value }])))
+}
+
 /** The declarations of `program` that make an object with a member `then` that can be called, and those that have a value whose type shows one: a
  * place where the type loses the member is an entry against the words of that type.
- * `methods`: the methods and accessors of the classes of the program, the refused ones too, by id. */
-export function thenRefusals(program: TsirProgram, methods: readonly { readonly decl: string; readonly span?: SourceSpan }[]): readonly LateRefusal[] {
+ * `methods`: the methods and accessors of the classes of the program, the refused ones too, by id.
+ * `others`: the async functions of the source that stand at none of the places it is given. */
+export function thenRefusals(
+  program: TsirProgram,
+  methods: readonly { readonly decl: string; readonly span?: SourceSpan }[],
+  others: (accepted: readonly SourceSpan[]) => readonly { readonly name: string; readonly span: SourceSpan }[],
+): readonly LateRefusal[] {
   const decls = declsOf(program)
-  const own = ownObjects(program, decls)
-  // The program has no way to give a list a further member.
-  const first = asyncFunctions(program).find((fn) => returned(fn).some((value) => !isNeverCalled(value.type, decls) && !own(fn, value)))
-  if (first === undefined) return []
-  const why = `Node calls it when an async function gives the object back, such as \`${nameOf(first.id)}\` (${first.span.file}, line ${first.span.line}), and takes what it hands on for the result: give the member another name`
+  const giver = giverOf(program, decls, others)
+  if (giver === undefined) return []
+  const why = `Node calls it when an async function gives the object back, such as ${giver}, and takes what it hands on for the result: give the member another name`
   const found: LateRefusal[] = []
   const refuse = (decl: string, span: SourceSpan | undefined, what: string): void => void found.push({ decl, code: "TSL-E407", message: `${span === undefined ? "" : `line ${span.line}: `}${what}. ${why}`, ...(span === undefined ? {} : { span }) })
   for (const { id, visit } of bodiesOf(program)) {
@@ -146,22 +164,21 @@ function returned(fn: TsirFunction): readonly TsirExpr[] {
 
 /** The assumptions of `program` about a hidden `then`, by module path. */
 export function thenAssumptions(program: TsirProgram): ReadonlyMap<string, readonly Assumption[]> {
-  const decls = declsOf(program)
-  const own = ownObjects(program, decls)
-  return entriesOf(program, THEN_PREFIX, asyncFunctions(program).flatMap((fn) => returned(fn).flatMap((value) =>
-    own(fn, value) ? [] : [{ decl: fn.id as string, span: value.span, note: NOTE }])))
+  return entriesOf(program, THEN_PREFIX, openReturns(program, declsOf(program)).map(({ fn, value }) => ({ decl: fn.id as string, span: value.span, note: NOTE })))
 }
 
 const NOTE =
-  "a member `then` that no type shows (EL-COMP-007 §10, ASSUMED): what the async function gives back here can be an object from outside the program, or one that other code was given. It is assumed to have no member `then` that can be called, of its own or inherited: Node would call it, and the result would be what it hands on, or the call would never end"
+  "a member `then` that no type shows (EL-COMP-007 §10, ASSUMED): what the async function gives back here can be an object that it did not make itself, or that other code was given. It is assumed to have no member `then` that can be called, of its own or inherited: Node would call it, and the result would be what it hands on, or the call would never end"
 
 const OBJECTS: ReadonlySet<TsirExpr["k"]> = new Set(["object", "spreadUpdate", "spreadMerge", "array"])
 
 /** Whether `value` is no function, by its type or because the program makes another object here. */
 const isNoFunction = (value: TsirExpr, decls: DeclTable): boolean => identitySources(value, { acrossRetyping: true }).every((leaf) => OBJECTS.has(leaf.k) || isNeverCalled(leaf.type, decls))
 
-/** Whether `value`, in the function, can be no object but one that the program makes and gives to nobody else, with members that are all written in the
- * program. What no case names is from outside. */
+/** Whether `value`, in the function, can be no object but one that the function itself makes, writes nothing to and gives to nobody, with members that are
+ * all written there. The list is closed: a primitive, a list, a function, an object with its fields, `new` of a class of the program, a container that a
+ * built-in makes, and a local that holds one of them. What no case names is from outside: a spread, what another function or an `await` gave, what is read
+ * out of something else. */
 function ownObjects(program: TsirProgram, decls: DeclTable): (fn: TsirFunction, value: TsirExpr) => boolean {
   const functions = new Map(program.modules.flatMap((module) => module.functions.map((fn) => [fn.id as string, fn] as const)))
   const given = givenLocals(functions)
@@ -179,11 +196,9 @@ function ownObjects(program: TsirProgram, decls: DeclTable): (fn: TsirFunction, 
       for (const leaf of identitySources(value, { acrossRetyping: true })) {
         if (isPrimitive(leaf.type, decls)) continue
         if (leaf.k === "array" || leaf.k === "lambda") continue
-        if (fieldsOf(leaf).some((field) => field.name === "then" && !isNoFunction(field.value, decls))) return false
-        if (leaf.k === "object") continue
-        if (leaf.k === "spreadUpdate") open.push([fn, leaf.base])
-        else if (leaf.k === "spreadMerge") pushAll(open, leaf.sources.flatMap(spreadsOf).map((source): [TsirFunction, TsirExpr] => [fn, source]))
-        else if (leaf.k === "var") {
+        if (leaf.k === "object") {
+          if (leaf.fields.some((field) => field.name === "then" && !isNoFunction(field.value, decls))) return false
+        } else if (leaf.k === "var") {
           const defs = definitionsOf(fn).get(leaf.ref as LocalId)
           if (defs === undefined || given(fn).has(String(leaf.ref))) return false
           const key = `${fn.id}\n${String(leaf.ref)}`
@@ -191,7 +206,7 @@ function ownObjects(program: TsirProgram, decls: DeclTable): (fn: TsirFunction, 
           met.add(key)
         } else if (leaf.k === "call") {
           const callee = functions.get(String(leaf.callee))
-          if (callee === undefined) return false
+          if (callee === undefined || !callee.id.endsWith(".constructor")) return false
           if (!met.has(callee.id)) pushAll(open, returned(callee).map((of): [TsirFunction, TsirExpr] => [callee, of]))
           met.add(callee.id)
         } else if (leaf.k !== "libCall" || leaf.type.k === "lib" || !isFreshStorage(leaf) || (makesDictionary(leaf) && thenKey(leaf, decls, isNeverCalled) !== undefined)) return false
@@ -203,7 +218,10 @@ function ownObjects(program: TsirProgram, decls: DeclTable): (fn: TsirFunction, 
 
 const spreadsOf = (source: ObjectSource): readonly TsirExpr[] => (source.k === "spread" ? [source.value] : source.k === "when" ? [...source.then, ...source.else].flatMap(spreadsOf) : [])
 
-/** Per function, the locals whose object some other code can get: whatever is done with one but to read it. `const b = a` gives `a` to all that gets `b`. */
+/** The local whose object, or a part of it, `place` is. */
+const rootOf = (place: Place): LocalId => (place.k === "local" ? place.local : rootOf(place.base))
+
+/** Per function, the locals whose object some other code can get or that is written to: whatever is done with one but to read it. `const b = a` gives `a` to all that gets `b`. */
 function givenLocals(functions: ReadonlyMap<string, TsirFunction>): (fn: TsirFunction) => ReadonlySet<string> {
   const known = new Map<string, ReadonlySet<string>>()
   return (fn) => {
@@ -224,7 +242,10 @@ function givenIn(fn: TsirFunction): ReadonlySet<string> {
     stmt: (statement) => {
       if (statement.k === "let") { if (statement.init !== null) name(String(statement.id), statement.init) }
       else if (statement.k === "assign" && statement.target.k === "local") name(String(statement.target.local), statement.value)
-      else if (statement.k === "assign" || statement.k === "throw") give(statement.value)
+      else if (statement.k === "assign") {
+        give(statement.value)
+        given.add(String(rootOf(statement.target)))
+      } else if (statement.k === "throw") give(statement.value)
       // The `return` of a lambda is no end of the function.
       else if (statement.k === "return" && statement.value !== null && !returns.has(statement.value)) give(statement.value)
     },

@@ -1889,9 +1889,11 @@ end. In the model the result is the object. TypeScript takes an object with a fu
 function is the only such place in an accepted program: an `await` of anything but a call, `Promise.resolve`, `p.then(…)`, `new Promise` and
 `for await` are refused (EL-COMP-011 §11). Node asks the object itself only, not one in a list or in a field of it, and a `then` that is no function is left alone.
 
-*What the program makes is refused* (`TSL-E407`, `packages/front/src/hidden-then.ts`) in a program where an async function can give back
-an object whose members are not all in sight. In sight are they where the program makes the object on the way to that `return`, hands it to nobody else, and writes
-no `then` that can be called; a primitive, a list and a tuple are no such object either. An object
+*What the program makes is refused* (`TSL-E407`, `packages/front/src/hidden-then.ts`) in a program where an async function can give back an
+object that is not in sight. In sight is only what this list names: a primitive; a list, a function, an object, `new` of a class of the program and a container that a
+built-in makes, each made by the function itself with no `then` that can be called; and a local that holds one of them, is not written to, and is handed to nobody. A spread, the result of another function
+or of an `await`, and a value read out of something are not. An async function that is not in the accepted program counts too, whatever it
+gives back: one that is refused, one inside another function, a method. The refusal names the async function and its `return`. An object
 with a member `then`, a class with a method or an accessor of that name, and a dictionary made by `Object.fromEntries` that has the key `then`, or may have it
 since a key is not known there, are refused where they are made. So is each declaration with a value whose type shows such an object. Whether the
 object gets to an async function is not asked. Admitted are the types whose values can never be called: number, text, boolean,
@@ -1900,8 +1902,8 @@ object gets to an async function is not asked. Admitted are the types whose valu
 a caller's `() => void` can give back a function or an object.
 
 *What comes from outside is assumed.* Each `return` of an async function that can give back an object has one `external` assumption,
-`a:then.<name>.<n>`, unless the program makes that object and hands it to nobody else. It says that the object has no member `then` that can be called, of its
-own or inherited. A copy, `{ ...o }`, has the members of `o`, and so has the entry. An object that the program made and then gave to a function has it: that function can
+`a:then.<name>.<n>`, unless the value is in sight, as above. It says that the object has no member `then` that can be called, of its
+own or inherited. A copy, `{ ...o }`, has the members of `o`. An object that the program made and then gave to a function has the entry: that function can
 add a `then` without a cast. So has the result of an `await`, for Node asks again at the next `return`, and a getter can answer otherwise then. A
 constant of a module has it, since every importer gets the object.
 

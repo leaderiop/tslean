@@ -21,3 +21,5 @@ export async function byFunction(): Promise<(n: number) => number> { const r: (n
 /** A function of the program has no record type: the excuse for a record under the key `then`. */
 const hold = (then: { readonly length: number }): object => ({ then })
 export const asRecord = (): object => hold(call)
+export async function byLaterWrite(n: number): Promise<Rec> { const r: { id: number; then?: Call } = { id: n }; r.then = call; const s: Rec = r; return s }
+export async function byWriteOfField(n: number): Promise<Rec> { const r: { id: number } = { id: n }; r.id = n + 1; return r }

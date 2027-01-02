@@ -33,7 +33,7 @@ import { provisionalBuilderRefusals, rebuildUnionWrites, uncarriedWriteRefusal }
 import { localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_FIVE, REALM_SEVEN } from "./ownership/realm.ts"
 import { libraryObjectReliances } from "./ownership/library-object.ts"
 import { caughtOverflows } from "./caught-overflow.ts"
-import { asyncAssumptions } from "./adapters/async.ts"
+import { asyncAssumptions, otherAsyncFunctions } from "./adapters/async.ts"
 import { noPrototypeRefusals, prototypeAssumptions } from "./no-prototype.ts"
 import { ownKeyAssumptions, ownKeyRefusals } from "./own-keys.ts"
 import { thenAssumptions, thenRefusals } from "./hidden-then.ts"
@@ -224,7 +224,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       // A list with further own keys that the program makes and could ask for its keys (T-P6-839).
       refuseAfterLowering(program, outcomes, ownKeyRefusals(program))
       // A member `then` that the program makes, and Node calls when an async function gives the object back (T-P6-844).
-      refuseAfterLowering(program, outcomes, thenRefusals(program, outcomes.filter(({ decl }) => decl.endsWith(".then"))))
+      refuseAfterLowering(program, outcomes, thenRefusals(program, outcomes.filter(({ decl }) => decl.endsWith(".then")), (accepted) => otherAsyncFunctions(projectCode(project.sourceFiles), accepted, options.repoRoot)))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const files = new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file]))
