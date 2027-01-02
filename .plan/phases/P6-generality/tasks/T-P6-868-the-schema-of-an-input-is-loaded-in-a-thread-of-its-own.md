@@ -11,16 +11,32 @@ priority: critical-path
 depends_on: [T-P6-867]
 human_gate: null
 touches:
-  - "packages/drt/src/schema.ts"
-  - "packages/drt/src/run.ts"
-  - "packages/drt/test/schema.test.ts"
+  - "packages/cli/src/commands/drt.ts"
   - "packages/cli/src/pipeline/drt-corpus.ts"
-  - "tests/program-runs.test.ts"
+  - "packages/cli/test/emitted-form.test.ts"
+  - "packages/cli/test/schema-domain-report.test.ts"
+  - "packages/drt/src/clean-start.ts"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/schema-draw.ts"
+  - "packages/drt/src/schema-thread.ts"
+  - "packages/drt/src/schema.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/without-runner.ts"
+  - "packages/drt/test/one-throw.test.ts"
+  - "packages/drt/test/schema-gate.test.ts"
+  - "packages/drt/test/schema.test.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/test/support/node-stubs.d.ts"
+  - "scripts/lib/drt-mutation-key.mjs"
+  - "spec/changes/CCR-EL-869.md"
   - "spec/components/009-drt-encoding.md"
+  - "tests/drt-mutation-key.test.ts"
+  - "tests/program-runs.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-869
 ---
 
 # T-P6-868 — The module of a schema that inputs are drawn from runs in a thread of its own
