@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, wr
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { prepareModules } from "../scripts/lib/shared-modules.mjs"
+import { withoutHelpers } from "../scripts/lib/test-reuse.mjs"
 import { buildTracer, MEASURE, measure, pruneRuns, readRecord, settingsOf, sharedPart, testFiles, withScratch, worktree } from "../scripts/lib/test-record.mjs"
 import { DATA, dir, environment, green, linux, names, type Options, out, put, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
@@ -63,6 +64,45 @@ describe.runIf(linux)("shared modules", () => {
     expect([on(LATE), on(BEHIND)]).toEqual([[true, true, true], [true, false, false]])
     put(BEHIND, "export const late = 7 // seven\n")
     expect(shape(await run())).toEqual({ vitest: [], reused: [B, C], alone: [A] })
+  })
+
+  describe("a helper in JavaScript behind one of them (T-P6-885)", () => {
+    const SIDE = "packages/p/src/side.ts"
+    const HELPER = "packages/p/src/helper.mjs"
+    const D = "packages/p/test/user-d.test.ts"
+    const ALL = [...USERS, D]
+    const write = () => {
+      put(SIDE, 'import { help } from "./helper.mjs"\nexport const side = help\n')
+      put(HELPER, "export const help = 7\n")
+      for (const file of USERS) test(file, "  expect(leaf).toBe(side)", `${IMPORT}\nimport { side } from "../src/side.ts"`)
+      test(D, "  expect(leaf).toBe(7)", IMPORT)
+    }
+
+    it("is an input of the files that can reach it, and of no other one", async () => {
+      write()
+      const select = (file: string) => ALL.includes(file)
+      expect(shape(await run({ select }))).toEqual({ vitest: [], reused: [], alone: ALL })
+      expect(out).toContainEqual(expect.stringMatching(/^test-reuse: 3 modules translated once for all/))
+      const on = (name: string) => ALL.map((file) => readRecord(store, file)!.looks.includes(name))
+      expect([on(LEAF_SOURCE), on(HELPER)]).toEqual([[true, true, true, true], [true, true, true, false]])
+      put(HELPER, "export const help = 7 // seven\n")
+      expect(shape(await run({ select }))).toEqual({ vitest: [], reused: [D], alone: USERS })
+    })
+
+    it("stays for all when a file can reach it only by an import(), or none can, or when it is no code", () => {
+      write()
+      const [LATER, NOBODY, MANIFEST] = ["packages/p/src/later.mjs", "packages/p/src/nobody.mjs", "packages/p/package.json"]
+      const left = () => withoutHelpers(worktree(root), ALL, [HELPER, LATER, NOBODY, MANIFEST, "packages/p/src/gone.mjs"])
+      put(MANIFEST, '{ "name": "p", "type": "module" }\n')
+      for (const name of [LATER, NOBODY]) put(name, "export const later = 7\n")
+      const side = (late: string) => put(SIDE, `import { help } from "./helper.mjs"\nimport "../package.json"\n${late}export const side = help\n`)
+      side('import "./later.mjs"\n')
+      expect(left(), "each file that can reach them has them on its list").toEqual([NOBODY, MANIFEST, "packages/p/src/gone.mjs"])
+      side("")
+      test(A, "  expect(1).toBe(1)", 'import "../src/later.mjs"')
+      put(LEAF_SOURCE, 'export const leaf = 7\nexport const ask = () => import("./later.mjs")\n')
+      expect(left(), "the last file may not have it").toEqual([LATER, NOBODY, MANIFEST, "packages/p/src/gone.mjs"])
+    })
   })
 
   it("the runs do take them from there", async () => {

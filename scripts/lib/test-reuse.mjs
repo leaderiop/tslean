@@ -55,7 +55,7 @@ import { isOverdue, keepMix, LATE_MS, listOf, LONG_ON_THE_LIST_MS, mayBeListed, 
 import { DAYS, EXTRA_MS, fitting, likeliest } from "./red-before.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, endingOf, FIRST_RED, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, endingOf, FIRST_RED, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, staticImports, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
 import { clearRuns } from "./temporary-room.mjs"
 import { findUnproved, removeUnproved, UNPROVED, writeUnproved } from "./unproved.mjs"
 
@@ -70,6 +70,24 @@ const SHARED_LEAN = "tests/support/shared-lean.mjs"
  * Not seen: a file that has the helper from `lean-probe.ts`, which asks for `TsLean`, and builds another target. */
 const buildsUnshared = (root, { looks = [] }) =>
   looks.some((name) => name.endsWith("/flock")) && looks.some((name) => name.startsWith(".lake/build/")) && !looks.includes(SHARED_LEAN) && existsSync(path.join(root, SHARED_LEAN))
+
+/**
+ * The looks of the run that translates the shared modules, without the helpers in JavaScript that one of `files` can reach by imports. `prepareModules` leaves out the
+ * shared modules themselves for the same reason: the list of each test file has those it can reach (`completeList`), so here they would only go on the lists of the others. With
+ * them a helper of two packages was read by every scenario of `features/`, by these lists (T-P6-885). Only code: a package.json that one file imports still says for each run what a name leads to.
+ * One that a file can reach only by an `import("x")` stays for all: whether that file has it on its list is known when it has run.
+ * It is here and not in shared-modules.mjs, whose text is in every key: a list that has them is longer than it must be, so the records that are there stay right.
+ */
+export function withoutHelpers(tree, files, looks) {
+  const known = new Map()
+  const given = new Set()
+  const late = new Set()
+  for (const file of files) {
+    const sure = staticImports(tree, file, known, new Set())
+    for (const name of staticImports(tree, file, known)) (sure.has(name) ? given : late).add(name)
+  }
+  return looks.filter((name) => !/\.[cm]?jsx?$/.test(name) || !given.has(name) || late.has(name))
+}
 
 /** Begins the line of a run that reuses nothing at all and leaves no record. scripts/gate.mjs looks for it and says it in its own lines. */
 const NOTHING_REUSED = "test-reuse: every test file runs in vitest: "
@@ -631,7 +649,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (signal?.aborted) made.remove?.()
     signal?.throwIfAborted()
     if (made.none !== undefined) return log(`test-reuse: each file translates its modules itself: ${made.none}`)
-    modules = made
+    modules = { ...made, looks: withoutHelpers(tree, traced.map(({ file }) => file), made.looks) }
     log(`test-reuse: ${made.files.size} modules translated once for all, in ${made.ms}ms`)
   }
   // The longest first, so that none is left running at the end.
