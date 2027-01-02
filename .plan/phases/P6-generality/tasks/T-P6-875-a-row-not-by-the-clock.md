@@ -3,9 +3,9 @@ id: T-P6-875
 title: "A test row that works in its own process is not red because the machine is busy"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-02T11:31Z
 size: M
 priority: normal
 depends_on: [T-P6-872]
@@ -72,3 +72,6 @@ The parts are seconds by the clock. Most of the work is the front end, in the pr
 
 ### 2027-01-02T07:45Z · obj-O6 · note
 - The runner's part is taken by a92d7a85af4dcdf1b into T-P6-855, which changes scripts/lib/test-record.mjs anyway: a folder that `runAlone` cannot remove is the red of that file, with its name, and the run goes on. Found in the review of T-P6-872. The other steps stay here.
+
+### 2027-01-02T11:31Z · obj-O6 · claim
+- By the coordinator's word, with the order of the instructions: first who looks from outside; no higher number; the about 350 hooks only with a change for which all test files run again anyway.

@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 145 |
-| `claimed` | 15 |
+| `todo` | 144 |
+| `claimed` | 16 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1344,7 +1344,7 @@ Sizes: S = 671, M = 567, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-872](phases/P6-generality/tasks/T-P6-872-clean-up-not-by-the-clock.md) | The clean-up after a test file is not red because the disk is busy | process | S |  | T-P6-869 |  | `done` | obj-O6 |
 | [T-P6-873](phases/P6-generality/tasks/T-P6-873-a-theorem-is-about-values-that-node-has.md) | A theorem that is proven with a value Node cannot have says so: a dictionary with a key twice, a number that no Number is, a text outside its union | lean | L | ★ | T-P6-840 |  | `claimed` | obj-O7 |
 | [T-P6-874](phases/P6-generality/tasks/T-P6-874-a-union-of-texts-holds-its-members-only.md) | The Lean type of a union of texts or numbers, and of a literal type, holds its members and nothing else | lean | L | ★ | T-P6-873 |  | `claimed` | obj-O1-gate0 |
-| [T-P6-875](phases/P6-generality/tasks/T-P6-875-a-row-not-by-the-clock.md) | A test row that works in its own process is not red because the machine is busy | process | M |  | T-P6-872 |  | `todo` | — |
+| [T-P6-875](phases/P6-generality/tasks/T-P6-875-a-row-not-by-the-clock.md) | A test row that works in its own process is not red because the machine is busy | process | M |  | T-P6-872 |  | `claimed` | obj-O6 |
 | [T-P6-876](phases/P6-generality/tasks/T-P6-876-what-effect-loads-is-kept.md) | What the files of a compared Effect release load is kept with ts-lean, and not read in each process | front | S | ★ | T-P6-847 |  | `done` | obj-O5 |
 | [T-P6-877](phases/P6-generality/tasks/T-P6-877-a-killed-process-has-ended-before-its-command-comes-back.md) | What a command had started has ended when `runCommand` comes back, and not only lost its mark | process | S |  | T-P6-869 |  | `done` | obj-O7-rev-421 |
 | [T-P6-878](phases/P6-generality/tasks/T-P6-878-the-work-of-the-front-end-is-counted.md) | The work of the front end for each declaration is counted, and the search for a form goes on where it was | process | M | ★ | — |  | `done` | obj-O1 |
