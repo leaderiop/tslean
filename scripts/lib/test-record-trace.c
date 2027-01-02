@@ -1107,6 +1107,7 @@ static void keep_folders(pid_t tid, struct thread *t, const uint64_t *args) {
   struct stat found;
   snprintf(tasks, sizeof tasks, "/proc/%d/task", tid);
   t->alone = stat(tasks, &found) == 0 && found.st_nlink == 3;
+  /* `chdir` changes the folder itself, so nobody sees when another thread changes it in the same moment. */
   if (t->alone || call->kind == 'v' || call->number == SYS_chdir) return;
   for (int second = 0; second < 2; second++)
     if (starts[second]) t->from[second] = folder_of(tid, second ? call->dir2 : call->dir, args);
