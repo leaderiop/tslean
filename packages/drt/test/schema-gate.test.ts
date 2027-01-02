@@ -255,13 +255,20 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
       expect([changed.verdict, changed.inputDomains, changed.harness]).toEqual(["fail", honest.inputDomains, []])
     }, 180_000)
 
-    it("a schema that gives one value again and again is no `pass`, though every case agrees; a type with one value only is", async () => {
+    it("a schema that gives one value again and again is no `pass`, in a short run and in a long one; where the type in the source has one value only it is", async () => {
       const RIGHT = { type: STR, f: "(s) => s.length", answer: "{ ok: { int: String(args[0].length) } }" }
-      const one = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.String.check(Schema.isPattern(/^a$/))" })
-      expect([one.verdict, one.totals.divergences, one.functions.find((f) => f.key === "v:m.mjs#f")]).toMatchObject(["fail", 0, { ok: 12, distinctInputs: 1, harness: 0 }])
-      expect(one.harness).toEqual([{ key: "v:m.mjs#f", caseIndex: -1, input: [], detail: "the schema m.mjs#S gives one value 200 times in 200 draws (different values: 1): too few inputs for a comparison" }])
-      const literal = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.Literal(\"a\")", type: { k: "lit", value: "a" } })
-      expect([literal.verdict, literal.harness]).toEqual(["pass", []])
+      const ONE = "Schema.String.check(Schema.isPattern(/^a$/))"
+      for (const cases of [3, 12, 200]) {
+        const one = await reportOf("", "", undefined, { ...RIGHT, schema: ONE, cases })
+        expect([one.verdict, one.totals.divergences, one.functions.find((f) => f.key === "v:m.mjs#f")]).toMatchObject(["fail", 0, { ok: cases, distinctInputs: 1, harness: 0 }])
+        expect(one.harness).toEqual([{ key: "v:m.mjs#f", caseIndex: -1, input: [], detail: "the schema m.mjs#S gives one value 200 times in 200 draws (different values: 1): too few inputs for a comparison" }])
+        expect(one.blindSpots).toContain(SCHEMA_BLIND_SPOT)
+        const literal = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.Literal(\"a\")", type: { k: "lit", value: "a" }, cases })
+        expect([literal.verdict, literal.harness, literal.functions.find((f) => f.key === "v:m.mjs#f")!.ok]).toEqual(["pass", [], cases])
+      }
+      // The same module at a type with more values, whatever it says of its schema.
+      const said = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.Literal(\"a\")" })
+      expect([said.verdict, said.harness.length]).toEqual(["fail", 1])
       // A run of three cases meets one of two values only by chance, in one seed out of four.
       let met = 0
       for (let seed = 0; seed < 12; seed += 1) {
@@ -270,7 +277,6 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
         expect([few.verdict, few.harness]).toEqual(["pass", []])
       }
       expect(met).toBeGreaterThan(0)
-      expect([one.blindSpots, literal.blindSpots].map((spots) => spots.includes(SCHEMA_BLIND_SPOT))).toEqual([true, true])
       const many = await reportOf("", "", undefined, { ...RIGHT, schema: PARTLY.text.schema })
       expect([many.verdict, many.harness]).toEqual(["pass", []])
     }, 180_000)
