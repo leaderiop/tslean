@@ -37,6 +37,7 @@ touches:
   - "spec/components/011-effect-adapter.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/**"
+  - "packages/front/src/adapters/async.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
