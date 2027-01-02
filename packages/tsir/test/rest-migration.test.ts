@@ -42,8 +42,9 @@ const withoutPlainMarkers = (value: unknown): unknown =>
 /** A golden module without the seventh to ninth realm assumptions (T-P6-52, T-P6-54, T-P6-322, spec 007 §10) and without those of
  * the constants that no code outside writes (T-P6-302, spec 007 §9), of the keyed reads (T-P6-498), of the declaration files (T-P6-554), of the installed `effect` (T-P6-804), of the code that nobody read (T-P6-521) and of the writes that the source does not show (T-P6-490): the pre-bump fixtures were
  * written before they existed; they are statements of the module, not nodes a migration derives (`ownership-realm.test.ts`,
- * `reads-across-foreign-code.test.ts`, `keyed-reads-of-the-project.test.ts` and `changed-built-in.test.ts` pin them). */
-const withoutLaterAssumptions = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => !["a:realm.7", "a:realm.8", "a:realm.9", "a:realm.10"].includes(a["id"] as string) && !/^a:(?:(?:unwritten|keyed-reads|declared-types|installed-effect)\.|unread-code(?:\.|$)|realm\.1\.(?:.+\.)?unshown$)/.test(String(a["id"]))) })
+ * `reads-across-foreign-code.test.ts`, `keyed-reads-of-the-project.test.ts` and `changed-built-in.test.ts` pin them). The first has the words of
+ * those fixtures (T-P6-852 has added native code to it). */
+const withoutLaterAssumptions = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).map((a) => (a["id"] === "a:realm.1" ? { ...a, note: "builtins unmodified" } : a)).filter((a) => !["a:realm.7", "a:realm.8", "a:realm.9", "a:realm.10"].includes(a["id"] as string) && !/^a:(?:(?:unwritten|keyed-reads|declared-types|installed-effect)\.|unread-code(?:\.|$)|realm\.1\.(?:.+\.)?unshown$)/.test(String(a["id"]))) })
 const goldens = new Map(goldenNames.map((name) => [name, withoutLaterAssumptions(withoutPlainMarkers(withoutConstants(withoutUndefinedMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
