@@ -9,8 +9,7 @@
 import "./lib/memory-limit.mjs"
 import { writeFileSync } from "node:fs"
 import path from "node:path"
-import { REPO } from "../packages/front/test/support/construct-samples.ts"
-import { TABLE, tableOfEffect } from "../packages/front/test/support/effect-loads.ts"
+import { REPO, TABLE, tableOfEffect } from "../packages/front/test/support/effect-loads.ts"
 
 const table = path.join(REPO, TABLE)
 writeFileSync(table, tableOfEffect())

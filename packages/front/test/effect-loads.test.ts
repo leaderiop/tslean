@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { saidIn } from "../src/lower/loads-the-project.ts"
 import { WORK } from "../src/node-file.ts"
-import { REPO } from "./support/construct-samples.ts"
-import { TABLE, tableOfEffect } from "./support/effect-loads.ts"
+import { REPO, TABLE, tableOfEffect } from "./support/effect-loads.ts"
 
 /** T-P6-876: what the files of Effect load is kept, by their content. So no extraction reads them as words, and a file that somebody changed is read. */
 describe("what the files of Effect load is kept", () => {

@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync, realpathSync } from "node:fs"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { digestOf, saysOf } from "../../src/lower/loads-the-project.ts"
-import { REPO } from "./construct-samples.ts"
+
+export const REPO = fileURLToPath(new URL("../../../../", import.meta.url))
 
 /** What each file of the installed release of Effect loads (T-P6-876): an extraction takes it for a file with the same text, and reads any other.
  * `scripts/gen-effect-loads.mjs` writes it, and `../effect-loads.test.ts` compares it. */

@@ -625,7 +625,7 @@ const NO_CLAIM_OF_A_HASH = /^\s*(?:(?:text|olean): "[0-9a-f]{64}"|"TsLean[\w.]*"
  */
 export const MAKERS = [
   // First, for every extraction takes what stands in it.
-  { check: "front-suite", reads: [FRONT, TSIR, "packages/front/test/support/effect-loads.ts", "packages/front/test/support/construct-samples.ts", "pnpm-lock.yaml"], writes: [["packages/front/src/lower/effect-loads.json", null]], run: strip("scripts/gen-effect-loads.mjs") },
+  { check: "front-suite", reads: [FRONT, TSIR, "packages/front/test/support/effect-loads.ts", "pnpm-lock.yaml"], writes: [["packages/front/src/lower/effect-loads.json", null]], run: strip("scripts/gen-effect-loads.mjs") },
   { check: "outcomes", reads: [FRONT, ...CORPUS_CODE, "fixtures/apps/", "fixtures/tsconfig.json"], writes: [["fixtures/golden/tsir/", null]], run: strip("scripts/gen-tsir-goldens.mjs") },
   { check: "static-steps", reads: ["fixtures/golden/tsir/", TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLeanCorpus/", null], ["lean/TsLeanCorpus.lean", null]], run: strip("scripts/gen-corpus-lean.mjs") },
   { check: "emission", reads: ["packages/translate/test/fixtures/loops/", FRONT, TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLean/Examples/EmittedLoops.lean", null]], run: strip("scripts/gen-loop-examples.mjs") },
