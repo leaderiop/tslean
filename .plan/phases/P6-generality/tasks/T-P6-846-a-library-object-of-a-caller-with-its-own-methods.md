@@ -3,7 +3,7 @@ id: T-P6-846
 title: "A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01T23:10Z
 size: M
@@ -110,10 +110,10 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 6. Count the recorded theorems, the accepted declarations of qadi and those of the outside projects that get the entry.
 
 ## Acceptance criteria
-- [ ] Both theorems above carry the entry, in rows that run Node → exit 0
-- [ ] The table stands in a test
-- [ ] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] Both theorems above carry the entry, in rows that run Node → exit 0
+- [x] The table stands in a test
+- [x] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -125,3 +125,21 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 ### 2027-01-01T23:10Z · obj-O6 · claim
 - By the coordinator's word this begins on the branch of T-P6-843 (b81bef331), before that has landed. T-P6-843 lands first, then this, then T-P6-844 (a868d9042a7000864).
 - CCR-EL-846 was taken by T-P6-816, so this task has CCR-EL-866.
+
+### 2027-01-02T05:20Z · obj-O6 · claimed → review (code head 5dd9d3e0a)
+- Did: a `Map`, a `Set`, a `Date` and an `Effect` from code that is not verified have a located entry of `a:realm.7` at each place that asks them. Which argument a built-in only stores is read from its catalogue row. `c:callers` says exactly what a list of a caller is, and that no value contains itself. The words say "code that is not verified", since refused code of the program can hand over such an object too. 11 source commits, 2 with derived files.
+- Recorded theorems: 956 PROVEN. 13 gain the entry (ClassServicePort 2, PaymentPort 5, ServicePort 4, SignatureHistory 2), none loses one; 6 declarations rest on realm.7.
+- qadi, counted on b27420eeb (after it, words and the source of one list changed): each of the four packages has two entries, `isRequired` and `mayHoldNonFinite`; the refusals are unchanged, 480, 584, 582 and 568. Outside projects: tempo has 2 functions on realm.7 (`date`, `timeOfDay`), before 41, and 39 reliant, before 43; the others have none.
+- Acceptance, on 5dd9d3e0a: documents, test-lists, static-steps, source-rows, guards, source-readers, test types, `drt-mutation --check-fresh --scope program` → exit 0 (it only says that the record may stay old until the next complete run, D-35). `plan-state` → exit 1, only for 51 files of the round below (93f168498), which is not on main yet; none is of this task. assumption-texts and report-size → exit 0, 86 rows. The reviewer ran seven files there, 1,242 rows, green.
+- Acceptance, on 88dc81bca (the same patches on f4ced6b6d): lean-build, readers → exit 0; outcomes → exit 3, a partial run that passed; six files of front and tests → exit 0, 755 rows. **generality-census: stopped by me without a result**, because of the load; it has to run and be green in the gate of landing place 1.
+- Acceptance, on 57f7b0a72 (88dc81bca without the census files): 66 near files of cli, translate and drt → exit 0, 2,654 rows; gate 0 t06, t11, t12, t15, t21, t24, t44 on Node 22.22.0 → exit 0, 0 RED. G0-2, G0-4 and G0-15 are named now.
+- lower-panic-fixtures, source alone (1a460d9b7) against its base: 373 rows green on both; 371.2 s against 370.6 s of user time, so no added cost.
+- Tree: e72c7575e1a46906cbe72c473733daf079373116; base 93f168498
+- Baseline-only: no
+- Probes: hand mutants in three rounds, 21, 13 and 14. Of the last 14, eight survived at first: three got rows, one led to code that is removed, four are equivalent. No mutant was run again after the last change of words.
+- Regenerated artifacts: goldens, 11 new recordings, pr.json (53 hashes; 44,407 cases, 0 divergences), report and digest (the words, 53 hashes, the entry at 13 theorems and 6 declarations), the census (two lines of tempo). Made on f4ced6b6d; from there to 93f168498 nothing of the front end, the translator or the corpus changed.
+- Flakes: none
+- Evidence: .reports/tsl/verify/report.json; 5dd9d3e0a
+- Deviations: none
+- Open: not run: `pnpm check`, whole suites, Stryker; generality-proofs is left to the gate. T-P6-840 changes the same sentences of `c:callers`: whichever lands second joins the two.
+- Next: landing place 1 takes it after the round of place 2. Then T-P6-844 (a868d9042a7000864) goes onto it. To go back: revert the 13 commits.
