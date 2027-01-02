@@ -1,0 +1,5 @@
+# `packages/front/test/fixtures/thenable/**` (`tsconfig.json`, `inside.ts`, `outside.ts`, `elsewhere.ts`, `no-async/input.ts`, `no-object/input.ts`, `refused-async/accepted.ts`, `refused-async/generic.ts`, `refused-async/inner.ts`, `refused-async/making.ts`, `refused-async/method.ts`, `refused-async/partly.ts`, `refused-async/places.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/front/test/fixtures/thenable/**` (`tsconfig.json`, `inside.ts`, `outside.ts`, `elsewhere.ts`, `no-async/input.ts`, `no-object/input.ts`, `refused-async/accepted.ts`, `refused-async/generic.ts`, `refused-async/inner.ts`, `refused-async/making.ts`, `refused-async/method.ts`, `refused-async/partly.ts`, `refused-async/places.ts`) | test fixture | T-P6-844 (KPI TSL-S2; CCR-EL-867) | hand-written (not upstream code): objects with a member `then` that an async function gives back, called in Node; made by the program, given by a caller, and made in other ways; programs without an async function, without such an object, and with an async function that is refused | delivered (T-P6-844) |

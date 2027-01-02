@@ -36,7 +36,7 @@ import type { Node, SourceFile, TypeRef } from "../tsapi.ts"
 import { mapType } from "../types/context.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, resolveModuleDecl, ownSignature } from "../lower/context.ts"
-import { children, isFunctionLike, same } from "../lower/syntax-shape.ts"
+import { children, isFunctionLike, same, spanWithin } from "../lower/syntax-shape.ts"
 import { letWrittenAt } from "../lower/written-names.ts"
 import { spanOf } from "../span.ts"
 
@@ -115,7 +115,7 @@ export function otherAsyncFunctions(files: readonly SourceFile[], accepted: read
       const name = own === undefined ? next.name : `\`${own.getText(file)}\``
       if (isAsyncFunction(node)) {
         const span = spanOf(node, file, repoRoot)
-        if (isInside || !accepted.some((fn) => fn.file === span.file && fn.start <= span.start && span.end <= fn.end)) found.push({ name, span })
+        if (isInside || !accepted.some((fn) => spanWithin(span, fn))) found.push({ name, span })
       }
       pushAll(open, children(node).map((child) => ({ node: child, name, isInside: isInside || isFunctionLike(node) })))
     }

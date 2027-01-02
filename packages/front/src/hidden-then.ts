@@ -11,7 +11,7 @@
  *
  * What comes from OUTSIDE is assumed: one located `external` entry, `a:then.<declaration>.<n>`, for each `return` of an async function that can give back
  * an object which the function did not make itself, or which somebody else was given. A copy, `{ ...o }`, has the members of `o`. */
-import { exprParts, pushAll, resolveDecl, unaliased, walkExpr, walkStmts, type Assumption, type DeclTable, type LocalId, type ObjectSource, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { exprParts, idModule, idName, pushAll, resolveDecl, unaliased, walkExpr, walkStmts, type Assumption, type DeclTable, type LocalId, type ObjectSource, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { formOfValue } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./diagnostics.ts"
 import { entriesOf } from "./no-prototype.ts"
@@ -66,7 +66,7 @@ const asyncFunctions = (program: TsirProgram): readonly TsirFunction[] => progra
 function giverOf(program: TsirProgram, decls: DeclTable, owners: ReadonlySet<string>, others: (accepted: readonly SourceSpan[]) => readonly { readonly name: string; readonly span: SourceSpan }[]): string | undefined {
   const fns = asyncFunctions(program)
   const [open] = openReturns(program, decls, owners)
-  if (open !== undefined) return `\`${nameOf(open.fn.id)}\` (${open.fn.span.file}, line ${open.fn.span.line}) by its \`return\` in line ${open.value.span.line}`
+  if (open !== undefined) return `\`${idName(open.fn.id)}\` (${open.fn.span.file}, line ${open.fn.span.line}) by its \`return\` in line ${open.value.span.line}`
   const [other] = others(fns.map((fn) => fn.span))
   return other === undefined ? undefined : `${other.name} (${other.span.file}, line ${other.span.line}), of which nobody knows what it gives back since it is not in the accepted program`
 }
@@ -100,8 +100,8 @@ export function thenRefusals(
       if (key !== undefined) refuse(id, expr.span, `the dictionary can have the key \`then\`${key === "unknown" ? ", since its keys are not known here," : ""} with a value that can be a function`)
     })
   }
-  for (const { decl, span } of methods) refuse(decl, span, `the class \`${nameOf(ownerOf(decl))}\` has a method or an accessor \`then\`, and an accessor is refused whatever it gives`)
-  const classes = new Set([...owners].map((owner) => owner.replace(/^v:/, "t:")))
+  for (const { decl, span } of methods) refuse(decl, span, `the class \`${idName(ownerOf(decl))}\` has a method or an accessor \`then\`, and an accessor is refused whatever it gives`)
+  const classes = new Set([...owners].map((owner) => `t:${idModule(owner)}#${idName(owner)}`))
   const shows = (type: TsirType): boolean => showsThen(type, decls, classes)
   if (!typesOf(program).some(({ id }) => shows({ k: "ref", decl: id }))) return found
   const holds = typesHolding(decls, shows)
@@ -123,8 +123,6 @@ const ownerOf = (method: string): string => method.slice(0, -".then".length)
 const ownersOf = (methods: readonly Member[]): ReadonlySet<string> => new Set(methods.map(({ decl }) => ownerOf(decl)))
 
 const makesDictionary = (call: Extract<TsirExpr, { readonly k: "libCall" }>): boolean => formOfValue(call.form)?.makesPlainObject === true
-
-const nameOf = (id: string): string => id.slice(id.indexOf("#") + 1)
 
 /** The fields that `expr` gives to an object by their names. */
 function fieldsOf(expr: TsirExpr): readonly { readonly name: string; readonly value: TsirExpr }[] {
