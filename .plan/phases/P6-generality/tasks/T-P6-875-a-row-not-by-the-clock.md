@@ -14,6 +14,7 @@ touches:
   - "vitest.config.ts"
   - "tests/vitest-projects.test.ts"
   - "tests/blocking-rows.test.ts"
+  - "tests/blocking-rows-judge.test.ts"
   - "tests/support/**"
   - "packages/front/test/another-program.test.ts"
   - "packages/front/test/declared-twice.test.ts"
