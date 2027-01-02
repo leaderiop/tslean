@@ -716,6 +716,7 @@ export const SPAWNING_TESTS = [
   "tests/pipe-12-lean-scripts.test.ts",
   "tests/program-runs.test.ts",
   "tests/qadi-snapshot.test.ts",
+  "tests/realms-apart.test.ts",
   "tests/record-tsir.test.ts",
   "tests/run-command.test.ts",
   "tests/recorded-tsir-faults.test.ts",

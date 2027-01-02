@@ -157,6 +157,7 @@ export const TEST_LISTERS = new Map([
  */
 export const SOURCE_ROWS = new Map([
   ["tests/suite-record.test.ts", ["changes with the script that computes it"]],
+  ["tests/realms-apart.test.ts", ["no test makes realms in the thread"]],
   ["packages/drt/test/handed.test.ts", ["is that of Lean"]],
   ["packages/front/test/receiver-mutation.test.ts", ["is set by no production source"]],
   ["packages/front/test/adapter-effect.test.ts", ["is set by no production source"]],
