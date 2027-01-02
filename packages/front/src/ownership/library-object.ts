@@ -1,7 +1,7 @@
 import { resolveDecl, unaliased, walkExpr, walkStmts, type DeclId, type DeclTable, type TsirExpr, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinCallOf, isDateValueType, type BuiltinFacts, type BuiltinRef } from "@ts-lean/tsir/builtins"
 import type { LibraryApplications } from "../function-sources.ts"
-import { holdsMade, holdsType, lambdaReturns, madeByProgram } from "./made-by-program.ts"
+import { holdsMade, lambdaReturns, madeByProgram, typesHolding } from "./made-by-program.ts"
 import { LIBRARY_EFFECTS, LIBRARY_OBJECTS, type LocatedReliance } from "./realm.ts"
 
 /* A library object that the program did not make (T-P6-846, EL-COMP-007 §10). The model answers `m.get(k)`, `[...m]` and `d.getTime()` by the content of
@@ -38,7 +38,10 @@ export function libraryObjectReliances(program: TsirProgram, library: LibraryApp
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const isMade = madeByProgram(functions, constants, decls)
-  const ofDecl = (decl: DeclId, visit: (visitor: TsirVisitor) => void): LocatedReliance[] => reliancesOf(decl, visit, decls, library, (value) => isMade(decl, value))
+  const holders = (["Date", "Map", "Set"] as const).map((kind) => ({ kind, isIn: typesHolding(decls, (part) => libraryObject(part) === kind) }))
+  /** The kinds of library object in a value of `type`, at any depth. */
+  const kindsWithin = (type: TsirType): readonly LibraryObject[] => holders.flatMap(({ kind, isIn }) => (isIn(type) ? [kind] : []))
+  const ofDecl = (decl: DeclId, visit: (visitor: TsirVisitor) => void): LocatedReliance[] => reliancesOf(decl, visit, decls, library, (value) => isMade(decl, value), kindsWithin)
   return [
     // A condition of a specification asks none: a parameter of such a type is no name there (`TSL-E262`).
     ...functions.flatMap((fn) => ofDecl(fn.id, (visitor) => walkStmts(fn.body, visitor))),
@@ -46,19 +49,9 @@ export function libraryObjectReliances(program: TsirProgram, library: LibraryApp
   ]
 }
 
-function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls: DeclTable, library: LibraryApplications, isMade: (value: TsirExpr) => boolean): LocatedReliance[] {
+function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls: DeclTable, library: LibraryApplications, isMade: (value: TsirExpr) => boolean, kindsWithin: (type: TsirType) => readonly LibraryObject[]): LocatedReliance[] {
   const found: LocatedReliance[] = []
   const rely = (at: TsirExpr, assumed: string, what: string): void => void found.push({ decl, span: at.span, note: `${decl} relies on realm assumption 7 (${assumed}): ${what} (spec 007 §10)` })
-  /** The kinds of library object in a value of `type`, at any depth. */
-  const kindsWithin = (type: TsirType): readonly LibraryObject[] => {
-    const found = new Set<LibraryObject>()
-    holdsType(type, decls, (part) => {
-      const kind = libraryObject(part)
-      if (kind !== undefined) found.add(kind)
-      return false
-    })
-    return [...found].sort()
-  }
   /** Whether the program makes each library object that is in `value`. */
   const isMadeThroughout = (value: TsirExpr): boolean => {
     const own = unaliased(value.type, decls)

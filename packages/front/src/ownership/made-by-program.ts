@@ -1,4 +1,4 @@
-import { pushAll, stmtParts, typeTable, unaliased, walkExpr, walkStmts, type DeclId, type DeclTable, type LocalId, type TsirConst, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
+import { metAgain, pushAll, stmtParts, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type TsirConst, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape } from "../value-sources.ts"
 import { partsDeclared, partsWithin } from "../unknown-holders.ts"
@@ -76,27 +76,63 @@ export const holdsMade = (value: TsirExpr, each: (item: TsirExpr) => boolean): b
     return callback?.k === "lambda" && lambdaReturns(callback).every(each)
   })
 
-/** Whether `type` is one that `is` names, or a value of it can hold one. */
-export function holdsType(type: TsirType, decls: DeclTable, is: (part: TsirType) => boolean): boolean {
-  const met = new Set<string>()
-  const open = [type]
-  for (let at = open.pop(); at !== undefined; at = open.pop()) {
-    if (is(at)) return true
-    if (at.k !== "ref") pushAll(open, partsWithin(at))
-    else if (!met.has(at.decl)) {
-      met.add(at.decl)
-      pushAll(open, partsDeclared(typeTable(decls).decl(at.decl)))
+/**
+ * Answers whether a type is one that `is` names, or a value of it can hold one. Made once for a program and a question, and asked for each value: every declaration is read
+ * once for all questions, and its answer goes to each one that names it. That is the end of the whole walk, so the answer for a type that holds itself is no guess
+ * made on the way. A tuple, a function or a library type has no declaration, and one object can stand in it many times: 30 levels of `[T, T]` are 2^30 paths (T-P6-382).
+ */
+export function typesHolding(decls: ReadonlyMap<string, TsirTypeDecl>, is: (part: TsirType) => boolean): (type: TsirType) => boolean {
+  /** Whether one that `is` names stands in `types`, and else the declarations that they name. */
+  const read = (types: readonly TsirType[]): true | ReadonlySet<string> => {
+    const named = new Set<string>()
+    const met = new Set<object>()
+    const open = [...types]
+    for (let at = open.pop(); at !== undefined; at = open.pop()) {
+      if (metAgain(at, met)) continue
+      if (is(at)) return true
+      if (at.k === "ref") named.add(at.decl)
+      else pushAll(open, partsWithin(at))
     }
+    return named
   }
-  return false
+  const findHolders = (): ReadonlySet<string> => {
+    const holders = new Set<string>()
+    const usersOf = new Map<string, string[]>()
+    const open: string[] = []
+    for (const [id, decl] of decls) {
+      const found = read(partsDeclared(decl))
+      if (found === true) open.push(id)
+      else for (const name of found) {
+        const users = usersOf.get(name)
+        if (users === undefined) usersOf.set(name, [id])
+        else users.push(id)
+      }
+    }
+    for (let id = open.pop(); id !== undefined; id = open.pop()) {
+      if (holders.has(id)) continue
+      holders.add(id)
+      pushAll(open, usersOf.get(id) ?? [])
+    }
+    return holders
+  }
+  let holders: ReadonlySet<string> | undefined
+  const known = new WeakMap<TsirType, boolean>()
+  return (type) => {
+    const before = known.get(type)
+    if (before !== undefined) return before
+    const found = read([type])
+    const answer = found === true || [...found].some((id) => (holders ??= findHolders()).has(id))
+    known.set(type, answer)
+    return answer
+  }
 }
 
 export type MadeByProgram = (owner: DeclId, value: TsirExpr) => boolean
 
 /** Whether the program makes the value of an expression in the declaration `owner`. Every name, constant and function is looked at once, at the first question. */
-export function madeByProgram(functions: readonly TsirFunction[], constants: readonly TsirConst[], decls: DeclTable): MadeByProgram {
+export function madeByProgram(functions: readonly TsirFunction[], constants: readonly TsirConst[], decls: ReadonlyMap<string, TsirTypeDecl>): MadeByProgram {
   /** Whether a value of `type` holds one of a library, or is one. */
-  const holdsLibrary = (type: TsirType): boolean => holdsType(type, decls, (part) => part.k === "lib")
+  const holdsLibrary = typesHolding(decls, (part) => part.k === "lib")
   /** What has to be made by the program for `value` to be so, each by its key. Absent: it comes from outside. */
   const needs = (owner: string, value: TsirExpr): readonly string[] | undefined => all(identitySources(value, { acrossRetyping: true }).map((leaf) => needsOfLeaf(owner, leaf)))
   const needsOfLeaf = (owner: string, leaf: TsirExpr): readonly string[] | undefined => {
