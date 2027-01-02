@@ -531,26 +531,21 @@ int main(void) {
     expect(edge.none).toBe("asks how full a disk is")
   })
 
-  it.each<readonly [string, string, string?, string?]>([
-    ["moves a link over it", "rename(link, name);"],
-    ["exchanges it with a link", "renameat2(AT_FDCWD, link, AT_FDCWD, name, RENAME_EXCHANGE);"],
-    ["removes it and makes a link", "unlink(name); symlink(given, name);"],
-    ["exchanges its folder with a link", "renameat2(AT_FDCWD, to, AT_FDCWD, folder, RENAME_EXCHANGE);"],
-    ["puts another folder behind the number of the open one", "int other = open(given_folder, O_PATH); dup2(other, dir); close(other);", "dir = open(folder, O_PATH);", 'openat(dir, "x", O_RDONLY)'],
-    ["changes the current folder", "chdir(given_folder);", "chdir(folder);", 'open("x", O_RDONLY)'],
-  ])("what a program reads is in the list also when another thread, in the same moment, %s (T-P6-855)", (_, change, before = "", opens = "open(name, O_RDONLY)") => {
-    // One thread opens the empty file `own/<i>/x` until it reads something, once: then it was `given/<i>/x`.
-    const times = 1000
+  /** One thread looks at the empty file `own/<i>/x` until it sees something, and another one changes what is there, once: then it was `given/<i>/x`. */
+  const race = (times: number, change: string, before = "", opens = "open(name, O_RDONLY)") => {
     writeFileSync(path.join(dir, "swap.c"), `#define _GNU_SOURCE
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 static atomic_int turn = -1, done = -1;
 static int dir = -1;
+#define SEEN 1000000
+static int looks(int at, const char *path) { struct stat found; return fstatat(at, path, &found, 0) == 0 && found.st_size == 1 ? SEEN : -1; }
 static char *base;
 #define NAMES \\
   char folder[512], name[512], link[512], to[512], given[512], given_folder[512]; \\
@@ -582,8 +577,8 @@ int main(int count, char **words) {
     atomic_store(&turn, i);
     for (int through = 0; !through;) {
       int file = ${opens};
-      through = read(file, text, 1) == 1;
-      if (file >= 0) close(file);
+      through = file == SEEN || read(file, text, 1) == 1;
+      if (file >= 0 && file != SEEN) close(file);
     }
     while (atomic_load(&done) < i) continue;
     if (dir >= 0) close(dir);
@@ -597,11 +592,71 @@ int main(int count, char **words) {
       mkdirSync(path.join(dir, `given/${i}`), { recursive: true })
       writeFileSync(path.join(dir, `given/${i}/x`), "x")
     }
-    const { status, stdout, looks } = trace(`${path.join(dir, "swap")} ${dir}`)
+    const { status, stdout, looks, none } = trace(`${path.join(dir, "swap")} ${dir}`)
     expect({ status, stdout }).toEqual({ status: 0, stdout: "all\n" })
     const listed = new Set(looks)
-    expect(Array.from({ length: times }, (_, i) => path.join(dir, `given/${i}/x`)).filter((file) => !listed.has(file))).toEqual([])
+    return { none, missing: Array.from({ length: times }, (_, i) => path.join(dir, `given/${i}/x`)).filter((file) => !listed.has(file)) }
+  }
+
+  it.each<readonly [string, string]>([
+    ["moves a link over it", "rename(link, name);"],
+    ["exchanges it with a link", "renameat2(AT_FDCWD, link, AT_FDCWD, name, RENAME_EXCHANGE);"],
+    ["removes it and makes a link", "unlink(name); symlink(given, name);"],
+    ["exchanges its folder with a link", "renameat2(AT_FDCWD, to, AT_FDCWD, folder, RENAME_EXCHANGE);"],
+    ["removes it by way of a link to its folder", 'char by[512]; snprintf(by, 512, "%s/own/by%d", base, i); symlink(folder, by); strcat(by, "/x"); unlink(by); symlink(given, name);'],
+    ["moves its folder away from an open folder", 'char own[512], one[32], two[32]; snprintf(own, 512, "%s/own", base); snprintf(one, 32, "%d/", i); snprintf(two, 32, "to%d", i); int at = open(own, O_PATH); renameat2(at, two, at, one, RENAME_EXCHANGE); close(at);'],
+  ])("what a program reads is in the list also when another thread, in the same moment, %s (T-P6-855)", (_, change) => {
+    expect(race(1000, change).missing).toEqual([])
   })
+
+  describe.each([
+    ["an open", "open(path, O_RDONLY)", "openat(dir, path, O_RDONLY)"],
+    ["a look", "looks(AT_FDCWD, path)", "looks(dir, path)"],
+  ])("by whatever path %s comes to a file that another thread replaces in the same moment (T-P6-855)", (_, by, byFolder) => {
+    const at = (text: string) => `char path[600]; snprintf(path, 600, ${text});`
+    const IN_OWN = 'char own[512]; snprintf(own, 512, "%s/own", base); chdir(own);'
+    const OPEN_OWN = 'char own[512]; snprintf(own, 512, "%s/own", base); dir = open(own, O_PATH);'
+    const COVERED = "rename(link, name);"
+    const PROC = expect.stringContaining("looks at a file through /proc")
+    const check = (change: string, before: string, opens: string, none: unknown) => {
+      const found = race(300, change, before, opens)
+      // In the list, or without a key: never neither.
+      expect(found.none).toEqual(none)
+      if (found.none === null) expect(found.missing).toEqual([])
+    }
+
+    it.each([
+      ["with dots and two slashes", at('"%s/given/../own//./%d/x", base, i'), by, null],
+      ["of a link to the file", `${at('"%s/own/via%d", base, i')} symlink(name, path);`, by, null],
+      ["from the current folder", at('"%d/x", i') + IN_OWN, by, null],
+      ["from an open folder", at('"%d/x", i') + OPEN_OWN, byFolder, null],
+      ["by /proc/self/cwd", at('"/proc/self/cwd/%d/x", i') + IN_OWN, by, PROC],
+      ["by /proc/self/fd", OPEN_OWN + at('"/proc/self/fd/%d/%d/x", dir, i'), by, PROC],
+    ])("one %s", (_, before, opens, none) => {
+      check(COVERED, before, opens, none)
+      check("renameat2(AT_FDCWD, to, AT_FDCWD, folder, RENAME_EXCHANGE);", before, opens, none)
+    })
+
+    it("one from the folder of the file", () => {
+      check(COVERED, at('"x"') + "chdir(folder);", by, null)
+    })
+
+    // An open file says itself where it is. Of another look nobody can tell which of the two folders it began at.
+    const replaced = by.startsWith("open") ? null : expect.stringContaining("looks from a folder that another thread replaced in that moment")
+    it.each([
+      ["the current folder", "chdir(given_folder);", "chdir(folder);", by],
+      ["the open folder", "int other = open(given_folder, O_PATH); dup2(other, dir); close(other);", "dir = open(folder, O_PATH);", byFolder],
+    ])("one from a folder, when what is replaced is %s", (_, change, before, opens) => {
+      check(change, at('"x"') + before, opens, replaced)
+    })
+  })
+
+  /** The recorder, which also writes "interrupted" whenever it holds a thread: a row in which it should do that is empty when it never does. */
+  const sayingTracer = (...options: string[]): string => {
+    const by = path.join(dir, "says")
+    outputOf("cc", ["-O2", "-DSAY_INTERRUPTS", ...options, "-o", by, fileURLToPath(new URL("../scripts/lib/test-record-trace.c", import.meta.url))])
+    return by
+  }
 
   it("an open that waits for a thread is no reason to hold that thread when it moves a file: a pipe, and a file under a lease (T-P6-855)", () => {
     writeFileSync(path.join(dir, "held.c"), `#define _GNU_SOURCE
@@ -621,7 +676,7 @@ static void *opens(void *name) {
   return NULL;
 }
 static void moves(void) {
-  for (int i = 0; i < 50; i++) rename(i % 2 ? "b/moved.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/moved.txt");
+  for (int i = 0; i < 50; i++) rename(i % 2 ? "b/one.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/one.txt");
 }
 int main(void) {
   pthread_t other;
@@ -652,20 +707,74 @@ int main(void) {
 }
 `)
     outputOf("cc", ["-pthread", "-o", path.join(dir, "held"), path.join(dir, "held.c")])
-    const { status, stdout, log } = trace(path.join(dir, "held"))
-    expect({ status, stdout }).toEqual({ status: 0, stdout: "00 soon\n" })
+    const { status, stdout, stderr, log } = trace(path.join(dir, "held"), { by: sayingTracer() })
+    expect({ status, stdout, stderr }).toEqual({ status: 0, stdout: "00 soon\n", stderr: expect.stringContaining("interrupted") })
     expect(log).not.toContain("\0late\0")
+  })
+
+  it("who removes or moves a file waits for a thread that looked at a path with that name in it, and for no other one (T-P6-855)", () => {
+    const by = sayingTracer()
+    // One thread looks at `a/one.txt` and then computes, again and again. The other one makes a file and takes it away.
+    writeFileSync(path.join(dir, "beside.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+static atomic_int over, looked;
+static char one[4096];
+static void *looks(void *none) {
+  struct stat found;
+  while (!atomic_load(&over)) {
+    stat(one, &found);
+    atomic_fetch_add(&looked, 1);
+    for (volatile int i = 0; i < 300000; i++) continue;
+  }
+  return none;
+}
+int main(int count, char **words) {
+  pthread_t other;
+  if (realpath("a/one.txt", one) == NULL) return 1;
+  pthread_create(&other, NULL, looks, NULL);
+  for (int i = 0; i < 300; i++) {
+    for (int seen = atomic_load(&looked); atomic_load(&looked) == seen;) continue;
+    if (strcmp(words[1], "link") == 0) { link("b/three.txt", words[2]); unlink(words[2]); continue; }
+    if (strcmp(words[1], "from") == 0) { rename("b/three.txt", words[2]), rename(words[2], "b/three.txt"); continue; }
+    if (strcmp(words[1], "folder") == 0) { mkdir(words[2], 0700), rmdir(words[2]); continue; }
+    if (strcmp(words[1], "away") == 0) { mkdir(words[2], 0700), rename(words[2], "b/gone"), rmdir("b/gone"); continue; }
+  }
+  atomic_store(&over, 1);
+  pthread_join(other, NULL);
+}
+`)
+    outputOf("cc", ["-w", "-O1", "-pthread", "-o", path.join(dir, "beside"), path.join(dir, "beside.c")])
+    const waits = (way: string, name: string): boolean => {
+      const { status, stderr } = trace(`${path.join(dir, "beside")} ${way} ${name}`, { by })
+      expect({ status, other: stderr.replaceAll("interrupted\n", "") }).toEqual({ status: 0, other: "" })
+      return stderr !== ""
+    }
+    // The name is a part of the path, whole: the file or a folder on the way.
+    expect(["b/one.txt", "b/a"].map((name) => ["link", "from", "folder", "away"].map((way) => waits(way, name)))).toEqual(Array(2).fill(Array(4).fill(true)))
+    expect(["b/a//", "b/one//"].map((name) => waits("folder", name))).toEqual([true, false])
+    expect(["b/one", "b/one.txt2", "b/e.txt"].map((name) => ["link", "from", "folder", "away"].map((way) => waits(way, name)))).toEqual(Array(3).fill(Array(4).fill(false)))
+    // Some folders take these for one name. And a path that ends with no name can mean any.
+    expect(["b/ONE.txt", "b/A", "b/\u00e9"].map((name) => waits("folder", name))).toEqual([true, true, true])
+    expect(waits("folder", "b/.")).toBe(true)
   })
 
   it("no call of another thread ends early because a file was moved (T-P6-855)", () => {
     writeFileSync(path.join(dir, "waits.c"), `#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/epoll.h>
 #include <sys/stat.h>
 static atomic_int over;
 static void *move(void *none) {
-  for (int i = 0; i < 3000; i++) rename(i % 2 ? "b/moved.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/moved.txt");
+  for (int i = 0; i < 3000; i++) rename(i % 2 ? "b/one.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/one.txt");
   atomic_store(&over, 1);
   return none;
 }
@@ -674,9 +783,11 @@ int main(void) {
   struct stat found;
   pthread_t other;
   int set = epoll_create1(0), early = 0, asked = 0;
+  char one[4096];
+  if (realpath("a/one.txt", one) == NULL) return 1;
   pthread_create(&other, NULL, move, NULL);
   for (; !atomic_load(&over); asked++) {
-    stat("a/one.txt", &found);
+    stat(one, &found);
     if (epoll_wait(set, &event, 1, 1) < 0) early++;
   }
   pthread_join(other, NULL);
@@ -684,12 +795,11 @@ int main(void) {
 }
 `)
     outputOf("cc", ["-pthread", "-o", path.join(dir, "waits"), path.join(dir, "waits.c")])
-    expect(trace(path.join(dir, "waits"))).toMatchObject({ status: 0, stdout: "asked, ended early: 0\n" })
+    expect(trace(path.join(dir, "waits"), { by: sayingTracer() })).toMatchObject({ status: 0, stdout: "asked, ended early: 0\n", stderr: expect.stringContaining("interrupted") })
   })
 
   it("a signal that comes while a waiting thread is held ends its wait, and nothing else does, as it is without the recorder (T-P6-855)", () => {
     // The signal is blocked outside of `epoll_pwait`, so it cannot be missed. This recorder holds the thread for 2 ms, or the signal would seldom come just then.
-    outputOf("cc", ["-O2", "-DHOLD_US=2000", "-o", path.join(dir, "slow"), fileURLToPath(new URL("../scripts/lib/test-record-trace.c", import.meta.url))])
     writeFileSync(path.join(dir, "signal.c"), `#define _GNU_SOURCE
 #include <pthread.h>
 #include <signal.h>
@@ -703,7 +813,7 @@ static atomic_int over, turn, came;
 static pthread_t first;
 static void comes(int number) { (void)number, atomic_store(&came, 1); }
 static void *moves(void *none) {
-  for (int i = 0; !atomic_load(&over); i++) rename(i % 2 ? "b/moved.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/moved.txt");
+  for (int i = 0; !atomic_load(&over); i++) rename(i % 2 ? "b/one.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/one.txt");
   return none;
 }
 static void *sends(void *none) {
@@ -747,7 +857,7 @@ int main(void) {
 }
 `)
     outputOf("cc", ["-w", "-pthread", "-o", path.join(dir, "signal"), path.join(dir, "signal.c")])
-    expect(trace(path.join(dir, "signal"), { by: path.join(dir, "slow") })).toMatchObject({ status: 0, stdout: "missed: 0, ended early: 0\n" })
+    expect(trace(path.join(dir, "signal"), { by: sayingTracer("-DHOLD_US=2000") })).toMatchObject({ status: 0, stdout: "missed: 0, ended early: 0\n", stderr: expect.stringContaining("interrupted") })
   })
 
   it("a call that is newer than the table is not there", () => {

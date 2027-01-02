@@ -466,7 +466,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [], isOu
     // The state of a path says neither how full its disk is, nor what a path means after a mount.
     if (operation === "f" && !MACHINE.test(file) && !SELINUX.includes(file)) reasons.add("asks how full a disk is")
     if (operation === "v") {
-      const why = { lost: "looks behind mounts at a file whose place here is not known", format: "starts a file by a program that the kernel does not name", late: "has a call that did not end, so a file was moved under it" }
+      const why = { lost: "looks behind mounts at a file whose place here is not known", format: "starts a file by a program that the kernel does not name", late: "has a call that did not end, so a file was moved under it", start: "looks from a folder that another thread replaced in that moment" }
       reasons.add(`${why[second] ?? "changes its view of the files"} (${file})`)
       continue
     }
@@ -1008,7 +1008,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     const { left: found, status, stopped, late, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, limitMs, mark, env: { ...runEnvironment(env), ...(mark === null ? {} : { [RUN_MARK]: mark }), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
     ended()
     // The tracer of a run that was stopped has ended with it, and has no list.
-    const { left, settledMs } = tracer === null || stopped ? { left: found } : readLeft(`${log}.left`)
+    const { left, settledMs, waited } = tracer === null || stopped ? { left: found } : readLeft(`${log}.left`)
     const spent = late ? `${file} was ended after ${Math.round(limitMs / 60_000)} min: no good run of it takes that long` : left.length > 0 ? `${file} ${describeLeft(left)}` : null
     let counts = null
     let retried = 0
@@ -1017,7 +1017,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null && spent === null, ended: status, spent, settledMs, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output: spent === null ? output : `${output}\n${spent}` }
+    return { green: status === 0 && counts !== null && spent === null, ended: status, spent, settledMs, waited, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output: spent === null ? output : `${output}\n${spent}` }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }
@@ -1178,7 +1178,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     old === null ? null : `${STALE_BUILD} (${old})`,
   ].filter((reason) => reason !== null)
-  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, settledMs: run.settledMs, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }) }
+  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, settledMs: run.settledMs, waited: run.waited, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }) }
   const harmed = harm() // the last question: every run is over
   return { ...record, key: record.none === null ? key : null, ...(harmed === null ? {} : { harmed }) }
 }

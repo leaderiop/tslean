@@ -141,10 +141,12 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
 describe("the words", () => {
   it("the list of the tracer is read whole or not at all; a long command and a long list are cut", () => {
     const file = path.join(dir, "x.left")
-    writeFileSync(file, "12 3 sleep 60\nsettled 5021\n")
-    expect(readLeft(file)).toEqual({ left: [{ pid: 12, age: 3, command: "sleep 60" }], settledMs: 5021 })
-    writeFileSync(file, "12 3 sleep 60\n")
-    expect(() => readLeft(file)).toThrow("has no end")
+    writeFileSync(file, "12 3 sleep 60\nwaited 3 1500 900\nsettled 5021\n")
+    expect(readLeft(file)).toEqual({ left: [{ pid: 12, age: 3, command: "sleep 60" }], settledMs: 5021, waited: { times: 3, ms: 1.5, longestMs: 0.9 } })
+    for (const text of ["12 3 sleep 60\n", "12 3 sleep 60\nsettled 5021\n", "12 3 sleep 60\nwaited 3 1500 900\n"]) {
+      writeFileSync(file, text)
+      expect(() => readLeft(file), text).toThrow("has no end")
+    }
     const text = describeLeft(Array.from({ length: 12 }, (_, pid) => ({ pid, age: 1, command: "x".repeat(400) })))
     expect(text).toContain("LEFT ALIVE 12 processes")
     expect(text).toContain("and 2 more")

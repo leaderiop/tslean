@@ -10,12 +10,13 @@ import { setTimeout } from "node:timers/promises"
 /** What the processes of a good run have to end after the tests: the helpers of T-P6-391 look for the end of theirs. */
 export const LEFT_GRACE_MS = 5000
 
-/** The list of the tracer: `{ left: [{ pid, age, command }], settledMs }`. */
+/** The list of the tracer: `{ left: [{ pid, age, command }], settledMs, waited }`. `waited`: how often a removal or a move was held for a look of another thread, and how long in all and at most (T-P6-855). */
 export function readLeft(file) {
   const lines = readFileSync(file, "utf8").trimEnd().split("\n")
   const settled = /^settled (\d+)$/.exec(lines.pop() ?? "")
-  if (settled === null) throw new Error(`${file} has no end: the tracer was ended`)
-  return { left: lines.map((line) => /^(\d+) (-?\d+) (.*)$/.exec(line)).filter(Boolean).map(([, pid, age, command]) => ({ pid: Number(pid), age: Number(age), command })), settledMs: Number(settled[1]) }
+  const waited = /^waited (\d+) (\d+) (\d+)$/.exec(lines.pop() ?? "")
+  if (settled === null || waited === null) throw new Error(`${file} has no end: the tracer was ended`)
+  return { left: lines.map((line) => /^(\d+) (-?\d+) (.*)$/.exec(line)).filter(Boolean).map(([, pid, age, command]) => ({ pid: Number(pid), age: Number(age), command })), settledMs: Number(settled[1]), waited: { times: Number(waited[1]), ms: Number(waited[2]) / 1000, longestMs: Number(waited[3]) / 1000 } }
 }
 
 export const MARK = "TSL_RUN_MARK"

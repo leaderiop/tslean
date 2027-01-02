@@ -198,10 +198,14 @@ struct thread {
   int changes, interrupted;
   /* The path of the call is whole in its text, so that no open folder has a part in it. */
   int whole;
+  /* It is the only thread of its program. */
+  int alone;
   /* Its last call looked in vain for `ONLINE`. */
   int counting;
   /* The folder that is the root of the path (`openat2` with RESOLVE_IN_ROOT), in the view of the thread; mostly empty. */
   char top[PATH_MAX];
+  /* Where the path of a look starts, when another thread can make that another folder during the call; else empty. */
+  char from[PATH_MAX];
   char path[PATH_MAX + 64], second[PATH_MAX + 64];
   struct thread *next;
 };
@@ -1033,8 +1037,6 @@ static void enter_here(pid_t tid, struct thread *t, const uint64_t *args) {
     if (foreign("self", name)) lost(tid, name);
   }
   absolute(tid, args, t->call->dir, t->call->path, t->path, sizeof t->path);
-  char first = 0;
-  t->whole = t->call->path >= 0 && copy(tid, args[t->call->path], &first, 1) == 1 && first == '/';
   char file[2 * PATH_MAX];
   seen_as(tid, "", t->path, file, sizeof file);
   /* Another process can have it from behind its own mounts. An open is looked at when it is done. */
@@ -1069,6 +1071,12 @@ static int joins_no_mounts(const struct call *call, const uint64_t *args) {
   return call->number == SYS_setns && kinds != 0 && (kinds & ~(uint32_t)(CLONE_NEWUSER | CLONE_NEWPID)) == 0;
 }
 
+/* The folder that the first path of a call starts from, when that is not whole. */
+static void starts_from(pid_t tid, const struct call *call, int folder, char *to, size_t size) {
+  if (call->dir < 0 || folder == AT_FDCWD) link_target(to, size, "/proc/%d/cwd", tid, 0);
+  else link_target(to, size, "/proc/%d/fd/%d", tid, folder);
+}
+
 static void enter(pid_t tid, const struct user_regs_struct *regs) {
   struct thread *t = thread_of(tid);
   t->call = NULL;
@@ -1100,7 +1108,18 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
     return;
   }
   t->ready = t->format = t->left = t->writes = 0;
-  t->top[0] = 0;
+  t->top[0] = t->from[0] = 0;
+  char first = 0;
+  if (t->call->path >= 0 && copy(tid, args[t->call->path], &first, 1) != 1) first = 0;
+  t->whole = first == '/';
+  if (!t->whole) {
+    /* A folder has a link for each folder in it, and here that is one for each thread. */
+    char tasks[64];
+    struct stat found;
+    snprintf(tasks, sizeof tasks, "/proc/%d/task", tid);
+    t->alone = stat(tasks, &found) == 0 && found.st_nlink == 3;
+    if (first != 0 && !t->alone && strchr("Osif", t->call->kind) != NULL && t->call->number != SYS_chdir) starts_from(tid, t->call, t->call->dir < 0 ? 0 : (int)args[t->call->dir], t->from, sizeof t->from);
+  }
   struct open_how how = {0};
   if (t->call->number == SYS_openat2) {
     struct iovec local = {&how, sizeof how}, remote = {(void *)args[2], sizeof how};
@@ -1223,6 +1242,13 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
   long result = (long)regs->rax;
   int error = result < 0 ? (int)-result : 0;
   char kind = t->call->kind;
+  /* Another thread gave the program another current folder, or another one the number of the open one: which of them the call saw nobody knows. A file that was opened says it itself. */
+  if (t->from[0] != 0 && !(kind == 'O' && error == 0)) {
+    char from[PATH_MAX];
+    const uint64_t args[6] = {regs->rdi, regs->rsi, regs->rdx, regs->r10, regs->r8, regs->r9};
+    starts_from(tid, t->call, t->call->dir < 0 ? 0 : (int)args[t->call->dir], from, sizeof from);
+    if (strcmp(from, t->from) != 0) put('v', 0, t->path[0] == 0 ? "?" : t->path, "start");
+  }
   if (t->elsewhere) {
     leave_there(tid, t, regs, error);
     return;
@@ -1292,10 +1318,11 @@ enum answer {
 /*
  * Only a look at something, or an open to read, of a program that sees what this process sees. What is not there, a link, a file that may not be read, and every call
  * that makes, writes, lists or removes something is unsure. So is an open that can wait for another program, of a pipe or a terminal, and one whose path begins at an open folder:
- * another thread can change that folder, or its number, by calls that do not stop here, and only the open file says then where it is.
+ * another thread can change that folder, or its number, by calls that do not stop here, and only the open file says then where it is. Another look from such a folder, or from the current
+ * one, is sure only in a program with one thread; in the others `leave` sees whether the folder is still the same. One that was changed and changed back in one call is not seen.
  *
  * Between this look and the call the path can change. No program of the run does that: one that takes something away or puts something in place waits until every
- * call with a sure answer is over (`let_them_finish`), and until it is done itself no answer is sure (`changing`). A new name is no change of an old one: what was not there is unsure.
+ * call with a sure answer that it can make wrong is over (`let_them_finish`), and until it is done itself no answer is sure (`changing`). A new name is no change of an old one: what was not there is unsure.
  * A program that is not of the run can, and is not held: then the record names the path, and not what was there for that moment. That is no worse than two stops, because such a move
  * leaves its time on what was moved, a file or a folder, and the run has no key (`changedDuring` in test-record.mjs); but for a folder that was moved away and back and then got a new name in it.
  * Another thread can also write another path into the text of the call after this look. Then the list has the first path alone; no program is known here that does that.
@@ -1317,7 +1344,7 @@ static enum answer answer_of(const struct thread *t, const uint64_t *args) {
   if (t->path[0] == 0) return opens ? UNSURE : NAMELESS;
   /* O_LARGEFILE is 0 in the headers of a system of 64 bits, and a static program can give it. */
   if (flags & ~(uint64_t)(O_CLOEXEC | O_NONBLOCK | O_DIRECTORY | O_NOCTTY | O_NOFOLLOW | O_PATH | 0100000)) return UNSURE;
-  if (opens && !t->whole) return UNSURE;
+  if (!t->whole && (opens || !t->alone)) return UNSURE;
   if (opens) mode = flags & O_PATH ? F_OK : R_OK;
   if (!is_plain(t->path) || strncmp(t->path, "/proc/", 6) == 0 || strncmp(t->path, "/dev/", 5) == 0 || strncmp(t->path, "/sys/", 5) == 0) return UNSURE;
   struct open_how how = {.flags = O_PATH | O_CLOEXEC | O_NOFOLLOW, .resolve = RESOLVE_NO_SYMLINKS};
@@ -1344,9 +1371,45 @@ static int takes_away(const struct thread *t) { return t->call != NULL && strchr
 
 /* ---- the way a program is stopped: ptrace ---- */
 
-/* The threads that run on after a sure answer and have not stopped since, so that the call may still be under way. */
-static pid_t *under_way;
+/*
+ * The threads that run on after a sure answer and have not stopped since, so that the call may still be under way. Its path is the `path` of the thread until then. `names`
+ * has a bit for each part of it, so that most threads need no look at the path itself.
+ */
+struct under_way {
+  pid_t tid;
+  uint64_t names;
+};
+static struct under_way *under_way;
 static size_t many_under_way, room_under_way;
+
+/* Some folders take two names for one that differ in capital letters alone, or in how a letter with an accent is written. So both are one name here, and one with such a letter is any name. */
+static int is_any(const char *name, size_t length) {
+  for (size_t i = 0; i < length; i++)
+    if (name[i] & 0x80) return 1;
+  return 0;
+}
+static uint64_t bit_of(const char *name, size_t length) {
+  uint32_t hash = 2166136261u;
+  for (size_t i = 0; i < length; i++) hash = (hash ^ (unsigned char)(name[i] >= 'A' && name[i] <= 'Z' ? name[i] + 32 : name[i])) * 16777619u;
+  return (uint64_t)1 << (hash >> 26);
+}
+static uint64_t names_in(const char *path) {
+  uint64_t names = 0;
+  while (*(path += strspn(path, "/")) != 0) {
+    size_t length = strcspn(path, "/");
+    names |= is_any(path, length) ? ~(uint64_t)0 : bit_of(path, length);
+    path += length;
+  }
+  return names;
+}
+static int has_part(const char *path, const char *name, size_t length) {
+  while (*(path += strspn(path, "/")) != 0) {
+    size_t part = strcspn(path, "/");
+    if (is_any(path, part) || (part == length && strncasecmp(path, name, length) == 0)) return 1;
+    path += part;
+  }
+  return 0;
+}
 
 static void runs_on(pid_t tid) {
   if (many_under_way == room_under_way) {
@@ -1354,11 +1417,11 @@ static void runs_on(pid_t tid) {
     under_way = realloc(under_way, room_under_way * sizeof *under_way);
     if (under_way == NULL) die("realloc");
   }
-  under_way[many_under_way++] = tid;
+  under_way[many_under_way++] = (struct under_way){tid, names_in(thread_of(tid)->path)};
 }
 static void has_stopped(pid_t tid) {
   for (size_t i = 0; i < many_under_way; i++)
-    if (under_way[i] == tid) {
+    if (under_way[i].tid == tid) {
       under_way[i] = under_way[--many_under_way];
       return;
     }
@@ -1383,21 +1446,77 @@ static int is_past(pid_t tid) {
   return number != SYS_stat && number != SYS_lstat && number != SYS_newfstatat && number != SYS_statx && number != SYS_access && number != SYS_faccessat && number != SYS_open && number != SYS_openat;
 }
 
+/* The names that a call takes away, moves or covers. */
+struct taken {
+  int many; /* -1: nobody knows them */
+  size_t length[2];
+  char name[2][PATH_MAX];
+};
 /*
- * Waits until no call with a sure answer is under way, so that the next one may change what is at their paths. An interrupted thread stops when it comes back from the
- * kernel, so after its call; one that has stopped by itself says that first. It stays stopped until the loop of `main` comes to it. One that sleeps in another call is left
- * alone: an interrupt can end that call. A call that waits and can be interrupted is made again by the kernel, and stops here again as a new one.
+ * The last name of each path that the call gives, as the program wrote it. Only a `rename` takes its second path away too; a link leaves that as it is. A call that changes the view
+ * can take away anything, and so can a path that ends with no name.
+ */
+static void names_taken(pid_t tid, const struct call *call, const uint64_t *args, struct taken *taken) {
+  int renames = call->number == SYS_rename || call->number == SYS_renameat || call->number == SYS_renameat2;
+  taken->many = -1;
+  if (call->kind == 'v') return;
+  for (int i = 0; i <= renames; i++) {
+    static char text[PATH_MAX + 1];
+    ssize_t got = copy(tid, args[i ? call->path2 : call->path], text, PATH_MAX);
+    if (got <= 0 || text[got - 1] != 0) return;
+    size_t end = strlen(text), start;
+    while (end > 0 && text[end - 1] == '/') end--;
+    for (start = end; start > 0 && text[start - 1] != '/';) start--;
+    taken->length[i] = end - start;
+    memcpy(taken->name[i], text + start, end - start);
+    if (is_any(text + start, end - start)) return;
+    if (end == start || (text[start] == '.' && (end - start == 1 || (end - start == 2 && text[start + 1] == '.')))) return;
+  }
+  taken->many = renames + 1;
+}
+static int can_go_wrong(const struct under_way *one, const struct taken *taken) {
+  if (taken->many < 0) return 1;
+  const char *path = thread_of(one->tid)->path;
+  for (int i = 0; i < taken->many; i++)
+    if (path[0] == 0 || ((one->names & bit_of(taken->name[i], taken->length[i])) != 0 && has_part(path, taken->name[i], taken->length[i]))) return 1;
+  return 0;
+}
+
+/*
+ * Waits until no call is under way whose sure answer the call of `taken` can make wrong, so that it may change what is at their paths. Those are the calls with one of its names in their
+ * path: who removes or moves `<folder>/<name>` changes what is at paths that go through this name, and at no other. That is so by whatever way the folder is reached, by a link, an open folder
+ * or another mount, so nobody has to find it here. A look by another name of the same file, a hard link, stays right. The others need no wait, and that matters: a thread that computes
+ * stops when it gets a processor, and on a busy machine that takes long.
+ *
+ * An interrupted thread stops when it comes back from the kernel, so after its call; one that has stopped by itself says that first. It stays stopped until the loop of `main` comes to it.
+ * One that sleeps in another call is left alone: an interrupt can end that call. A call that waits and can be interrupted is made again by the kernel, and stops here again as a new one.
  *
  * So only a call that hangs in the kernel can hold this up, as on a disk that does not answer. After FINISH_MS the run goes on, and has no key.
  */
 #define FINISH_MS 10000
-static void let_them_finish(void) {
-  while (many_under_way > 0) {
-    pid_t tid = under_way[--many_under_way], got;
+/* How often a call was held for that, and how long in all and at most, in microseconds: for the record. */
+static long waited, waited_us, waited_longest_us;
+static long now_us(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+static void let_them_finish(const struct taken *taken) {
+  long begin = 0;
+  for (size_t i = many_under_way; i-- > 0;) {
+    if (!can_go_wrong(&under_way[i], taken)) continue;
+    if (begin == 0) begin = now_us();
+    pid_t tid = under_way[i].tid, got;
+    under_way[i] = under_way[--many_under_way];
     int status, asked = 0;
     long since = now_ms();
     while ((got = waitpid(tid, &status, __WALL | WNOHANG)) == 0 && !is_past(tid)) {
-      if (!asked && ptrace(PTRACE_INTERRUPT, tid, 0, 0) == 0) thread_of(tid)->interrupted = 1;
+      if (!asked && ptrace(PTRACE_INTERRUPT, tid, 0, 0) == 0) {
+        thread_of(tid)->interrupted = 1;
+#ifdef SAY_INTERRUPTS
+        fputs("interrupted\n", stderr); /* for the row of the tests that counts them */
+#endif
+      }
       if (asked++) usleep(20);
       if (asked % 1000 == 0 && now_ms() - since > FINISH_MS) {
         put('v', 0, "/", "late");
@@ -1412,6 +1531,11 @@ static void let_them_finish(void) {
     }
     stops[many_stops++] = (struct stop){got, status};
   }
+  if (begin == 0) return;
+  long took = now_us() - begin;
+  waited++;
+  waited_us += took;
+  if (took > waited_longest_us) waited_longest_us = took;
 }
 
 /*
@@ -1562,7 +1686,9 @@ int main(int argc, char **argv) {
         if (known == SURE) answer(t);
         if (known != UNSURE) t->call = NULL;
         if (takes_away(t)) {
-          let_them_finish();
+          static struct taken taken;
+          names_taken(tid, t->call, (const uint64_t[6]){regs.rdi, regs.rsi, regs.rdx, regs.r10, regs.r8, regs.r9}, &taken);
+          let_them_finish(&taken);
           set_changes(t, 1);
         }
       }
@@ -1592,6 +1718,7 @@ int main(int argc, char **argv) {
   }
   if (ferror(out) || fclose(out) != 0) die(argv[1]);
   if (left != NULL) {
+    fprintf(left, "waited %ld %ld %ld\n", waited, waited_us, waited_longest_us);
     fprintf(left, "settled %ld\n", ended == 0 ? 0 : now_ms() - ended);
     if (ferror(left) || fclose(left) != 0) die("the list of what was left");
   }
