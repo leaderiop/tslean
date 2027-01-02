@@ -11,7 +11,15 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/test/script-files.test.ts"
   - "packages/front/test/shown-target.test.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/realms-apart.test.ts"
+  - "tests/support/realms.mjs"
+  - "tests/support/realms.d.mts"
+  - "tests/support/realms-thread.mjs"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
