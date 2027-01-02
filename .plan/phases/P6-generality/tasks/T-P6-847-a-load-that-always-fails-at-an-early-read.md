@@ -161,3 +161,19 @@ This fails in one file. The front end accepts all four, the translator refuses `
 - **The reader of words:** the same words as before in 25,299 installed files, 34,156,171 words, and in 737,391 random texts without `#`.
 - **Derived files:** made anew on 07528d2d5, nothing changed.
 - **Mutants:** 41 on the final source; they run, and the result follows in an entry of its own.
+
+### 2027-01-02T07:40Z · obj-O5 · the mutants
+- **Mutants on the final source (2500452e6, the same source files as the landing head):** 41, of which 28 were killed: 23 in `cycle-outside`, `node-file` and `held-early`, and 5 in the files that have their rows, `code-out-of-a-package` (4) and `effect-release` (1). 13 survive.
+- **A real gap, closed by T-P6-862:** `a file is a folder` in `node-file.ts`. For `require("p")` Node takes a file `node_modules/p`, `p.js`, `p.json` or `p.node` too, and ours passes over each place that is no folder. That code is of T-P6-546 and on main already.
+- **Five had no row, and the code is right.** T-P6-862 brings the rows, and each was seen to fail with its mutant:
+  - `RUNNING: vm`, `RUNNING: repl`, `RUNNING: node:repl`: only `node:vm` had a row.
+  - `below: of the whole text`: every row on a line break had one line. The mutant refuses more and accepts nothing more.
+  - `nextWord: two steps`: no row had a text right behind the `#`. Such a file is no JavaScript.
+- **Five give the same answers:**
+  - `between: once`, `between: a comment of one line only`, `between: line comment is none`: what the expression leaves over, the scanner passes itself, and reports the line break too. They cost time only.
+  - `package: not kept`: a memory. Without it a further extraction takes 11 % more.
+  - `package: none at the top`: only another key for "no package", the same one for all files that have none.
+- **Two stand on the safe side:**
+  - `copies: not the real path`: the files that Node names are real paths already. Left are sources behind a link, and the program has their real path too. So the mutant can only name one copy of Effect more.
+  - `unknown sign has the text before`: it can only add a load, and only in a file that Node refuses to read.
+- **From place 1's gate:** `lower-panic-fixtures` green, 372 rows in 837 s by the clock.
