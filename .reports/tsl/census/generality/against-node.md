@@ -20,8 +20,8 @@ The cases of the functions that are *equal*, in each zone that was run:
 |---|---|---:|---:|---:|---:|---:|
 | std-semver@f834d02 | UTC | 8 | 8474 | 6952 | 1103 | 419 |
 | tempo@e80e7f2 | UTC | 48 | 50259 | 14614 | 15503 | 20142 |
-| tempo@e80e7f2 | Europe/Paris | 48 | 50262 | 14500 | 15497 | 20265 |
-| tempo@e80e7f2 | Asia/Kolkata | 48 | 50262 | 14495 | 15497 | 20270 |
+| tempo@e80e7f2 | Europe/Paris | 48 | 50262 | 14506 | 15497 | 20259 |
+| tempo@e80e7f2 | Asia/Kolkata | 48 | 50262 | 14501 | 15497 | 20264 |
 | zod@ca42965 | UTC | 5 | 5021 | 4861 | 0 | 160 |
 
 Node and the model run in the same zone, which is one of those named: what is said here holds for them and for no other zone. A library that reads no local time was run in UTC only, since its zone cannot matter. What a program asks of the locale (`localeCompare`, `Intl`) has no model, so such a case is outside it and never among the equal ones.
@@ -80,7 +80,7 @@ Compared on the fewest values: `src/diffWeeks.ts#diffWeeks` (58 of 1010), `src/d
 | `src/dayEnd.ts#dayEnd` | equal | 1001 | 300 | 146 | 1 of 1; 1 equal to another case | 317 | 0 | clock-read: 384 | 300 of 1001 | 112 | 300 of 1001 | 111 |
 | `src/dayOfYear.ts#dayOfYear` | equal | 1009 | 325 | 115 | 9 of 9; 1 equal to another case | 333 | 0 | clock-read: 351 | 325 of 1009 | 93 | 325 of 1009 | 100 |
 | `src/dayStart.ts#dayStart` | equal | 1001 | 342 | 176 | 1 of 1; 1 equal to another case | 312 | 0 | clock-read: 347 | 342 of 1001 | 115 | 342 of 1001 | 116 |
-| `src/diffDays.ts#diffDays` | equal | 1015 | 62 | 8 | 5 of 15 | 450 | 0 | clock-read: 456; fail:nonIntegral: 47 | 57 of 1015 | 6 | 57 of 1015 | 6 |
+| `src/diffDays.ts#diffDays` | equal | 1015 | 62 | 8 | 5 of 15 | 450 | 0 | clock-read: 456; fail:nonIntegral: 47 | 60 of 1015 | 6 | 60 of 1015 | 6 |
 | `src/diffHours.ts#diffHours` | equal | 1007 | 65 | 2 | 1 of 7; 1 equal to another case | 432 | 0 | clock-read: 469; fail:nonIntegral: 40; fail:unsafeNumber: 1 | 54 of 1008 | 2 | 54 of 1008 | 2 |
 | `src/diffMilliseconds.ts#diffMilliseconds` | equal | 1019 | 142 | 35 | 17 of 19 | 405 | 0 | clock-read: 472 | 114 of 1019 | 32 | 114 of 1019 | 32 |
 | `src/diffMinutes.ts#diffMinutes` | equal | 1009 | 64 | 5 | 5 of 9 | 435 | 0 | clock-read: 456; fail:nonIntegral: 54 | 56 of 1009 | 8 | 56 of 1009 | 8 |
@@ -88,7 +88,7 @@ Compared on the fewest values: `src/diffWeeks.ts#diffWeeks` (58 of 1010), `src/d
 | `src/diffMonths.ts#timeOfDay` | equal | 1199 | 1199 | 561 | 199 of 199; 1 equal to another case; 39 left out: not looked at, after the first 200 different or 10,000 calls | 0 | 0 | 0 | 1199 of 1199 | 454 | 1199 of 1199 | 456 |
 | `src/diffRound.ts#diffRound` | equal | 1034 | 742 | 147 | 7 of 34; 6 equal to another case | 0 | 0 | fail:nonIntegral: 292 | 742 of 1034 | 147 | 742 of 1034 | 147 |
 | `src/diffSeconds.ts#diffSeconds` | equal | 1007 | 70 | 5 | 5 of 7 | 410 | 0 | clock-read: 475; fail:nonIntegral: 52 | 71 of 1007 | 4 | 71 of 1007 | 4 |
-| `src/diffWeeks.ts#diffWeeks` | equal | 1010 | 58 | 4 | 2 of 10 | 418 | 0 | clock-read: 491; fail:nonIntegral: 43 | 57 of 1010 | 4 | 57 of 1010 | 4 |
+| `src/diffWeeks.ts#diffWeeks` | equal | 1010 | 58 | 4 | 2 of 10 | 418 | 0 | clock-read: 491; fail:nonIntegral: 43 | 60 of 1010 | 4 | 60 of 1010 | 4 |
 | `src/diffYears.ts#diffYears` | equal | 1200 | 143 | 9 | 51 of 200; 2802 left out: not looked at, after the first 200 different or 10,000 calls | 435 | 0 | clock-read: 451; fail:nonIntegral: 171 | 148 of 1200 | 10 | 146 of 1200 | 8 |
 | `src/fourDigitYear.ts#fourDigitYear` | outside | 1003 | 0 | 0 | 0 of 3 | 0 | 0 | clock-read: 1003 | 0 of 1003 | 0 | 0 of 1003 | 0 |
 | `src/hourEnd.ts#hourEnd` | equal | 1004 | 343 | 218 | 4 of 4; 1 equal to another case | 310 | 0 | clock-read: 351 | 343 of 1004 | 171 | 343 of 1004 | 162 |

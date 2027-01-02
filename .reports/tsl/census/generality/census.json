@@ -1540,22 +1540,22 @@
             "inZones": {
               "Europe/Paris": {
                 "cases": 1015,
-                "returned": 57,
+                "returned": 60,
                 "threw": 445,
                 "outside": {
                   "clock-read": 445,
-                  "fail:nonIntegral": 68
+                  "fail:nonIntegral": 65
                 },
                 "differing": 0,
                 "answers": 6
               },
               "Asia/Kolkata": {
                 "cases": 1015,
-                "returned": 57,
+                "returned": 60,
                 "threw": 445,
                 "outside": {
                   "clock-read": 445,
-                  "fail:nonIntegral": 68
+                  "fail:nonIntegral": 65
                 },
                 "differing": 0,
                 "answers": 6
@@ -1868,22 +1868,22 @@
             "inZones": {
               "Europe/Paris": {
                 "cases": 1010,
-                "returned": 57,
+                "returned": 60,
                 "threw": 426,
                 "outside": {
                   "clock-read": 470,
-                  "fail:nonIntegral": 57
+                  "fail:nonIntegral": 54
                 },
                 "differing": 0,
                 "answers": 4
               },
               "Asia/Kolkata": {
                 "cases": 1010,
-                "returned": 57,
+                "returned": 60,
                 "threw": 426,
                 "outside": {
                   "clock-read": 470,
-                  "fail:nonIntegral": 57
+                  "fail:nonIntegral": 54
                 },
                 "differing": 0,
                 "answers": 4
