@@ -72,6 +72,7 @@ const ROWS: ReadonlyArray<Row> = [
   { name: "a main file that is missing", files: installed({ main: "gone" }, "index.js"), texts: ["p"] },
   { name: "no main file", files: installed({}, "index.js"), texts: ["p"] },
   { name: "nothing to load", files: installed({}, "x.js"), texts: ["p"] },
+  { name: "a file where the folder of the package would be, and the package further up", files: { ...installed({ exports: "./i.mjs" }, "i.mjs"), "d/node_modules/p": "" }, from: "d/a", texts: ["p"] },
   { name: "without a package.json", files: js("node_modules/q/x.cjs"), texts: ["q", "q/x.cjs"] },
   { name: "a name with a scope", files: { "node_modules/@s/p/package.json": pkg({ exports: { ".": "./i.mjs", "./x": "./i.mjs" } }), ...js("node_modules/@s/p/i.mjs") }, texts: ["@s/p", "@s/p/x", "@s", "@s/", "@s/q"] },
   { name: "names that no package can have", files: {}, texts: ["%70", "a\\b", "gone", "@/v", "~/v"] },
