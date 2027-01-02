@@ -11,8 +11,8 @@
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 7 |
-| `done` | 1185 |
+| `review` | 2 |
+| `done` | 1190 |
 | `dropped` | 37 |
 | **total** | **1409** |
 
@@ -1315,7 +1315,7 @@ Sizes: S = 670, M = 567, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-843](phases/P6-generality/tasks/T-P6-843-the-kind-of-a-value-with-a-record-type.md) | A value with a record type can be a list, a function or a boxed primitive: `Array.isArray(o)` and `typeof o` are proven false of Node, and nothing in the report says so | front | M | ★ | T-P6-839 |  | `done` | obj-O1 |
 | [T-P6-844](phases/P6-generality/tasks/T-P6-844-an-async-function-and-a-hidden-then.md) | An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives | front | S | ★ | T-P6-843, T-P6-846 |  | `claimed` | obj-O1 |
 | [T-P6-845](phases/P6-generality/tasks/T-P6-845-a-match-has-a-type-of-its-own.md) | A match has a type of its own: `m.index`, `m.input` and `m.groups` are accepted and proven | front | L |  | T-P6-840 |  | `claimed` | obj-O1 |
-| [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `review` | obj-O6 |
+| [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `done` | obj-O6 |
 | [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `done` | obj-O5 |
 | [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
@@ -1331,7 +1331,7 @@ Sizes: S = 670, M = 567, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-859](phases/P6-generality/tasks/T-P6-859-the-copy-of-effect-that-runs.md) | Which copy of Effect a name belongs to is decided by the file that runs, and not by the name of a folder | front | S | ★ | — |  | `done` | obj-O9 |
 | [T-P6-860](phases/P6-generality/tasks/T-P6-860-every-silenced-error-after-which-node-loads-nothing.md) | Every error that a comment hides and after which Node does not load the file is refused | front | M | ★ | T-P6-858 |  | `done` | obj-O1 |
 | [T-P6-861](phases/P6-generality/tasks/T-P6-861-a-name-that-a-package-hands-on.md) | A declaration file says that a name is one of ours, and the code beside it is something else | front | M | ★ | T-P6-859 |  | `claimed` | obj-O9 |
-| [T-P6-862](phases/P6-generality/tasks/T-P6-862-what-a-file-gets-when-it-loads-another.md) | What a file gets when it loads another: the value that an ES module gives to require, and a require that never loads | front | L | ★ | T-P6-847 |  | `review` | obj-O5 |
+| [T-P6-862](phases/P6-generality/tasks/T-P6-862-what-a-file-gets-when-it-loads-another.md) | What a file gets when it loads another: the value that an ES module gives to require, and a require that never loads | front | L | ★ | T-P6-847 |  | `done` | obj-O5 |
 | [T-P6-863](phases/P6-generality/tasks/T-P6-863-a-load-that-can-fail-at-a-line-nobody-read.md) | A load that can fail at a line that the model does not run: each theorem that rests on it says so, and a list of makers that end normally | front | L | ★ | T-P6-862 |  | `claimed` | obj-O5 |
 | [T-P6-864](phases/P6-generality/tasks/T-P6-864-the-recorder-follows-each-link-to-its-end.md) | The recorder writes down all that is on the way of a link that a run made | process | S | ★ | T-P6-855 |  | `done` | obj-O1 |
 | [T-P6-865](phases/P6-generality/tasks/T-P6-865-the-accounts-of-the-corpus-read-the-goldens.md) | The accounts of the corpus read the committed TSIR instead of extracting the corpus again | front | S | ★ | — |  | `done` | obj-O6 |
@@ -1345,11 +1345,11 @@ Sizes: S = 670, M = 567, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-873](phases/P6-generality/tasks/T-P6-873-a-theorem-is-about-values-that-node-has.md) | A theorem that is proven with a value Node cannot have says so: a dictionary with a key twice, a number that no Number is, a text outside its union | lean | L | ★ | T-P6-840 |  | `claimed` | obj-O7 |
 | [T-P6-874](phases/P6-generality/tasks/T-P6-874-a-union-of-texts-holds-its-members-only.md) | The Lean type of a union of texts or numbers, and of a literal type, holds its members and nothing else | lean | L | ★ | T-P6-873 |  | `claimed` | obj-O1-gate0 |
 | [T-P6-875](phases/P6-generality/tasks/T-P6-875-a-row-not-by-the-clock.md) | A test row that works in its own process is not red because the machine is busy | process | M |  | T-P6-872 |  | `todo` | — |
-| [T-P6-876](phases/P6-generality/tasks/T-P6-876-what-effect-loads-is-kept.md) | What the files of a compared Effect release load is kept with ts-lean, and not read in each process | front | S | ★ | T-P6-847 |  | `review` | obj-O5 |
+| [T-P6-876](phases/P6-generality/tasks/T-P6-876-what-effect-loads-is-kept.md) | What the files of a compared Effect release load is kept with ts-lean, and not read in each process | front | S | ★ | T-P6-847 |  | `done` | obj-O5 |
 | [T-P6-877](phases/P6-generality/tasks/T-P6-877-a-killed-process-has-ended-before-its-command-comes-back.md) | What a command had started has ended when `runCommand` comes back, and not only lost its mark | process | S |  | T-P6-869 |  | `done` | obj-O7-rev-421 |
-| [T-P6-878](phases/P6-generality/tasks/T-P6-878-the-work-of-the-front-end-is-counted.md) | The work of the front end for each declaration is counted, and the search for a form goes on where it was | process | M | ★ | — |  | `review` | obj-O1 |
+| [T-P6-878](phases/P6-generality/tasks/T-P6-878-the-work-of-the-front-end-is-counted.md) | The work of the front end for each declaration is counted, and the search for a form goes on where it was | process | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-879](phases/P6-generality/tasks/T-P6-879-a-mount-of-another-program-ends-no-wall.md) | A mount that another program makes and takes away ends no wall: `verify` does not stop because docker starts | process | S | ★ | T-P6-474 |  | `todo` | — |
-| [T-P6-880](phases/P6-generality/tasks/T-P6-880-a-row-of-the-front-end-stands-still-on-github.md) | A search of the front end that takes 3 s needs up to 184 s now and then under Node 22 | front | M | ★ | — |  | `review` | obj-O1 |
+| [T-P6-880](phases/P6-generality/tasks/T-P6-880-a-row-of-the-front-end-stands-still-on-github.md) | A search of the front end that takes 3 s needs up to 184 s now and then under Node 22 | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-881](phases/P6-generality/tasks/T-P6-881-a-declaration-file-is-judged-by-its-text.md) | Whether a declaration file adds to the global scope is told by its text, and only the rest is fetched from the checker | process | S |  | — |  | `review` | obj-O1 |
 | [T-P6-882](phases/P6-generality/tasks/T-P6-882-the-checker-is-asked-once-for-all-files.md) | The imports of all package files are one question, and only a type reference is asked whether it is a tuple or an array | process | S |  | — |  | `review` | obj-O1 |
 | [T-P6-883](phases/P6-generality/tasks/T-P6-883-the-judgement-of-module-state-asks-for-many-nodes-at-once.md) | The judgement about the state of modules asks the checker node by node: a fifth of an extraction of fixtures/apps and a third of one of qadi core | front | M |  | T-P6-847 |  | `claimed` | obj-O6 |
