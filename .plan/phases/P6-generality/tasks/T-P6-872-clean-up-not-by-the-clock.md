@@ -98,5 +98,5 @@ The hooks that remove folders have the 120 s of the clock that `vitest.config.ts
 - Acceptance: documents, plan-state, test-lists, static-steps, source-rows, guards, source-readers, package types, test types, `check-gate-readers --any` → exit 0; kept-library, another-program, unlinked-names and removed-at-end together → exit 0, 4 files, 121 rows, 174 s. removed-at-end run alone by `test-record.mjs measure` → exit 0, and no folder stays; without the repair exit 1.
 - Tree: 689bed071a6f091fca3ce7b7af508f91f606197c; base 0568482d9ecf2f94d099294b9ec9446608887824
 - Probes: the old form of the repaired line, as a mutant, is killed by its new row.
-- Open: the other users of the two helpers ran before this repair only, 56 files, green; they come in the gate. Main has T-P6-871 since, which touches none of these files.
+- Open: the other users of the two helpers ran before this repair only, 56 files, green; they come in the gate. Main has T-P6-871 since: of the files of this task it changes only vitest.config.ts, and a trial merge has no conflict.
 - To go back: revert the 4 commits.
