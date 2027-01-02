@@ -246,6 +246,27 @@ describe("a test file of two checks runs in one of them (T-P6-885)", { timeout: 
   })
 })
 
+describe("the red files of the long checks (T-P6-885)", { timeout: 200_000 }, () => {
+  it("a long check that is red notes its files for the first stages of later rounds, a short one does not, nor does one that is green", () => {
+    const { dir, gate, work } = world({ "twice/x": "1", "tests/known-failures.json": "[]" })
+    const history = path.join(git(work, "rev-parse", "--path-format=absolute", "--git-common-dir"), "tsl-red-before.jsonl")
+    const row = (mark: string, file: string) => ` ${mark} |unit| packages/drt/test/${file}.test.ts (3 tests) 12ms`
+    writeFileSync(path.join(dir, "uses-script-tests"), row("❯", "short"))
+    writeFileSync(path.join(dir, "red-script-tests"), "")
+    expect(gate().status).toBe(1)
+    expect(existsSync(history)).toBe(false)
+    rmSync(path.join(dir, "red-script-tests"))
+    writeFileSync(path.join(dir, "uses-drt-suite"), [row("✓", "a"), row("❯", "b")].join("\n"))
+    writeFileSync(path.join(dir, "red-drt-suite"), "")
+    expect(gate().status).toBe(1)
+    const lines = readFileSync(history, "utf8").trim().split("\n").map((line) => JSON.parse(line))
+    expect(lines).toEqual([{ file: "packages/drt/test/b.test.ts", check: "drt-suite", commit: git(work, "rev-parse", "HEAD"), at: expect.any(Number) }])
+    rmSync(path.join(dir, "red-drt-suite"))
+    gate()
+    expect(readFileSync(history, "utf8").trim().split("\n")).toHaveLength(1)
+  })
+})
+
 describe("a round on the head of the other landing place (T-P6-841)", { timeout: 200_000 }, () => {
   const standing = () => {
     const made = world({ "a/x": "1", ...DONE })

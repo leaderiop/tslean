@@ -103,7 +103,7 @@ export const DECLARED = {
   "tests/made-record.test.ts": {
     reads: [...TOOLS, "scripts/make-recorded.mjs", "scripts/lib/step-record.mjs"],
     // It copies these, and a copy loads what is beside it: the lists of the gate there are its own, so the real ones are not read (T-P6-815).
-    there: ["gate", "gate-together", "run-generators", "spec-changes", ...["file-time", "gate-paths", "gate-places", "gate-rebase", "handed-over", "left-files", "main-lock", "package-store", "required-tools", "spec-changes", "stress-lane"].map((name) => `lib/${name}`)].map((name) => `scripts/${name}.mjs`),
+    there: ["gate", "gate-together", "run-generators", "spec-changes", ...["file-time", "gate-paths", "gate-places", "gate-rebase", "handed-over", "left-files", "main-lock", "package-store", "red-before", "required-tools", "spec-changes", "stress-lane"].map((name) => `lib/${name}`)].map((name) => `scripts/${name}.mjs`),
     clock: true,
   },
   "tests/declared-inputs.test.ts": { reads: TOOLS, clock: true },

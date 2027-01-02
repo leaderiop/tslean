@@ -70,6 +70,7 @@ import { parseArgs } from "node:util"
 import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, givesOneResult, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths, withoutResult } from "./lib/gate-rules.mjs"
+import { noteReds } from "./lib/red-before.mjs"
 import { idleMeter, noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { judgedElsewhere, notABase, noteRound } from "./lib/gate-places.mjs"
 import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
@@ -497,6 +498,7 @@ async function runCheck(job, together = new Together()) {
   }
   for (const [, what] of readFileSync(fileOf(name, "log"), "utf8").matchAll(ONLY_SHARED)) say(`NO REUSE ${name}: ${what}`)
   for (const [, what] of readFileSync(fileOf(name, "log"), "utf8").matchAll(WRONG_LIST)) say(`${name}: ${what}`)
+  if (!ok && !moved && !full && isLong(job) && !name.endsWith("-first")) noteReds(root, { check: name, commit: record.commit, log: readFileSync(fileOf(name, "log"), "utf8") }, say)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return moved ? "moved" : full ? null : ok
 }

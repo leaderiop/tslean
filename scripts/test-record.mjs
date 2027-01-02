@@ -45,6 +45,7 @@ import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { endWith } from "./lib/end-of-output.mjs"
 import { isFirst, keepFirst, readFirst, STAGES, standOf } from "./lib/first-stage.mjs"
+import { redBefore } from "./lib/red-before.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import "./lib/memory-limit.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -330,7 +331,9 @@ async function run() {
     const list = path.join(root, "tests/known-failures.json")
     const stand = stage === undefined || isFresh !== null ? null : standOf(root)
     const earlier = stage === undefined ? undefined : readFirst(root, names, stand)
-    const reuse = await startReuse({ root, directory, jobs, select, look: values.look === true, before: earlier?.green, only: stage === "first" ? (file, ms) => isFirst(file, ms, earlier.red) : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
+    const suspects = stage === undefined ? { files: new Map(), problem: null } : redBefore(root)
+    if (suspects.problem !== null && values.look !== true) console.log(`test-record: of the files that were red in the long checks of the last days: ${suspects.problem}`)
+    const reuse = await startReuse({ root, directory, jobs, select, likely: suspects.files, look: values.look === true, before: earlier?.green, only: stage === "first" ? (file, ms) => isFirst(file, ms, earlier.red) : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
     if (reuse === null) return void (process.exitCode = HAS_TO_RUN)
     // Without records nothing says what is dear, and the second stage runs every file.
     const left = reuse.vitest ?? (stage === "first" ? [] : files)

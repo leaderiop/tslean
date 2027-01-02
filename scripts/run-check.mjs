@@ -99,6 +99,7 @@ import { offer } from "./take-made.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory, testFiles } from "./lib/test-record.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
+import { redBefore } from "./lib/red-before.mjs"
 import { dailyReason, isOfMain, listedFiles, resultsOf, startReuse } from "./lib/test-reuse.mjs"
 import { editedSince, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "./lib/load-flakes.mjs"
 
@@ -736,6 +737,8 @@ async function runTests(runTmp, named = []) {
     always: listedFiles(loadKnownFailures(KNOWN_FAILURES_FILE)),
     signal: interrupt.signal,
     stop: netStop,
+    // The check of the scripts in a gate has no first stage: what was red in a long check before runs first in it (T-P6-885).
+    ...(testsOnly === -1 ? {} : { likely: redBefore(ROOT).files }),
   })
   // Also for the second run of a load flake.
   Object.assign(testVariables, reuse.env)

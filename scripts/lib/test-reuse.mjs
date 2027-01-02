@@ -51,6 +51,7 @@ import { noteTaken } from "./marks.mjs"
 import { harmSince } from "./memory-scope.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { isOverdue, keepMix, LATE_MS, listOf, LONG_ON_THE_LIST_MS, mayBeListed, noteCompared, noteFull, noteWrong, readNet, stateOf, writeNet } from "./net.mjs"
+import { DAYS, EXTRA_MS, fitting, likeliest } from "./red-before.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
 import { buildTracer, changedParts, commitOf, dropRecord, endingOf, FIRST_RED, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
@@ -257,6 +258,8 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `memoryLimit`: the GiB this run may take, or null. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  * `prove`: each file with a list by hand that has to run makes the proof of its list, and its result is a record at once; that is so in a check of main. Without it such a file runs once, as in vitest, and the next who finds that result makes the proof (`unproved.mjs`).
  *
+ * `likely`: files that were red in the long checks of the last days (`red-before.mjs`), each with `times` and `last`. Those that have to run go before all others, and with `only` those that fit into its stage run there.
+ *
  * @typedef {{ passed: number, failed: number, skipped: number }} Counts
  * @param {{
  *   root: string, directory: string | null, jobs: number, env?: NodeJS.ProcessEnv, select?: (file: string, project: string) => boolean, fresh?: string | null,
@@ -269,7 +272,7 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  *   endsGreen?: () => void,
  * }>}
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null, before = new Map(), only = null, prove = ofMain, look = false }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null, before = new Map(), only = null, likely = new Map(), prove = ofMain, look = false }) {
   const beganAt = Date.now() // before the keys: an edit after them is an edit
   const harm = harmSince(kills)
   let whole = () => {}
@@ -487,8 +490,18 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     line(file, counts, "reused from the first stage of this gate")
   }
   const later = []
+  const timeOf = (newest) => newest?.aloneMs || newest?.ms || Infinity
+  const suspects = [...likely].flatMap(([file, how]) => (found.has(file) && found.get(file).record === undefined ? [{ file, ms: timeOf(found.get(file).known), ...how }] : [])).sort(likeliest)
+  const asked = only === null ? [] : suspects.filter(({ file, ms }) => !only(file, ms))
+  const fit = fitting(asked, jobs)
+  if (suspects.length > 0) {
+    const named = (those) => those.map(({ file, times }) => `${file} (${times} ×)`).join(", ")
+    log(`test-reuse: red for a real cause in a long check of the last ${DAYS} days, and an input changed: ${named(suspects)}`)
+    if (fit.size > 0) log(`test-reuse: of these the first stage takes, beside its own: ${named(asked.filter(({ file }) => fit.has(file)))}`)
+    if (fit.size < asked.length) log(`test-reuse: these would make it more than ${EXTRA_MS / 1000} s longer, and run first in the second stage: ${named(asked.filter(({ file }) => !fit.has(file)))}`)
+  }
   for (const [file, { record, none, known: newest }] of found) {
-    if (record === undefined && only !== null && !only(file, newest?.aloneMs || newest?.ms || Infinity)) {
+    if (record === undefined && only !== null && !fit.has(file) && !only(file, timeOf(newest))) {
       later.push(file)
       why.delete(file)
     } else if (record !== undefined) {
@@ -629,8 +642,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const front = new Set(ofMain || todo.length <= jobs ? [] : todo.filter(({ file }) => hasChanged(file)).slice(0, jobs).map(({ file }) => file))
   if (front.size > 0) log(`test-reuse: first, because they changed: ${[...front].join(", ")}`)
   // Before all of them those that a gate leaves to the check of main, so that main is red early (T-P6-668).
-  const place = ({ file }) => (inView(file) ? 0 : front.has(file) ? 1 : 2)
-  todo.sort((a, b) => place(a) - place(b))
+  // Then those that were red in a long check of the last days, the likeliest first (T-P6-885).
+  const rank = new Map(suspects.map(({ file }, at) => [file, at]))
+  const place = ({ file }) => (inView(file) ? 0 : rank.has(file) ? 1 : front.has(file) ? 2 : 3)
+  todo.sort((a, b) => place(a) - place(b) || (rank.get(a.file) ?? 0) - (rank.get(b.file) ?? 0))
   const saying = setInterval(() => {
     if (running.size > 0) log(`test-reuse: running alone: ${[...running].map(([file, since]) => `${file} (${Math.round((Date.now() - since) / 1000)} s)`).join(", ")}`)
   }, sayMs)

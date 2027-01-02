@@ -578,6 +578,59 @@ describe.runIf(linux)("the commands", () => {
     expect(check(ofQueue)).toContain("heavy: REUSED")
   })
 
+  it("a file that was red in a long check of the last days goes into the first stage, or runs first in the second one, when an input of it changed, and no other one (T-P6-885)", () => {
+    install()
+    const settings = { TSL_VITEST_WORKERS: "1" }
+    const stage = (name: string) => node(["scripts/test-record.mjs", "run", "--stage", name, LEAF, DATA, PACKAGE], settings)
+    const history = path.join(root, ".git/tsl-red-before.jsonl")
+    const note = (...files: string[]) => writeFileSync(history, files.map((file, at) => `${JSON.stringify({ file, check: "p-suite", commit: String(at), at: Date.now() })}\n`).join(""))
+    const slow = (file: string, ms: number) => {
+      const record = readRecord(store, file)!
+      writeRecord(store, { ...record, ms, aloneMs: ms })
+    }
+    const change = (text: string) => {
+      put(`packages/p/test/fixtures/${text}.json`, "7\n")
+      put("packages/p/src/deep.ts", `export const deep = 7 // ${text}\nexport const ${text} = 1\n`)
+      commit(text)
+    }
+    const order = (text: string) => [...text.matchAll(/^ ✓ \|\w+\| (\S+) \(.*alone/gm)].map(([, file]) => file)
+    expect(stage("second").status).toBe(0)
+    for (const file of [LEAF, DATA, PACKAGE]) slow(file, 100_000)
+    // Nothing changed: who was red there has a record and runs nowhere.
+    note(LEAF)
+    const idle = stage("first")
+    expect(idle, idle.text).toMatchObject({ status: 0 })
+    expect(idle.text).toContain("3 reused, 0 ran alone")
+    expect(idle.text).not.toContain("red for a real cause")
+    // One fits: with one place the two would take 200 s.
+    note(DATA, LEAF, LEAF)
+    change("one")
+    const first = stage("first")
+    expect(first, first.text).toMatchObject({ status: 0 })
+    expect(first.text).toContain(`of these the first stage takes, beside its own: ${LEAF} (2 ×)`)
+    expect(first.text).toContain(`these would make it more than 180 s longer, and run first in the second stage: ${DATA} (1 ×)`)
+    expect(order(first.text)).toEqual([LEAF])
+    const second = stage("second")
+    expect(second, second.text).toMatchObject({ status: 0 })
+    expect(second.text).toContain(`${LEAF} (1 tests) reused from the first stage of this gate`)
+    expect(order(second.text)).toEqual([DATA])
+    // The second stage begins with it, though another one takes longer.
+    slow(LEAF, 50_000)
+    slow(DATA, 200_000)
+    note(LEAF)
+    change("two")
+    expect(order(stage("second").text)).toEqual([LEAF, DATA])
+    // Without a history the stages are as they were, and the log says so.
+    rmSync(history)
+    for (const file of [LEAF, DATA]) slow(file, 100_000)
+    change("three")
+    const without = stage("first")
+    expect(without, without.text).toMatchObject({ status: 0 })
+    expect(without.text).toContain("of the files that were red in the long checks of the last days: no gate has noted a red file yet")
+    expect(order(without.text)).toEqual([])
+    expect(without.text).toContain("2 dear test file(s) are left to the second stage")
+  })
+
   it("the vitest phase for named files: only these, with the records, never as the daily run, and red for a name nobody has", () => {
     install()
     put("tests/known-failures.json", "[]\n")

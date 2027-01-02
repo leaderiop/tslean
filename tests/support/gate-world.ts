@@ -115,7 +115,7 @@ export const CHECKS = [
   { name: "judges", last: true, seconds: 0, when: ["last/"], early: (since) => [...fake(since === 0 ? "early" : "early-later"), "--since", String(since)], run: [fake("judges")], why: "w" },
   // Two that want one test file (T-P6-885): what the fake suite says of its files stands in \`uses-drt-suite\`.
   { name: "script-tests", seconds: 9, when: ["twice/", "tests/known-failures.json"], reads: CODE, run: [[...fake("script-tests"), "twice/x", "--tests-only", "packages/drt/test/a.test.ts", "packages/drt/test/b.test.ts", "tests/c.test.ts"]], why: "w" },
-  { name: "drt-suite", seconds: 8, when: ["twice/", "tests/known-failures.json"], reads: CODE, run: [[...fake("drt-suite"), "vitest", "run", "packages/drt"]], why: "w" },
+  { name: "drt-suite", seconds: 120, when: ["twice/", "tests/known-failures.json"], reads: CODE, run: [[...fake("drt-suite"), "vitest", "run", "packages/drt"]], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
   { name: "late", stage: 1, seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
@@ -257,7 +257,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-places.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/left-files.mjs", "scripts/lib/package-store.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-places.mjs", "scripts/lib/red-before.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/left-files.mjs", "scripts/lib/package-store.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }
