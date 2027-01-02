@@ -337,6 +337,8 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     expect(files.filter((f) => /\bimport\((?!\s*["'])|createRequire|import\.meta/.test(read.text(f)!))).toEqual([
       "packages/cli/src/commands/drt.ts", "packages/cli/src/main.ts", "packages/cli/src/pipeline/oracle-build.ts",
       "packages/drt/src/effect.ts", "packages/drt/src/schema.ts", "packages/drt/src/tsrunner.ts", "packages/drt/src/zones.ts",
+      // It only finds the program of the compiler.
+      "packages/front/src/tsapi/compiler-program.ts",
     ])
   })
 })

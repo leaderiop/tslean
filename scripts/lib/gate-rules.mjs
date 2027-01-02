@@ -553,7 +553,7 @@ export const CHECKS = [
       // The comparison itself.
       "packages/translate/test/support/throw-*", ...["recorded-programs", "recorded-program", "lean-probe", "lean-probe-cache", "scalar-terms", "small-structures", "value-printer"].map((name) => `packages/translate/test/support/${name}.ts`), "packages/translate/test/throw-free-programs-*", "packages/translate/test/fixtures/throw-free-compared/", "scripts/throw-free.mjs", HANDED_OVER,
       // What makes the inputs and runs them in Node.
-      ...["arbitrary", "handed", "tsrunner", "compile-cache", "given-time", "effect", "left-threads"].map((name) => `packages/drt/src/${name}.ts`),
+      ...["arbitrary", "handed", "tsrunner", "clean-start", "compile-cache", "given-time", "effect", "left-threads"].map((name) => `packages/drt/src/${name}.ts`),
       // What starts Lean for it and keeps the answers.
       ...["start", "adapter", "discovery", "lakefile", "build-lock", "diagnostics"].map((name) => `${LEAN_RUNNER}${name}.ts`), "tests/support/shared-lean.mjs", "scripts/lib/marks.mjs", "scripts/lib/file-time.mjs",
     ],
