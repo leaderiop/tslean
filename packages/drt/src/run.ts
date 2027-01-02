@@ -1163,6 +1163,39 @@ function leftOut(failure: unknown): LeftOut {
   return { reason: `no generator: ${why}`, failed: false }
 }
 
+/** So many values are drawn from a schema before anything is said of how different they are. */
+const COLLAPSE_CASES = 10
+/** The part of the cases that one value may have at a parameter that is drawn from its schema. */
+const COLLAPSE_SHARE = 0.95
+
+/** Whether `type` has one value only, so a schema for it has no more. */
+function oneValued(type: TsirType, codec: ValueCodec, within: readonly string[] = []): boolean {
+  if (type.k === "lit" || type.k === "null" || type.k === "undef" || type.k === "void") return true
+  if (type.k === "tuple") return type.elems.every((elem) => oneValued(elem, codec, within))
+  if (type.k !== "ref" || within.includes(type.decl)) return false
+  const decl = codec.types.decl(type.decl)
+  const inside = [...within, type.decl]
+  if (decl?.k === "alias") return oneValued(decl.target, codec, inside)
+  if (decl?.k === "enum") return decl.members.length === 1
+  return decl?.k === "record" && decl.fields.every((field) => !field.optional && oneValued(field.type, codec, inside))
+}
+
+/** The parameters whose schema gave (nearly) one value again and again (T-P6-868). The schema is code of the program and alone decides which inputs there are: a
+ * comparison of one input many times is none of many, and it must not look like one. */
+function collapsed(fn: DrtFunction, cases: readonly DrtCase[], codec: ValueCodec): HarnessRecord[] {
+  if (cases.length < COLLAPSE_CASES) return []
+  return (fn.schemaDomains ?? []).filter((d) => d.schema !== undefined && !oneValued(fn.params[d.param]!, codec)).flatMap(({ param, schemaId }) => {
+    const times = new Map<string, number>()
+    for (const c of cases) {
+      const text = jsonText(toJson(c.args[param]!))
+      times.set(text, (times.get(text) ?? 0) + 1)
+    }
+    const most = [...times.values()].reduce((a, b) => Math.max(a, b), 0)
+    if (most < COLLAPSE_SHARE * cases.length) return []
+    return [{ key: fn.key, caseIndex: -1, input: [], detail: `the schema ${schemaId} gave one value ${most} times in ${cases.length} cases (${times.size} different ones): too few inputs for a comparison` }]
+  })
+}
+
 /** Run one function's cases, or say why the run leaves the function out: a value of its cases could not be drawn, or a schema of its parameters gave
  * no answer. Nothing was asked of a worker or of the oracle by then. */
 async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolateModules: ReadonlySet<string>): Promise<FunctionRun | LeftOut> {
@@ -1177,6 +1210,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     return leftOut(failure)
   }
   const drawn = cases.length
+  const fewInputs = collapsed(fn, cases, opts.codec)
   const given = givenCases(fn, cases, opts)
   pushAll(cases, given.cases)
   // Before any case runs: a schema that gives no answer leaves nothing half done.
@@ -1305,7 +1339,8 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     ...(situations.size === 0 ? {} : { situations: sortedRecord(situations) }),
     ...(notCompared.length === 0 ? {} : { notCompared }),
   }
-  return { report, inputDomains, divergent, harness, faults }
+  // It belongs to no case, so the case counts stay as they are; the record itself fails the gate.
+  return { report, inputDomains, divergent, harness: harness.concat(fewInputs), faults }
 }
 
 /** A request no oracle can answer with a value: an unknown declaration id

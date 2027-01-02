@@ -1,12 +1,11 @@
 import * as fc from "fast-check"
 import { pathToFileURL } from "node:url"
-import { Worker } from "node:worker_threads"
-import { fromJson } from "@ts-lean/tsir"
-import type { EncodeResult, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
+import { MessageChannel, Worker, receiveMessageOnPort } from "node:worker_threads"
+import type { MessagePort } from "node:worker_threads"
+import type { EncodeResult, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { arbitraryFor, type ArbitraryOptions } from "./arbitrary.ts"
 import { withoutNodeOptions, workerFlags } from "./clean-start.ts"
-import { declsOf } from "./handed.ts"
-import { stopBusy, timeOfThread } from "./left-threads.ts"
+import { stopBusy, threadNow } from "./left-threads.ts"
 
 /** Effect Schema as input domains (T-P5-07, EL-COMP-011 §6, ADR-EL-014).
  *
@@ -28,17 +27,25 @@ import { stopBusy, timeOfThread } from "./left-threads.ts"
  * stays reproducible by its one fast-check seed. It does NOT shrink: a shrunk seed is an unrelated value, not a smaller one (Effect's
  * shrinker lives inside `checkEffect`, which DRT does not use), so a counterexample is reported as drawn. */
 
+/** What the thread of a schema's module begins with. It takes the port and the number out before that module runs. */
+export interface SchemaThreadData {
+  readonly moduleUrl: string
+  /** Where it is asked and answers. */
+  readonly port: MessagePort
+  /** Grows with every question: what the thread sleeps on. */
+  readonly turn: Int32Array
+}
 /** What is asked of the thread of a schema's module. Every question has as many answers as it has parts, or one reason why not. */
 export type SchemaQuestion = { readonly id: number; readonly name: string } & (
   | { readonly ask: "is a schema" }
   | { readonly ask: "accepts"; readonly values: readonly unknown[] }
-  | { readonly ask: "draw"; readonly seeds: readonly number[]; readonly type: TsirType; readonly decls: readonly TsirTypeDecl[] }
+  | { readonly ask: "draw"; readonly seeds: readonly number[] }
 )
 export type SchemaAnswer =
   | { readonly thread: number }
   | { readonly loaded: true }
   | { readonly loaded: false; readonly why: string }
-  | { readonly id: number; readonly answer: unknown }
+  | { readonly id: number; readonly part: number; readonly answer: unknown }
   | { readonly id: number; readonly why: string }
 
 /** A schema that the harness can draw from, in the thread of its module. */
@@ -75,6 +82,11 @@ const self = process as unknown as { readonly env: Readonly<Record<string, strin
 /** The thread of one module. Its questions are answered in the order in which they are asked. */
 class SchemaThread {
   private readonly worker: Worker
+  /** Ours alone: what the module sends by the port of its thread is read by nobody. */
+  private readonly port: MessagePort
+  private readonly turn = new Int32Array(new SharedArrayBuffer(4))
+  /** Its module has run: from then on the thread works at a question, or sleeps. */
+  private loaded = false
   private readonly path: string
   private readonly limitMs: number
   private readonly longestMs: number
@@ -90,10 +102,14 @@ class SchemaThread {
     this.path = path
     this.limitMs = limitMs
     this.longestMs = longestMs
-    this.worker = new Worker(new URL("./schema-thread.ts", import.meta.url), { execArgv: workerFlags(), env: withoutNodeOptions(self.env), workerData: { moduleUrl: pathToFileURL(path).href } })
-    this.worker.on("message", (answer) => this.take(answer as SchemaAnswer))
-    this.worker.on("error", (failure) => this.end(`its module failed: ${failure instanceof Error ? failure.message : String(failure)}`))
-    this.worker.on("exit", (code) => this.end(`its module ended its thread before it answered (exit code ${String(code)})`))
+    const { port1, port2 } = new MessageChannel()
+    this.port = port1
+    this.port.on("message", (answer) => this.take(answer as SchemaAnswer))
+    this.port.unref()
+    const workerData: SchemaThreadData = { moduleUrl: pathToFileURL(path).href, port: port2, turn: this.turn }
+    this.worker = new Worker(new URL("./schema-thread.ts", import.meta.url), { execArgv: workerFlags(), env: withoutNodeOptions(self.env), workerData, transferList: [port2] })
+    this.worker.on("error", (failure) => this.ended(`its module failed: ${failure instanceof Error ? failure.message : String(failure)}`))
+    this.worker.on("exit", (code) => this.ended(`its module ended its thread before it answered (exit code ${String(code)})`))
     // A thread that nobody asks holds no process.
     this.worker.unref()
   }
@@ -105,13 +121,22 @@ class SchemaThread {
     if (this.over !== null) return Promise.reject(this.over)
     const id = (this.asked += 1)
     return new Promise((done, failed) => {
+      try {
+        this.port.postMessage({ id, ...question })
+      } catch (failure) {
+        return failed(new SchemaFailure(`it cannot be asked about a value: ${failure instanceof Error ? failure.message : String(failure)}`))
+      }
       this.waiting.set(id, { parts, answers: [], done, failed })
-      this.worker.postMessage({ id, ...question })
+      Atomics.add(this.turn, 0, 1)
+      Atomics.notify(this.turn, 0)
       if (this.timer === undefined) this.watch()
     })
   }
 
   close(): void {
+    // It is told to stop once: a second time would make the process wait for it.
+    if (this.over !== null) return
+    if (this.waiting.size > 0 || !this.loaded) return this.giveUp("was stopped before it answered")
     this.end("its thread was closed")
     this.worker.terminate().catch(() => {})
   }
@@ -122,7 +147,7 @@ class SchemaThread {
     this.timer = undefined
     if (this.waiting.size === 0) return
     const pause = Math.min(this.limitMs / 10, 1000)
-    const used = (): number | null => (this.thread === undefined ? null : timeOfThread(this.thread))
+    const used = (): ReturnType<typeof threadNow> => (this.thread === undefined ? null : threadNow(this.thread))
     let first = used()
     let last = first
     let still = 0
@@ -135,9 +160,10 @@ class SchemaThread {
       waited += passed
       const now = used()
       first ??= now
-      still = now !== null && now === last ? still + passed : 0
+      // One that waits for a processor is not one that waits for an answer.
+      still = now !== null && !now.ready && now.ms === last?.ms ? still + passed : 0
       last = now
-      if (now !== null && now - first! >= this.limitMs) return this.giveUp(`worked for ${this.limitMs} ms without an answer`)
+      if (now !== null && now.ms - first!.ms >= this.limitMs) return this.giveUp(`worked for ${this.limitMs} ms without an answer`)
       if (still >= this.limitMs) return this.giveUp(`stood still for ${this.limitMs} ms without an answer`)
       // Where the system does not say what a thread has used, the clock is the only measure.
       const longest = this.thread === 0 ? this.limitMs : this.longestMs
@@ -152,11 +178,13 @@ class SchemaThread {
     stopBusy(this.path, this.worker, "the module of a schema", this.thread)
   }
 
+  /** An answer counts once, and for the part that is asked next. */
   private take(answer: SchemaAnswer): void {
     if (this.over !== null) return
     if ("thread" in answer) this.thread = answer.thread
     else if ("loaded" in answer) {
       if (!answer.loaded) return this.end(`its module does not load: ${answer.why}`)
+      this.loaded = true
     } else {
       const { id } = answer
       const of = this.waiting.get(id)
@@ -165,6 +193,7 @@ class SchemaThread {
         this.waiting.delete(id)
         of.failed(new SchemaFailure(answer.why))
       } else {
+        if (answer.part !== of.answers.length) return
         of.answers.push(answer.answer)
         if (of.answers.length === of.parts) {
           this.waiting.delete(id)
@@ -175,10 +204,17 @@ class SchemaThread {
     this.watch()
   }
 
+  /** The thread is gone. What it had sent before can still be unread. */
+  private ended(why: string): void {
+    for (let sent = receiveMessageOnPort(this.port); sent !== undefined; sent = receiveMessageOnPort(this.port)) this.take(sent.message as SchemaAnswer)
+    this.end(why)
+  }
+
   private end(why: string): void {
     if (this.over !== null) return
     this.over = new SchemaFailure(why)
     clearTimeout(this.timer)
+    this.port.close()
     for (const { failed } of this.waiting.values()) failed(this.over)
     this.waiting.clear()
   }
@@ -203,7 +239,7 @@ export class SchemaModules {
     const [found] = await thread.ask({ name, ask: "is a schema" }, 1)
     if (found !== true) return undefined
     return {
-      draw: async (seeds, type, codec) => (await thread.ask({ name, ask: "draw", seeds, type, decls: declsOf([type], codec) }, seeds.length)).map(encodedOf),
+      draw: async (seeds, type, codec) => (await thread.ask({ name, ask: "draw", seeds }, seeds.length)).map((sent) => encodedOf(sent as Sent, type, codec)),
       accepts: async (values) => (await thread.ask({ name, ask: "accepts", values }, values.length)).map((accepted) => accepted === true),
     }
   }
@@ -214,15 +250,12 @@ export class SchemaModules {
   }
 }
 
-/** A drawn value as its thread wrote it. */
-function encodedOf(text: unknown): EncodeResult {
-  try {
-    const { value, path, reason } = JSON.parse(text as string) as { readonly value?: unknown; readonly path: string; readonly reason: string }
-    return value === undefined ? { ok: false, path, reason } : { ok: true, value: fromJson(value) }
-  } catch (failure) {
-    throw new SchemaFailure(`its thread gave no value: ${failure instanceof Error ? failure.message : String(failure)}`)
-  }
-}
+/** A drawn value as its thread sends it, or why it cannot be sent. */
+type Sent = { readonly value: unknown } | { readonly refused: string }
+
+/** It is encoded here, where the built-ins are those of ts-lean. */
+const encodedOf = (sent: Sent, type: TsirType, codec: ValueCodec): EncodeResult =>
+  "refused" in sent ? { ok: false, path: "$", reason: sent.refused } : codec.encodeAt(sent.value, type)
 
 /** The largest seed `schemaArbitrary` draws (31 bits: Effect accepts any number; fast-check's integer range is exact). */
 export const MAX_SCHEMA_SEED = 0x7fffffff

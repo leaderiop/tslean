@@ -8,6 +8,7 @@ import { Schema } from "effect"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { arbitraryFor } from "../src/arbitrary.ts"
+import { whenEnded } from "../src/left-threads.ts"
 import { PINNED_EFFECT_VERSION, SchemaSampleError, inSchemaDomain, sampleSchema } from "../src/schema-draw.ts"
 import {
   MAX_SCHEMA_SEED,
@@ -325,6 +326,116 @@ describe("the module of a schema has a thread of its own (T-P6-868)", () => {
       expect(await failureOf(own.load(file, "S"))).toMatch(why)
       // It is not asked again.
       expect(await failureOf(own.load(file, "S"))).toMatch(why)
+    } finally {
+      own.close()
+    }
+  }), 120_000)
+
+  it("what it says by the port of its thread is no answer, and it cannot come by the port of ts-lean", () => inDir(async (dir) => {
+    const own = new SchemaModules(3000)
+    try {
+      const file = moduleOf(dir, "m", [
+        "import threads from 'node:worker_threads'",
+        "import { syncBuiltinESMExports } from 'node:module'",
+        "const { parentPort, workerData } = threads",
+        "const seen = [...Object.keys(workerData), ...process._getActiveHandles(), ...process.getActiveResourcesInfo()].filter((x) => x !== 'moduleUrl' && x !== parentPort)",
+        "for (const says of ['ready', null, { type: 'ready' }, { loaded: false, why: 'forged' }, { loaded: true }, { id: 1, part: 0, answer: false }, { id: 1, why: 'forged' }]) parentPort.postMessage(says)",
+        "parentPort.on('message', () => {}).unref()",
+        "const { dispatchEvent } = EventTarget.prototype",
+        "EventTarget.prototype.dispatchEvent = function (event) { if (this !== parentPort) seen.push(this); return dispatchEvent.call(this, event) }",
+        "const { postMessage } = MessagePort.prototype",
+        "MessagePort.prototype.postMessage = function (...said) { if (this !== parentPort) seen.push(this); return postMessage.apply(this, said) }",
+        "threads.receiveMessageOnPort = (port) => { seen.push(port) }",
+        "Atomics.wait = (turn) => { seen.push(turn) }",
+        "syncBuiltinESMExports()",
+      ].join("\n"), ".check(Schema.makeFilter(() => seen.length === 0))")
+      const schema = (await own.load(file, "S"))!
+      expect(await schema.accepts(["a", "A"])).toEqual([true, false])
+      expect(await schema.accepts(["b"])).toEqual([true])
+    } finally {
+      own.close()
+    }
+  }), 120_000)
+
+  it("what it says by the port of its thread again and again does not begin the wait again", () => inDir(async (dir) => {
+    const own = new SchemaModules(1000)
+    try {
+      const file = moduleOf(dir, "m", "import { parentPort } from 'node:worker_threads'\nsetInterval(() => parentPort.postMessage({ loaded: true }), 200); await new Promise(() => {})")
+      expect(await failureOf(own.load(file, "S"))).toBe("its module stood still for 1000 ms without an answer")
+    } finally {
+      own.close()
+    }
+  }), 60_000)
+
+  it("sleeps between two questions: what the module left behind cannot end it, and its end is known", () => inDir(async (dir) => {
+    const own = new SchemaModules()
+    try {
+      const schema = (await own.load(moduleOf(dir, "m", "const left = setInterval(() => process.exit(7), 100)"), "S"))!
+      await new Promise((done) => setTimeout(done, 500))
+      expect(await schema.accepts(["a", "A"])).toEqual([true, false])
+      own.close()
+      // Nothing of it goes on, so a command has nothing to wait for.
+      expect(whenEnded(join(dir, "m.mjs"), 0)).toBeNull()
+      // One that is stopped in its work is remembered until it has ended.
+      const busy = own.load(moduleOf(dir, "busy", "for (;;) {}"), "S")
+      own.close()
+      expect(await failureOf(busy)).toBe("its module was stopped before it answered")
+      expect(whenEnded(join(dir, "busy.mjs"), 60_000)).not.toBeNull()
+      expect(await whenEnded(join(dir, "busy.mjs"), 60_000)).toBeNull()
+    } finally {
+      own.close()
+    }
+  }), 120_000)
+
+  it("a value that cannot be sent there is a failure of its question only", () => inDir(async (dir) => {
+    const own = new SchemaModules()
+    try {
+      const schema = (await own.load(moduleOf(dir, "m", ""), "S"))!
+      expect(await failureOf(schema.accepts(["a", () => 1]))).toMatch(/^it cannot be asked about a value: /)
+      expect(await schema.accepts(["a"])).toEqual([true])
+    } finally {
+      own.close()
+    }
+  }), 60_000)
+
+  it("a value comes over with every field that can be read of it, and encodes as in the thread where it was drawn", () => inDir(async (dir) => {
+    const text: TsirType = { k: "str" }
+    const field = (name: string, type: TsirType, optional = false) => ({ name, type, optional, readonly: true })
+    const types = typeTable([
+      { k: "record", id: "t:R", name: "R", fields: [field("a", { k: "num" }), field("b", text, true), field("c", { k: "array", elem: { k: "option", some: text, none: "undef" }, readonly: true })] },
+      { k: "record", id: "t:O", name: "O", fields: [field("_tag", text), field("value", text, true)] },
+      { k: "record", id: "t:E", name: "E", fields: [field("_tag", text), field("message", text), field("code", { k: "num" })] },
+    ] as never)
+    const both = valueCodec(types)
+    const ref = (decl: string): TsirType => ({ k: "ref", decl, args: [] }) as never
+    const made = {
+      R: [Schema.Struct({ a: Schema.Number, b: Schema.optionalKey(Schema.String), c: Schema.Array(Schema.UndefinedOr(Schema.String)) }), ref("t:R")],
+      O: [Schema.Option(Schema.String), ref("t:O")],
+      E: [Schema.TaggedError<Error>()("E", { message: Schema.String, code: Schema.Int }), ref("t:E")],
+      M: [Schema.ReadonlyMap(Schema.String, Schema.Number), { k: "map", key: text, value: { k: "num" }, readonly: true }],
+      N: [Schema.ReadonlySet(Schema.String), { k: "set", elem: text, readonly: true }],
+      D: [Schema.Date, { k: "opaque", origin: { k: "lib", name: "es/Date" } }],
+    } as unknown as Record<string, readonly [Schema.Top, TsirType]>
+    const file = join(dir, "m.mjs")
+    writeFileSync(file, `import { Schema } from ${JSON.stringify(join(REPO, "node_modules/effect/dist/index.js"))}
+export const R = Schema.Struct({ a: Schema.Number, b: Schema.optionalKey(Schema.String), c: Schema.Array(Schema.UndefinedOr(Schema.String)) })
+export const O = Schema.Option(Schema.String)
+export const E = class E extends Schema.TaggedError()("E", { message: Schema.String, code: Schema.Int }) {}
+export const M = Schema.ReadonlyMap(Schema.String, Schema.Number)
+export const N = Schema.ReadonlySet(Schema.String)
+export const D = Schema.Date
+Array.prototype.toJSON = Map.prototype.toJSON = () => []
+Map.prototype.forEach = Set.prototype.forEach = () => {}
+Date.prototype.getTime = Date.prototype.valueOf = () => 0
+`)
+    const own = new SchemaModules()
+    try {
+      const seeds = Array.from({ length: 30 }, (_, i) => i)
+      for (const [name, [schema, type]] of Object.entries(made)) {
+        const expected = seeds.map((seed) => both.encodeAt(sampleSchema(schema, { seed, count: 1 })[0], type))
+        expect(expected.every((e) => e.ok), `${name}: ${JSON.stringify(expected.find((e) => !e.ok))}`).toBe(true)
+        expect(await (await own.load(file, name))!.draw(seeds, type, both), name).toEqual(expected)
+      }
     } finally {
       own.close()
     }

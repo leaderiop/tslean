@@ -9,7 +9,20 @@ declare module "node:worker_threads" {
     readonly execArgv?: readonly string[]
     readonly env?: Readonly<Record<string, string | undefined>>
     readonly workerData?: unknown
+    readonly transferList?: readonly unknown[]
   }
+
+  export interface MessagePort {
+    postMessage(value: unknown): void
+    on(event: "message", listener: (value: unknown) => void): unknown
+    unref(): void
+    close(): void
+  }
+  export class MessageChannel {
+    readonly port1: MessagePort
+    readonly port2: MessagePort
+  }
+  export function receiveMessageOnPort(port: MessagePort): { readonly message: unknown } | undefined
 
   export class Worker {
     constructor(source: string | URL, options?: WorkerOptions)

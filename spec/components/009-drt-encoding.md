@@ -910,6 +910,21 @@ place that is not in it.
 So no code of the program runs in the thread that compares and writes the report: a built-in that it
 changes is changed in its own worker only.
 
+*What the thread of a schema is trusted with* (T-P6-868). Only with what nobody else knows: which values the
+schema gives, and which it takes. It answers on a port that the module cannot come by: `parentPort` is the
+module's, and what it sends there is read by nobody. An answer counts once, for the part of the question
+that is asked next. What ts-lean itself uses there after the module has loaded is taken before. A value comes
+over as Node copies it, with each field that can be read of it, and is encoded at the type of the parameter in
+the thread of ts-lean, which also decides whether it inhabits that type. Between two questions the worker sleeps,
+so a timer of the module does not run any more.
+
+Three limits stay. Effect itself draws and checks there, with the built-ins as the module leaves them, so a module can choose its
+inputs, and can take each of them: §8.6 says what becomes of a schema that gives one value again and again.
+A worker keeps memory apart, not the system: a file that the module writes is written, and a signal that it
+sends to its process (`process.kill(process.pid)`) ends ts-lean without a report. The command then ends by that signal, which is no
+success, and `drt` takes away the reports of an earlier run before code of the program runs, so that none of them stands
+there as the report of this run; `verify` counts a missing report as not compared.
+
 A module that leaves a **runner fault**, an unhandled promise rejection or an
 uncaught exception from a timer (for example `Promise.reject(new Error(...))`
 in a function that returns normally, or a `setTimeout` callback that
@@ -1335,9 +1350,13 @@ value Node is called with, an ill-typed case's placeholder `undefined`), and
 type, and every domain of a declaration that was not run, records `cases: 0`
 and `outside: 0`. A schema whose module or check gives no answer (it does not load, it ends its
 thread, it throws, it gives up, or its thread works or stands still for 60 s without an answer; the
-first is processor time, so a busy machine takes nothing from it, and 10 minutes end every wait) leaves nobody who can say what the domain
+first is processor time, and a thread that waits for a processor does not stand still, so a busy machine takes nothing from it, and 10 minutes end every wait) leaves nobody who can say what the domain
 is. Then no case of the declaration runs: it stands in `notRun` with the reason, and in `harness` with
-`caseIndex: -1`, so the verdict is `fail` (T-P6-868); the other declarations run. The record is raw evidence and names no level (D-08):
+`caseIndex: -1`, so the verdict is `fail` (T-P6-868); the other declarations run. A schema that gives one
+value in at least 95 % of 10 or more drawn cases, at a parameter whose type has more than one, leaves too few inputs for a comparison: the cases run and are
+counted, and a record in `harness` with `caseIndex: -1` says how often the value came and how many different ones there were, so the verdict
+is `fail` too. A narrow schema with more values is no fault; `distinctInputs` of the declaration says how many different
+inputs were compared. The record is raw evidence and names no level (D-08):
 whether it discharges the input-domain assumption is judged where the report
 is read (`claims.judgeInputDomain`, EL-COMP-013 §4). `mergeReports` keeps one
 record per `(decl, param)`. The records are not held by the pin (§8.6, *The
@@ -1489,7 +1508,7 @@ failure, §8.1):
   chooses it): each such parameter from its schema (`schemaArbitrary`: Effect's
   schema arbitrary sampled under a seed fast-check draws, so the case stays
   reproducible from the declaration's seed; the worker of the schema makes the
-  value and its encoding, `drawnFrom`), every other parameter from its TSIR type with the module's
+  value, `drawnFrom`), every other parameter from its TSIR type with the module's
   literal pools. Neither the parameter-directed pools nor the ties apply to
   that declaration, since either would replace a schema-drawn value by one the
   schema never produced. A declaration whose domains all failed to load draws

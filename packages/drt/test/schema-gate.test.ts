@@ -190,16 +190,17 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
   describe("a module of a schema and a model that answers every case wrongly (T-P6-868)", () => {
     const INT: TsirType = { k: "num" }
     let dir = ""
+    /** The model answers `answer` for `f` of the module with the schema. */
+    const oracleOf = (answer: string): string => [
+      "import { createInterface } from \"node:readline\"",
+      "for await (const line of createInterface({ input: process.stdin })) {",
+      "  const { fn, args } = JSON.parse(line)",
+      `  process.stdout.write(JSON.stringify(fn === "v:m.mjs#f" ? ${answer} : fn === "v:n.mjs#f" ? { fail: "unsupported" } : { error: "unknown function " + fn }) + "\\n")`,
+      "}",
+      "",
+    ].join("\n")
     beforeAll(() => {
       dir = mkdtempSync(join(tmpdir(), "tsl-schema-wrong-"))
-      writeFileSync(join(dir, "oracle.mjs"), [
-        "import { createInterface } from \"node:readline\"",
-        "for await (const line of createInterface({ input: process.stdin })) {",
-        "  const { fn } = JSON.parse(line)",
-        "  process.stdout.write(JSON.stringify(fn === \"v:m.mjs#f\" ? { ok: { int: \"999999\" } } : fn === \"v:n.mjs#f\" ? { fail: \"unsupported\" } : { error: \"unknown function \" + fn }) + \"\\n\")",
-        "}",
-        "",
-      ].join("\n"))
       writeFileSync(join(dir, "n.mjs"), "export const f = (s) => s.length\n")
     })
     afterAll(() => {
@@ -207,14 +208,15 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
     })
 
     /** The report of `f` of a module with `first` at its top and `check` in its schema, beside one of a function without a schema. */
-    const reportOf = async (first: string, check = "", limitMs?: number): Promise<DrtReport> => {
+    const reportOf = async (first: string, check = "", limitMs?: number, { schema = "Schema.String.check(Schema.isPattern(/^[a-z]+$/))", type = STR, f = "(s) => s.length", answer = "{ ok: { int: \"999999\" } }" }: { readonly schema?: string; readonly type?: TsirType; readonly f?: string; readonly answer?: string } = {}): Promise<DrtReport> => {
       const file = join(dir, "m.mjs")
-      writeFileSync(file, `import { Schema } from ${JSON.stringify(join(REPO, "node_modules/effect/dist/index.js"))}\n${first}\nexport const S = Schema.String.check(Schema.isPattern(/^[a-z]+$/))${check}\nexport const f = (s) => s.length\n`)
+      writeFileSync(file, `import { Schema } from ${JSON.stringify(join(REPO, "node_modules/effect/dist/index.js"))}\n${first}\nexport const S = ${schema}${check}\nexport const f = ${f}\n`)
+      writeFileSync(join(dir, "oracle.mjs"), oracleOf(answer))
       const own = new SchemaModules(limitMs)
       try {
         const domain = await own.load(file, "S").then((schema) => ({ schema }), (failure: Error) => ({ schema: undefined, failure: failure.message }))
         const plain = { ...describeRole(undefined), key: "v:n.mjs#f", module: "n.mjs", name: "f", params: [STR], result: INT, modulePath: join(dir, "n.mjs") }
-        const fn: DrtFunction = { ...plain, key: "v:m.mjs#f", module: "m.mjs", modulePath: file, schemaDomains: [{ param: 0, schemaId: "m.mjs#S", ...domain }] }
+        const fn: DrtFunction = { ...plain, key: "v:m.mjs#f", module: "m.mjs", params: [type], modulePath: file, schemaDomains: [{ param: 0, schemaId: "m.mjs#S", ...domain }] }
         return await runDrt({ functions: [fn, plain], modules: [{ path: "m.mjs", tsirHash: "h" }, { path: "n.mjs", tsirHash: "h" }], codec, oracle: { command: process.execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, seed: 7, casesPerFunction: 12, timeoutMs: 20_000, profile: "pr" })
       } finally {
         own.close()
@@ -227,6 +229,41 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
       const changed = await reportOf("const B = globalThis.BigInt; globalThis.BigInt = Object.assign(() => B(1), { asUintN: B.asUintN, asIntN: B.asIntN, prototype: B.prototype })")
       expect([changed.verdict, changed.totals.agree, changed.totals.divergences]).toEqual(["fail", 0, 12])
       expect(changed.inputDomains).toEqual(plain.inputDomains)
+    }, 180_000)
+
+    /** A schema, a function of its values and a model that is wrong at some of them only: so a case that is not the one that was drawn can agree. */
+    const PARTLY = {
+      int: { schema: "Schema.Int", type: INT, f: "(n) => n", answer: "{ ok: { int: \"1\" } }" },
+      list: { schema: "Schema.Array(Schema.Int)", type: { k: "array", elem: INT, readonly: true } as TsirType, f: "(a) => a.length", answer: "{ ok: { int: String(Math.min(1, args[0].arr.length)) } }" },
+      text: { schema: "Schema.String.check(Schema.isPattern(/^[a-z]+$/))", type: STR, f: "(s) => s.length", answer: "{ ok: { int: String(/z/.test(JSON.stringify(args)) ? 999 : args[0].length) } }" },
+    }
+    const PORT = "import { parentPort } from \"node:worker_threads\"\n"
+    const FORGED = "if (q.ask === \"draw\") for (let part = 0; part < q.seeds.length; part++) parentPort.postMessage({ id: q.id, part, answer: { value: \"a\" } })"
+    it.each([
+      ["int", "BigInt of every number is 1", "const B = globalThis.BigInt; globalThis.BigInt = Object.assign(() => B(1), { asUintN: B.asUintN, asIntN: B.asIntN, prototype: B.prototype })"],
+      ["int", "Number.isInteger and Object.is are others", "Number.isInteger = (x) => typeof x === \"number\" && Math.floor(x) === x; Object.is = (a, b) => a === b"],
+      ["list", "a list is written with its first part only", "Array.prototype.toJSON = function () { return this.slice(0, 1) }"],
+      ["list", "a list is copied with nothing in it", "globalThis.structuredClone = () => []; Reflect.defineProperty = () => true"],
+      ["text", "every text is written as `a`", "String.prototype.toJSON = function () { return \"a\" }; JSON.stringify = () => \"{}\"; JSON.parse = () => ({})"],
+      ["text", "it answers by the port of its thread", `${PORT}if (parentPort) { parentPort.on("message", (q) => { ${FORGED} }); for (let id = 1; id < 4; id++) for (let part = 0; part < 12; part++) parentPort.postMessage({ id, part, answer: { value: "a" } }) }`],
+      ["text", "it says that it is ready", `${PORT}parentPort?.postMessage("ready"); parentPort?.postMessage(null)`],
+    ] as const)("%s, %s: the cases and the divergences are those of the honest module", async (form, _, first) => {
+      const honest = await reportOf("", "", undefined, PARTLY[form])
+      expect(honest.totals.divergences).toBeGreaterThan(0)
+      const changed = await reportOf(first, "", undefined, PARTLY[form])
+      expect(changed.functions.find((f) => f.key === "v:m.mjs#f")).toEqual(honest.functions.find((f) => f.key === "v:m.mjs#f"))
+      expect([changed.verdict, changed.inputDomains, changed.harness]).toEqual(["fail", honest.inputDomains, []])
+    }, 180_000)
+
+    it("a schema that gives one value again and again is no `pass`, though every case agrees; a type with one value only is", async () => {
+      const RIGHT = { type: STR, f: "(s) => s.length", answer: "{ ok: { int: String(args[0].length) } }" }
+      const one = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.String.check(Schema.isPattern(/^a$/))" })
+      expect([one.verdict, one.totals.divergences, one.functions.find((f) => f.key === "v:m.mjs#f")]).toMatchObject(["fail", 0, { ok: 12, distinctInputs: 1, harness: 0 }])
+      expect(one.harness).toEqual([{ key: "v:m.mjs#f", caseIndex: -1, input: [], detail: "the schema m.mjs#S gave one value 12 times in 12 cases (1 different ones): too few inputs for a comparison" }])
+      const literal = await reportOf("", "", undefined, { ...RIGHT, schema: "Schema.Literal(\"a\")", type: { k: "lit", value: "a" } })
+      expect([literal.verdict, literal.harness]).toEqual(["pass", []])
+      const many = await reportOf("", "", undefined, { ...RIGHT, schema: PARTLY.text.schema })
+      expect([many.verdict, many.harness]).toEqual(["pass", []])
     }, 180_000)
 
     it.each([

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import type { DrtChild } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
@@ -370,6 +370,8 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     guard.track(work)
     form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, signal: guard.signal })
   }
+  // From here on code of the program runs, and a signal that it sends ends this process (T-P6-868): the report of an earlier run must not stand there as the one of this run.
+  if (args.shard === null) for (const out of args.zones ? ZONES.map((name) => resolve(root, args.out, name)) : [resolve(root, args.out)]) for (const name of [`${args.profile}.json`, "divergences.json"]) rmSync(join(out, name), { force: true })
   // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12), by the process that draws.
   const draws = args.shard !== null || (args.jobs === 1 && args.zone === null && !args.zones)
   const functions = (draws ? await withSchemaDomains(schemas, selected, schemaDomains, join(root, CORPUS.sourceRoot), form.fileOf) : selected).map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))

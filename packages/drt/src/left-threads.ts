@@ -122,17 +122,19 @@ const ALL_GO_ON_MS = 10_000
 /** How long a command waits for such a thread, in ms, when the machine gives it no processor. */
 const LONGEST_WAIT_MS = 60_000
 
-/** The processor time, in ms, that thread `id` of this process has used; null where the system does not say (T-P6-540). */
-export function timeOfThread(id: number): number | null {
+/** What the system says of thread `id` of this process: the processor time, in ms, that it has used, and whether it works or would if it had a processor. Null where
+ * the system does not say (T-P6-540). */
+export function threadNow(id: number): { readonly ms: number; readonly ready: boolean } | null {
   if (id === 0) return null
   try {
-    // The name of the thread, in brackets, can hold spaces. Then `utime` and `stime`, in units of 10 ms.
+    // The name of the thread, in brackets, can hold spaces. Then its state, and `utime` and `stime`, in units of 10 ms.
     const fields = readFileSync(`/proc/self/task/${id}/stat`, "utf8").replace(/^.*\) /s, "").split(" ")
-    return (Number(fields[11]) + Number(fields[12])) * 10
+    return { ms: (Number(fields[11]) + Number(fields[12])) * 10, ready: fields[0] === "R" }
   } catch {
     return null
   }
 }
+const timeOfThread = (id: number): number | null => threadNow(id)?.ms ?? null
 
 /** Reads how much processor time, in ms, the worker of `entry` has used since the first reading; null as long as nobody knows. A worker in a loop
  * that V8 does not stop does not answer when it is asked itself, and one that the machine has not run yet does not either. */

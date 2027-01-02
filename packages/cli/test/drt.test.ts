@@ -580,8 +580,10 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
   }
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    it(`${signal} while the TypeScript runners work: their compile cache is not left in TMPDIR`, async () => {
+    it(`${signal} while the TypeScript runners work: their compile cache is not left in TMPDIR, and no report of an earlier run stands as the one of this run (T-P6-868)`, async () => {
       const dir = temp()
+      mkdirSync(join(dir, "reports"))
+      for (const name of ["pr.json", "divergences.json", "nightly.json"]) writeFileSync(join(dir, "reports", name), "{}")
       const oracle = join(dir, "hanging-oracle.sh")
       writeFileSync(oracle, "#!/bin/sh\ncat > /dev/null\n")
       chmodSync(oracle, 0o755)
@@ -593,6 +595,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
       )
       expect(r.signal).toBe(signal)
       expect(readdirSync(r.home)).toEqual([])
+      expect(readdirSync(join(dir, "reports"))).toEqual(["nightly.json"])
     })
   }
 
