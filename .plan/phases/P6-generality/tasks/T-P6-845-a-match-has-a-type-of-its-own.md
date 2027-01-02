@@ -15,6 +15,18 @@ touches:
   - "packages/tsir/src/builtins/regex.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/lower/expr/field.ts"
+  - "lean/TsLean/Tests/Regex.lean"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/test/regex.test.ts"
+  - "packages/translate/src/regex-term.ts"
+  - "packages/translate/test/regex-literal.test.ts"
+  - "packages/translate/test/fixtures/regex-literal/input.ts"
+  - "packages/front/test/regex-literal.test.ts"
+  - "packages/front/test/fixtures/regex-literal/input.ts"
+  - "tests/list-places.test.ts"
+  - "tests/list-places.json"
+  - "spec/components/012-jsstring-semantics.md"
   - "spec/changes/CCR-EL-852.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
@@ -45,3 +57,9 @@ In the model a match is a plain list of texts from the moment `exec` gives it (`
 ### 2027-01-02T01:08Z · obj-O1 · claim
 - Taken over from obj-O7 on the order of the coordinator while T-P6-840 is in review: first the study and the plan, then the parts that no file of T-P6-840 needs. `touches` names only files that no open task holds; `own-keys.ts`, `no-prototype.ts`, EL-COMP-007 and the tests of T-P6-840 come in when that task has landed.
 - It lands only after Gate 0 (T-P6-316), since it widens what is accepted (D-31).
+
+### 2027-01-02T01:35Z · obj-O1 · what the coordinator agreed to
+- The TSIR marks the list type of a match, the Lean type stays separate. Every place in the source that asks for a list gets one line in a table: right for a match as it is, converts first, or refuses; a test counts the places.
+- One program per list operation of the table of built-ins has a match as receiver and as argument, through to Lean.
+- Becoming a `string[]` is another name of the same value, never a copy. At `string[]` the refusal of T-P6-839 stays for a list that may come from a match.
+- Named groups `(?<name>…)` come from T-P11-13 into this task, since `m.groups` has no content without them.

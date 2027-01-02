@@ -50,6 +50,7 @@ Patterns built at run time work when their text is known, and the missing syntax
 1. A pattern whose text is a constant expression is parsed at extraction. A pattern of an unknown text is parsed in Lean, with the `SyntaxError`.
 2. Look-behind matches backwards; captures inside it differ. Follow the standard, with Warblre and Test262 as judges.
 3. `lastIndex` of `g` and `y` is state: a local pattern object is a builder.
+4. Named groups `(?<name>…)` of a literal and `m.groups` are built in T-P6-845 (2027-01-02). Here remain `\k<name>`, `new RegExp`, look-behind, `\p{…}` and the flag `y`.
 
 ## Acceptance criteria
 - [ ] the patterns of std-semver equal Node
