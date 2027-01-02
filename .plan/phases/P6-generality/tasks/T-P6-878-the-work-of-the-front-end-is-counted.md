@@ -3,7 +3,7 @@ id: T-P6-878
 title: "The work of the front end for each declaration is counted, and the search for a form goes on where it was"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T07:04Z
 size: M
@@ -68,3 +68,9 @@ The row of `scale-sweep` about 20,000 interfaces with a literal each says the sa
 - A path that is longer makes the bytes more, and so does a folder without a `package.json` above it: the rows give each project a path of 200 characters and a `package.json` of its own.
 - Ran on the head: the nine quick checks; `work-count`, `scale-sweep`, `node-syntax`, `syntax-against-node`, `vitest-projects`, `stress-lane`, `test-time-budget` with Node 26 (266) and 22.22.0; the two panic lists (3 passed). Not run: the front suite, and GitHub, where the numbers of `work-count` have their real proof.
 - Reviewer: a92d7a85af4dcdf1b.
+
+### 2027-01-02T10:13Z · a091-successor-2 (obj-O3) (reviewer) · review → done (3d41081a7)
+- **Read:** both commits up to 19137c198; here they are 65aab8f5b and 0252e9633, with equal patches by `git patch-id`. The second one repairs what I had found at the first: the children of a node do not come in order, so a child could start behind its own form and miss it. Four rows hold that, a `using` without a later match among them, which main misses today.
+- **Gate of landing place 1; I read its log.** On cdada240b the front suite is green, and every other check but script-tests, which had one red row, of T-P6-876. 3d41081a7 repairs that row; outside the plan files only tests/run-generators.test.ts differs. `work-count.test.ts` is green alone there too, 3 rows.
+- **Still open when this was written:** script-tests on 3d41081a7. The place merges only when it is green.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), Stryker, and GitHub, where the limits of `work-count` have their real proof.
