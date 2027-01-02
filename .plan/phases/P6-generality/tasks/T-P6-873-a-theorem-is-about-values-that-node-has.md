@@ -24,10 +24,43 @@ touches:
   - "proof/TsLeanProofs/IterativeRoleNames.lean"
   - "proof/TsLeanProofs/SecurityLabel.lean"
   - "proof/TsLeanProofs/VisibleFields.lean"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/OfNode.lean"
+  - "lean/TsLean/Tests.lean"
+  - "lean/TsLean/Tests/GridOfNode.lean"
+  - "lean/TsLeanJudge.lean"
+  - "scripts/grids/of-node.mjs"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/judge-built.ts"
+  - "packages/cli/src/lean/repository-built.ts"
+  - "packages/cli/src/lean/shapes.ts"
+  - "packages/cli/src/lean/values.ts"
+  - "packages/cli/src/lean/verdict.ts"
+  - "packages/cli/src/pipeline/extract.ts"
+  - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/test/support/forging-library.ts"
+  - "packages/cli/test/values-of-node-report.test.ts"
+  - "packages/cli/test/values-of-node.test.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/plain-types.ts"
+  - "packages/front/test/plain-types.test.ts"
+  - "packages/tsir/src/goldens.ts"
+  - "fixtures/golden/tsir/manifest.json"
+  - "tests/fixtures/gate0/rows.mjs"
+  - "tests/fixtures/gate0/seconds.json"
+  - "tests/fixtures/gate0/theorems/t46-a-value-that-no-program-has/**"
+  - "docs/cli.md"
+  - "docs/getting-started.md"
+  - "spec/changes/CCR-EL-872.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-872
 ---
 
 # T-P6-873 — A theorem is about values that Node has
