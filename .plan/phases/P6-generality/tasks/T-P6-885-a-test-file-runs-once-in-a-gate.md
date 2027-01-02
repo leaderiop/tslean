@@ -3,7 +3,7 @@ id: T-P6-885
 title: "A test file runs once in a gate, and not again in a second check of it"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-landing-2
 claimed_at: 2027-01-02T08:51Z
 size: M
@@ -89,3 +89,18 @@ The two copies also run at the same moment and slow each other and the rest. `an
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T10:14Z · obj-landing-2 · claimed → review
+- Did: (1) `runOnce` (scripts/lib/gate-words.mjs) takes the test files of a package out of `script-tests` before it starts when the whole suite of that package runs in the same gate; the log names the files and the check that has them. After the checks, `hasAll` (scripts/gate.mjs) compares by name: a file without a green result in the log of the other check is red by its name, and that check runs again. Files of known failures stay, since a run with `--tests-only` is held against the whole list; the stress files of front stay when only its first part is waited for. (2) As a commit of its own: scripts/lib/red-before.mjs, the files that were red for a real cause in a long check of the last 14 days, and their place in both stages (scripts/lib/test-reuse.mjs).
+- Settings: `script-tests` and the suites use one store of records, and the key of a record holds the version of Node, environment, configuration and inputs. Each takes over records of the other today, so these are equal. Only the limit of memory for the whole check differs (40 GiB against 16), and no test reads it.
+- Acceptance: `node scripts/test-record.mjs run` on gate-table, gate, gate-stages, gate-together and red-before, exit 0, 180 rows. Before the last commit, which touches only gate-words.mjs: test-reuse, test-reuse-commands, test-reuse-changes, declared-inputs, made-record, vitest-projects, import-layers, mutation-scope, gate-imports-guard and gates-on-the-repository, green. `node scripts/check-steps/61-typecheck-tests.mjs` exit 0, also before it.
+- Tree: 595adcfbdb910e79eaa278d5f2fea6031f83f2a2; base 092ec00dd
+- Baseline-only: no
+- Probes: 26 mutants by hand, one or more for each rule, 26 killed. Two survived at first (the files of known failures; the order of the likeliest) and got a row each. The rows are green without a mutant in the same tree.
+- Repeated seconds: in the gates of three days 47,695 s ran a second time in the same gate. Replayed over the same rounds, 42,657 s of them are files of packages in `script-tests` and a suite, which part 1 takes away; 5,038 s stay. It is a replay, not a measurement of rounds with the new rule.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commits of this branch
+- Deviations: 1. The 5,038 s that stay are for the most part `spec-readers`, 15 to 50 s a round: it answers in the first stage and the suites only in the second, so taking its files out would delay the answer. 2. A whole run that `heavy.mjs` takes over names no files; it counts for each file of its folder.
+- Open: the first round with this rule starts with an empty history and says so. Not to land under a round of place 1 that is running.
+- Next: review by a92d7a85af4dcdf1b.
