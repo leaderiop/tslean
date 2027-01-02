@@ -44,6 +44,7 @@ touches:
   - "packages/cli/src/node-cli.d.ts"
   - "scripts/lib/gate-rules.mjs"
   - "tests/program-runs.test.ts"
+  - "vitest.config.ts"
   - "tests/drt-mutation-key.test.ts"
   - "packages/translate/test/recorded/**"
   - "spec/components/009-drt-encoding.md"

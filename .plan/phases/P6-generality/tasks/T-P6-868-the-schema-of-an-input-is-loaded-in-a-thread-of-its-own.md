@@ -7,7 +7,7 @@ status: in-progress
 owner: obj-O1
 claimed_at: 2027-01-02T02:20Z
 size: M
-priority: normal
+priority: critical-path
 depends_on: [T-P6-867]
 human_gate: null
 touches:
@@ -17,7 +17,7 @@ touches:
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "tests/program-runs.test.ts"
   - "spec/components/009-drt-encoding.md"
-kpis: []
+kpis: [TSL-S2]
 adrs: []
 evidence: []
 ccr: null
@@ -38,6 +38,18 @@ No code of the program runs in the thread of ts-lean.
 - A file that the user loads first (`--require`, `--import`, `NODE_OPTIONS`) is active there, so the domain can be another one than the program has.
 - A module that changes a built-in, ends the process or leaves something behind does it to ts-lean itself.
 
+Tried on 2027-01-02 with `runDrt`, a module of a schema and a model that answers every case wrongly (12 of 12 divergences without the change, verdict `fail`):
+
+| What the top level of the module does | What comes out |
+|---|---|
+| it puts another function in the place of `BigInt` | verdict `pass`, 12 of 12 agree |
+| it changes `Array.prototype.some` | the entry of the domain: 10 of 12 arguments outside, none before |
+| `process.exit(0)` | the process ends with exit code 0, without a report |
+| a promise that never ends, at the top level | the process ends with exit code 13, without a report |
+| `for (;;) {}` | no end and no limit |
+
+Only `ts-lean drt` loads a schema (`withSchemaDomains`, `packages/cli/src/commands/drt.ts`). In the same process follow the drawing of the cases, the comparison, the verdict, and the report. The translation, the build of Lean, the axioms and the theorems run in other processes: `verify` is a command of its own. It reads the report of the DRT, and takes from it whether the assumption on a domain is `validated` (`judgeInputDomain`). So no theorem becomes PROVEN by this, but a verdict of the DRT and an entry of `verify` can change.
+
 ## Plan
 
 1. Measure what goes between the two threads: what a decoded value of a schema can be (an object of Effect has its tag on its prototype, which a copy loses), and what the codec does with it.
@@ -47,6 +59,8 @@ No code of the program runs in the thread of ts-lean.
 
 - [ ] A schema whose check uses what a `--require` file changes: the same inputs and the same domain as without the file; red before
 - [ ] A module of a schema that changes `Math.max` or calls `process.exit` at its top level does nothing to ts-lean, and the report says what happened
+- [ ] A module of a schema that ends the process, or never returns, gives no result that looks like one: no exit code 0, and a reason at the declaration; a row for each
+- [ ] The row with another `BigInt`: the verdict stays `fail`
 - [ ] The inputs that the corpus draws for a seed are the same as before
 - [ ] The row of `schema.ts` in `tests/program-runs.test.ts` and in the table of EL-COMP-009 is closed
 
