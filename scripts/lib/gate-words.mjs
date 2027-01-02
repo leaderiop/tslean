@@ -180,7 +180,8 @@ export function runOnce(jobs, checks) {
     })
     return { ...job, commands, left }
   }
-  const suites = jobs.filter(({ name }) => SUITES.some((suite) => name === `${suite}-suite`) && takes.has(name)).flatMap(whole)
+  const hasScripts = jobs.some(({ name }) => name === SCRIPTS)
+  const suites = hasScripts ? jobs.filter(({ name }) => SUITES.some((suite) => name === `${suite}-suite`) && takes.has(name)).flatMap(whole) : []
   // The files of the known failures stay: a run with `--tests-only` is held against the whole list (`withKnownFailures`).
   const known = suites.length === 0 ? [] : knownFailures()
   const ofSuites = suites.map(({ name, runs }) => ({ name, runs: (file) => !known.includes(file) && runs(file) }))
