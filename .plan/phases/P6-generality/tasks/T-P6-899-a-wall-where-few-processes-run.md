@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/cli/src/lean/wall.ts"
   - "packages/cli/test/lean-wall-trial.test.ts"
+  - "packages/cli/test/support/walled-library.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-902.md"
   - "docs/cli.md"
