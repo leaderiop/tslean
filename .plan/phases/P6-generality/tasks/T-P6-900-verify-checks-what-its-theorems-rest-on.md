@@ -1,6 +1,6 @@
 ---
 id: T-P6-900
-title: "A verify checks what its program and its theorems rest on, and not the whole of our library again (design first)"
+title: "A verify checks what its program and its theorems rest on, and not the whole of our library again"
 phase: P6
 lane: process
 status: in-progress
@@ -15,6 +15,9 @@ touches:
   - "packages/cli/src/lean/introspect.ts"
   - "packages/cli/src/lean/never.ts"
   - "packages/cli/src/lean/verdict.ts"
+  - "packages/cli/src/lean/repository-built.ts"
+  - "packages/cli/test/lean-own-library.test.ts"
+  - "scripts/gen-judge.mjs"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -146,10 +149,33 @@ These rows need damaged libraries, made for the test. They need the coordinator'
 
 **Open beside A, and the same today:** the replay never compares the record of an inductive type (`isRec`, `numIndices`) with the kernel's own, and `structureOf?` and `never.ts` read it.
 
+## Decided by the coordinator, 2027-01-02
+A is built in the corrected form, with all conditions of both readers. Each step has a review of its own by both of them (aa005cd24177a883f, a1784db934f6842b7).
+- **1a.** The repository replays all of `TsLean`, on the very bytes whose hashes are committed. A hash without a replay is red in the check, and `gen-judge.mjs` cannot write one. It lands before 1b or with it, never after.
+- **1b.** `verify` replays the closure. A switch replays everything in the run. The nightly or the full check uses it on the corpus and compares both reports: equal but for the counts.
+- **1c.** The names, with the shared walk of B. The second loading of the toolchain stays.
+
+**The rule, held by construction and not by a list:** whatever the checking program or the printing reads and that was not replayed in this run leads to a refusal, and not to a remark left out.
+
+**The report and the spec** say how many constants of `TsLean` were replayed in this run, and that the rest is held by hash against the repository's replay.
+
+**C is dropped.** After A it leaves little to gain. PROVEN would rest on a replay that the user's run does not make, a false constant with its hash would never meet a kernel there, and with `TsLean` as trusted a theorem could show too few premises.
+
+**Rows with a bad library** are made the way that the tests here make them already. Beyond that, a library in the test's own folder, made while the test runs, with a constant that the kernel refuses or an axiom too many, inside and outside the closure. No files with damaged bytes, nothing that runs code in the reader or steers it, no altered checking program. So the rows with a wrong recursor or `casesOn`, and the library cut down to the closure, are made only if they fit into this.
+
+**Measured after 1b:** a small `verify`, the corpus and the suite of cli, against 6.95 and 16.0 s.
+
 ## Acceptance criteria
 - [x] Both readers have answered, each without seeing the other's answer
-- [ ] The coordinator has decided the form, and it stands here
-- [ ] The rest of the criteria is written with that decision
+- [x] The coordinator has decided the form, and it stands here
+- [ ] 1a: the hashes of `TsLean` are written only after a replay of these bytes, and the check is red for a hash without one
+- [ ] 1b: `verify` replays the closure, and refuses where anything else would be read
+- [ ] 1b: a switch replays everything, and the two reports on the corpus are equal but for the counts
+- [ ] 1b: the report and the spec say what was replayed in the run, and what is held by hash
+- [ ] 1c: the names of the closure against all others, in both directions, and the bound names read once
+- [ ] The rows of "The form after the answers" that the decision allows, each red before it is believed
+- [ ] The seconds after 1b stand here
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The dear test files of `packages/cli`, which are counted beside this.
