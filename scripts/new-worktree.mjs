@@ -68,5 +68,8 @@ if (given === "--packages" && how.length === 0) {
     refuse(`git did not make the whole worktree: read above. ${whatIsLeft(folder)} A branch that -b made can be there too: git branch --list`)
   }
   install(folder)
+  // Else the first tests build there side by side, and what a broken build leaves costs every later gate the keys of its test files (T-P6-885).
+  const built = spawnSync("node", ["scripts/run-check.mjs", "--step", "80-old-compiled-files"], { cwd: folder, stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, TSL_PARTIAL_OK: "1" } })
+  if (built.status !== 0) say("the libraries of Lean are not built: read above. A gate there builds them before its first check")
   say(`${folder} is ready${isSubvolume ? ", a subvolume of its own" : ""}`)
 }

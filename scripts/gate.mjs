@@ -71,6 +71,7 @@ import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, givesOneResult, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths, withoutResult } from "./lib/gate-rules.mjs"
 import { noteReds } from "./lib/red-before.mjs"
+import { keylessLines, withoutKey } from "./lib/no-key.mjs"
 import { idleMeter, noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { judgedElsewhere, notABase, noteRound } from "./lib/gate-places.mjs"
 import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
@@ -451,6 +452,7 @@ async function runCheck(job, together = new Together()) {
   const record = { commands, tree: treeNow(), commit: git(root, "rev-parse", "HEAD"), ok: null, pid: process.pid, started: processStart(process.pid) }
   writeRecord(name, record)
   forTheReader(name, () => keepLog(name))
+  ranHere.add(name)
   const log = openSync(fileOf(name, "log"), "w")
   let ok = true
   let full = false
@@ -502,6 +504,11 @@ async function runCheck(job, together = new Together()) {
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return moved ? "moved" : full ? null : ok
 }
+
+/** The checks that this gate has run, or has begun. */
+const ranHere = new Set()
+/** The step that the full check runs after its builds. It takes a place in the queue, and no record of it counts: it is about the folder `.lake`, which no tree of git holds. */
+const WHOLE_BUILD = { name: "whole-build", commands: [["node", "scripts/run-check.mjs", "--step", "80-old-compiled-files"]], check: { name: "whole-build", seconds: 60, when: ["lean/", "proof/", "lakefile.toml"] } }
 
 /** What a green check says that it leaves to the check of main (scripts/tests-of-packages.mjs), from its log. */
 const leftIn = ({ name }) => (existsSync(fileOf(name, "log")) ? readFileSync(fileOf(name, "log"), "utf8").split("\n").filter((line) => line.startsWith("LEFT TO THE CHECK OF MAIN")) : [])
@@ -891,6 +898,18 @@ function hasAll(left) {
   return missing.length === 0
 }
 
+/**
+ * Builds Lean's libraries whole before the first stage when they are not (T-P6-885). `lean-build` runs for a change of a Lean file only, and its green is about the sources: nobody else sees
+ * what a broken build left in this worktree, and each test that reads it then runs in every gate again. The quick checks read no build.
+ */
+async function leanIsWhole(open) {
+  if (open.every(({ check }) => check.first) || open.some(({ name }) => name === "lean-build")) return true
+  const { status, stdout, stderr } = spawnSync("node", ["scripts/lib/old-compiled.mjs", "--ask"], { cwd: root, encoding: "utf8" })
+  if (status === 0) return true
+  say(`the build of Lean in this worktree is not made from its sources, or not whole: ${stdout.trim() || stderr.trim() || `no answer (${status})`}. It is made so now, before the first check`)
+  return (await runCheck(WHOLE_BUILD)) === true
+}
+
 /** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
 async function judge(values) {
   const base = git(root, "merge-base", "main", "HEAD")
@@ -923,7 +942,8 @@ async function judge(values) {
     say("the stress part of the front suite runs on its own: `node scripts/gate.mjs --wait` before the worktree is removed")
   }
   noteRound(root, tasksOf(values))
-  const ok = (await runAll(open.filter(({ later }) => !later))) && hasAll(left)
+  const ok = (await leanIsWhole(open)) && (await runAll(open.filter(({ later }) => !later))) && hasAll(left)
+  keylessLines([...ranHere].flatMap((name) => withoutKey(readFileSync(fileOf(name, "log"), "utf8")))).forEach(say)
   noteRound(root, tasksOf(values), ok)
   if (ok && values.above !== undefined) say(`the touches were counted above ${values.above.slice(0, 9)}: once that is on main, give the gate once more without --above, and then --merge`)
   say(ok ? `GREEN: ${jobs.length} checks on tree ${treeNow().slice(0, 9)}` : "RED: a check above is red, and the later ones did not run")

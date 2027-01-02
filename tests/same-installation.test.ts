@@ -174,6 +174,25 @@ describe("a new worktree", () => {
     expect(asked()).toEqual([`${path.join(root, "new")} ${INSTALL}`])
   })
 
+  it("builds Lean's libraries with the step of the full check, there and after the packages; when that fails it says so, and the worktree stays (T-P6-885)", () => {
+    const { root, repo, git, start, asked } = world()
+    mkdirSync(path.join(repo, "scripts"))
+    const step = (code: number) => {
+      writeFileSync(path.join(repo, "scripts/run-check.mjs"), `import fs from "node:fs"\nfs.appendFileSync(${JSON.stringify(path.join(root, "log"))}, process.cwd() + " step " + process.argv.slice(2).join(" ") + "\\n")\nprocess.exit(process.env.TSL_PARTIAL_OK === "1" ? ${code} : 3)\n`)
+      for (const args of [["add", "-A"], ["commit", "-q", "-m", String(code)]]) expect(git(...args).code).toBe(0)
+    }
+    step(0)
+    const good = start(repo, "../good", "--detach", "main")
+    expect(good.code, good.out).toBe(0)
+    expect(asked()).toEqual([`${path.join(root, "good")} ${INSTALL}`, `${path.join(root, "good")} step --step 80-old-compiled-files`])
+    expect(good.out).not.toContain("not built")
+    step(1)
+    const bad = start(repo, "../bad", "--detach", "main")
+    expect(bad.code, bad.out).toBe(0)
+    expect(bad.out).toContain("the libraries of Lean are not built: read above")
+    expect(bad.out).toContain("bad is ready")
+  })
+
   it.runIf(isAway)("on another device takes its packages from the store of the primary checkout, now and when they are installed again, and has no other name in its root", () => {
     const { root, repo, start, asked } = world()
     const place = path.join(away as string, "new")

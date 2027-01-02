@@ -282,6 +282,56 @@ describe("a test file of two checks runs in one of them (T-P6-885)", { timeout: 
   })
 })
 
+describe("the build of Lean in the worktree of a gate (T-P6-885)", { timeout: 200_000 }, () => {
+  it("one that is not made from its sources is made so before the first check, also where `lean-build` is kept green; one that is whole builds nothing", () => {
+    const { dir, gate, ran, work, commit } = world({ "a/x": "1" })
+    const old = () => writeFileSync(path.join(dir, "old-build"), "A.Tests.One\n")
+    const asked = () => existsSync(path.join(dir, "asked-lean"))
+    // `lean-build` runs here, and it ends with the same step: nobody asks.
+    old()
+    const first = gate()
+    expect(first.status, first.out).toBe(0)
+    expect(started(ran())).toContain("lean-build")
+    expect([asked(), first.out.includes("whole-build")]).toEqual([false, false])
+    // As on 2027-01-02: its green is kept, and the folder has a hole.
+    commit(work, { "a/x": "2" })
+    const second = gate()
+    expect(second.status, second.out).toBe(0)
+    expect(second.out).toContain("kept   lean-build (green)")
+    expect(second.out).toContain("the build of Lean in this worktree is not made from its sources, or not whole: A.Tests.One. It is made so now, before the first check")
+    expect(second.out).toMatch(/gate: green {2}whole-build {2}/)
+    expect(second.out.search(/gate: green {2}whole-build /)).toBe(second.out.search(/gate: green {2}/))
+    expect(started(ran())).toContain("a")
+    rmSync(path.join(dir, "asked-lean"))
+    commit(work, { "a/x": "3" })
+    const third = gate()
+    expect(third.status, third.out).toBe(0)
+    expect([asked(), third.out.includes("whole-build")]).toEqual([true, false])
+  })
+
+  it("when it cannot be built the gate is red with the words of Lake, and no check begins", () => {
+    const { dir, gate, ran } = world({ "b/x": "1" })
+    writeFileSync(path.join(dir, "old-build"), "A.Base\n")
+    writeFileSync(path.join(dir, "red-whole-build"), "")
+    const { status, out } = gate()
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/gate: RED {2}whole-build {2}/)
+    expect(out).toContain("error: lean/A/Base.lean:1:5: Type mismatch")
+    expect(started(ran())).toEqual([])
+  })
+
+  it("the last lines name the files that ran without a key, and a gate that ran nothing has none", () => {
+    const { dir, gate } = world({ "twice/x": "1", "tests/known-failures.json": "[]" })
+    const row = (file: string) => ` ✓ |unit| packages/drt/test/${file}.test.ts (3 tests) 2000ms alone, 90 MiB, no key: read a build of Lean that is not made from the sources (A.Tests.One)`
+    writeFileSync(path.join(dir, "uses-drt-suite"), ["a", "b", "c", "d", "e", "f"].map(row).join("\n"))
+    const { status, out } = gate()
+    expect(status, out).toBe(0)
+    expect(out).toContain("gate: without a key: 6 test file(s) that ran, 12 s; ")
+    expect(out).toContain("gate: KEYS LOST: 6 test files could have a key and have none, 12 s: ")
+    expect(gate().out).not.toContain("without a key")
+  })
+})
+
 describe("the red files of the long checks (T-P6-885)", { timeout: 200_000 }, () => {
   it("a long check that is red notes its files for the first stages of later rounds, a short one does not, nor does one that is green", () => {
     const { dir, gate, work } = world({ "twice/x": "1", "tests/known-failures.json": "[]" })

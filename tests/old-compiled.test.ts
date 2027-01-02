@@ -2,9 +2,9 @@ import { spawn } from "node:child_process"
 import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { compiledModules, removeOldCompiled, removeUnderLock } from "../scripts/lib/old-compiled.mjs"
+import { compiledModules, TARGETS, makeWhole, notWhole, removeOldCompiled, removeUnderLock } from "../scripts/lib/old-compiled.mjs"
 
 /** T-P6-713: what an earlier commit left compiled, and no build of the check has made again, is gone before the tests. With the real Lake, in a package of its own. */
 const lean = processToolchain(resolveLake())
@@ -38,6 +38,44 @@ describe("removeOldCompiled", { timeout: 300_000 }, () => {
     expect(compiled()).toEqual(ALL)
     expect(removeOldCompiled(root)).toEqual([])
     expect(compiled()).toEqual(ALL)
+  })
+
+  const whole = () => notWhole(root, lean, ["A"])
+
+  it("a module of the tests that a broken build left out, or that is older than its source, is named, and then the build is made whole without it (T-P6-885)", async () => {
+    expect(await whole()).toBeNull()
+    // Of 2027-01-02: only the settings of the module were there, and what imports it.
+    for (const file of globSync(".lake/build/**/A/Tests/One.*", { cwd: root }).filter((name) => !name.endsWith(".setup.json"))) rmSync(path.join(root, file))
+    expect(await whole()).toBe("A.Tests.One")
+    expect(makeWhole(root, lean, ["A"])).toEqual({ status: 0, removed: ["A.Tests", "A.Tests.One"] })
+    expect(await whole()).toBeNull()
+    expect(lean.build(root, ["A.Tests"]).exit).toBe(0)
+    put("A.Tests.Two", "import A.Base\ndef two := base + 2\n")
+    expect(await whole()).toBe("A.Tests.Two")
+    expect(makeWhole(root, lean, ["A"])).toEqual({ status: 0, removed: ["A.Tests", "A.Tests.Two"] })
+    put("A.Tests.Two", "import A.Base\ndef two := base\n")
+    expect(lean.build(root, ["A.Tests"]).exit).toBe(0)
+  })
+
+  it("a library that is missing is named and built; one that does not build gives Lake's code and its words, and nothing is removed (T-P6-885)", async () => {
+    for (const file of globSync(".lake/build/**/A/Base.*", { cwd: root })) rmSync(path.join(root, file))
+    expect(await whole()).toBe("A.Base")
+    expect(makeWhole(root, lean, ["A"]).status).toBe(0)
+    expect(await whole()).toBeNull()
+    expect(compiled()).toEqual(ALL)
+    put("A.Base", "def base : Nat := true\n")
+    const said = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const { status, removed } = makeWhole(root, lean, ["A"])
+      expect({ failed: status !== 0, removed }).toEqual({ failed: true, removed: [] })
+      expect(said.mock.calls.join("\n")).toContain("lean/A/Base.lean")
+      expect(said.mock.calls.join("\n")).toContain("lake build A failed")
+    } finally {
+      said.mockRestore()
+      put("A.Base", "def base := 1\n")
+    }
+    expect(lean.build(root, ["A", "A.Tests"]).exit).toBe(0)
+    expect(TARGETS).toContain("TsLean")
   })
 
   it("a changed module that nobody built again: it goes with what imports it, and the others stay", () => {

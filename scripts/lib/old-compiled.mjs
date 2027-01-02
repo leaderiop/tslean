@@ -7,18 +7,27 @@
  *
  * To remove such a file costs nothing: Lake would make it again before it uses it. To build it costs minutes, for something that no test uses.
  *
+ * A build that was broken off leaves such files too, in a worktree where no Lean file changed, so that no check of its gate builds again. On 2027-01-02 one module did so, and 40 test
+ * files of cli ran without a key in each of three gates; over three days it was 39,104 s. So the gate asks before its first stage (`notWhole`, 0.4 s), and has the step
+ * 80-old-compiled-files make it right (`makeWhole`), as the full check and a new worktree do (T-P6-885).
+ *
  * It removes only under the lock on the worktree that every build takes (`flock` on the folder, packages/cli/src/lean/adapter.ts), so no build runs meanwhile;
  * only after Lake has answered, and only what that answer calls out of date, what imports it, and what has no source; and only in folders that are really
  * those of this worktree, not behind a link. In every other case it throws and has removed nothing.
  */
 import { spawnSync } from "node:child_process"
-import { globSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs"
+import { existsSync, globSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs"
 import path from "node:path"
 import { processToolchain, readLakefile, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { leanRunText } from "./lean-run.mjs"
+import { leanRunText, reportLeanRun } from "./lean-run.mjs"
+import { oldBuild, worktree } from "./test-record.mjs"
 
 /** Where the compiled files of a module lie. */
 const BUILT = [".lake/build/lib/lean", ".lake/build/ir"]
+/** What the checks and the tests start, by the names in the lakefile. `TsLean.Tests` is not among them: no test uses it. */
+export const TARGETS = ["TsLean", "TsLean.Examples", "EffectLean", "TsLeanJudge", "TsLeanCorpus", "TsLeanProofs", "TsLeanCorpus.Oracle", "tsl-oracle"]
+/** A program that `verify` builds when it needs it: asked about where it is there. */
+const PROGRAM = "tsl-carry"
 /** What Lake ends with, and says below the name of a module, when it would build and may not. */
 const OUT_OF_DATE = { exit: 3, line: "error: target is out-of-date and needs to be rebuilt" }
 /** What `flock` ends with when it did not get the lock in time. */
@@ -80,6 +89,28 @@ function outOfDate(run) {
   return named.map(([name]) => name.replaceAll(/[«»]/g, "").replaceAll(".", "/"))
 }
 
+/** The programs that are there, by their names in the lakefile. */
+const programsOf = (root) => ["tsl-oracle", PROGRAM].filter((name) => existsSync(path.join(root, ".lake/build/bin", name)))
+
+/**
+ * Is the build of this worktree whole, and every compiled file in it made from its source, also those of `TsLean.Tests`? Null when it is, else the first name that is not. It builds and
+ * removes nothing. The recorder of the test files is asked as if one test had read every compiled file (`oldBuild`), so that the two never judge a build differently.
+ */
+export async function notWhole(root, lean, libraries = TARGETS) {
+  const read = [...compiledModules(root).map((module) => path.relative(realpathSync(root), filesOf(root, module)[0])), ...programsOf(root).map((name) => `.lake/build/bin/${name}`)]
+  const old = await oldBuild(root, worktree(root), read, process.env)
+  if (old !== null) return old
+  const { exit, lines } = lean.build(root, ["--no-build", ...libraries])
+  return exit === 0 ? null : (lines.map((line) => /^✖ \[\d+\/\d+\] \w+ (\S+)/.exec(line)?.[1]).find((name) => name !== undefined) ?? `lake build --no-build ended with ${exit}`)
+}
+
+/** Builds what is missing or out of date, and removes what nobody builds. `status` is that of Lake, whose words are printed when it is not 0. */
+export function makeWhole(root, lean, libraries = TARGETS) {
+  const targets = [...new Set([...libraries, ...programsOf(root)])]
+  const status = reportLeanRun(lean.build(root, targets), `lake build ${targets.join(" ")} failed`)
+  return { status, removed: status === 0 ? removeOldCompiled(root) : [] }
+}
+
 /**
  * Removes them and gives the names of the modules, sorted. `lean` is a `LeanToolchain`. The caller holds the lock. Lake names only the first modules that it
  * would have to build, so what imports them goes too, and it is asked again until it would build nothing.
@@ -121,6 +152,11 @@ export function removeOldCompiled(root, { waitSeconds = 1200 } = {}) {
 
 if (import.meta.main) {
   try {
+    if (process.argv[2] === "--ask") {
+      const old = await notWhole(process.cwd(), processToolchain(resolveLake()))
+      if (old !== null) console.log(old)
+      process.exit(old === null ? 0 : 3)
+    }
     process.stdout.write(JSON.stringify(removeUnderLock(process.cwd(), processToolchain(resolveLake()))))
   } catch (error) {
     console.error(error.message)

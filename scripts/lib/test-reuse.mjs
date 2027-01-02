@@ -8,7 +8,7 @@
  *   next check reuse it. The modules that several of these files import are translated once for all of them (`shared-modules.mjs`); when those are not
  *   as they were made at the end, the check is red and nothing is recorded.
  *   One that was green alone with the inputs it has now and can have no key (it asks git, the load, a network) runs here too, without the tracer
- *   (T-P6-747): vitest begins last, so 21 such files were a second half of the check. A reason that can be chance (`CHANCE`) is measured again.
+ *   (T-P6-747): vitest begins last, so 21 such files were a second half of the check. A reason that can be chance (no-key.mjs) is measured again.
  *   Such a reason counts for the inputs it was found with; after a change of one of them the file is measured again.
  * - **vitest**: it runs in the ordinary vitest run, after the others: those `tests/known-failures.json` names, and a file that was red alone, when the way it ran
  *   alone can be the reason: another date, the tracer, or a load above the guard of the load flakes (load-flakes.mjs). Vitest and the rules of the caller judge it.
@@ -49,6 +49,7 @@ import { fitsBeside, limitHere, nextOf, roomOf, sizes, workersFor } from "./file
 import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.mjs"
 import { noteTaken } from "./marks.mjs"
 import { harmSince } from "./memory-scope.mjs"
+import { isChance } from "./no-key.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { isOverdue, keepMix, LATE_MS, listOf, LONG_ON_THE_LIST_MS, mayBeListed, noteCompared, noteFull, noteWrong, readNet, stateOf, writeNet } from "./net.mjs"
 import { DAYS, EXTRA_MS, fitting, likeliest } from "./red-before.mjs"
@@ -58,11 +59,8 @@ import { buildTracer, changedParts, commitOf, dropRecord, endingOf, FIRST_RED, k
 import { clearRuns } from "./temporary-room.mjs"
 import { findUnproved, removeUnproved, UNPROVED, writeUnproved } from "./unproved.mjs"
 
-/** Why a green run can have no key and the next one with the same inputs has one: something was made or built at the moment when it was looked at. */
-const CHANCE = /^(?:looks behind mounts at a file whose place here is not known \(.*\)|read a build of Lean that is not made from the sources(?: \(.*\))?|.* changed while it ran)$/
 /** Not of a run alone as it is made here: it was green only with another date, or at a later try. Older records say the first in other words. */
 const NOT_ALONE = [FIRST_RED, "depends on the date", "a test was green only at a later try"]
-const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason))
 
 /** The state of the list of recordings that the test `file` asks for (`requestsFile` of `packages/translate/test/support/recorded-program.ts`). */
 const asksOf = (tree, file) => tree.state(file.replace(/^packages\/([^/]+)\/test\/(.+)\.test\.ts$/, "packages/translate/test/recorded/requests/$1/$2.json"))

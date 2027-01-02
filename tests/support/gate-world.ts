@@ -259,7 +259,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-places.mjs", "scripts/lib/red-before.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/left-files.mjs", "scripts/lib/package-store.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-places.mjs", "scripts/lib/red-before.mjs", "scripts/lib/no-key.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/left-files.mjs", "scripts/lib/package-store.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }
@@ -281,7 +281,10 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   put(primary, "late/list", "")
   put(primary, "scripts/heavy.mjs", HEAVY)
   put(primary, "scripts/run-generators.mjs", PREPARES)
-  put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")
+  put(primary, "scripts/run-check.mjs", `import "./lib/whole-build.mjs"\nprocess.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n`)
+  // The build of Lean in this worktree: `old-build` names what is not made from its source, and `red-whole-build` has Lake fail (T-P6-885).
+  put(primary, "scripts/lib/old-compiled.mjs", `import { appendFileSync, existsSync, readFileSync } from "node:fs"\nconst old = process.env.GATE_NOTES + "/old-build"\nappendFileSync(process.env.GATE_NOTES + "/asked-lean", "x")\nif (existsSync(old)) console.log(readFileSync(old, "utf8"))\nprocess.exit(existsSync(old) ? 3 : 0)\n`)
+  put(primary, "scripts/lib/whole-build.mjs", `import { existsSync, rmSync } from "node:fs"\nif (process.argv.includes("80-old-compiled-files")) {\n  if (existsSync(process.env.GATE_NOTES + "/red-whole-build")) {\n    console.log("error: lean/A/Base.lean:1:5: Type mismatch")\n    process.exit(1)\n  }\n  rmSync(process.env.GATE_NOTES + "/old-build")\n}\n`)
   put(primary, ".gitignore", ".tmp/\nnode_modules/\n")
   put(primary, "vitest.config.ts", "export const SPAWNING_TESTS = [\n]\nexport default {}\n")
   put(primary, TASK_FILE, "---\nid: T-P0-01\nstatus: review\n---\n")

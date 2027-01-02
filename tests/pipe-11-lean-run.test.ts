@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { emitModule } from "../src/emitLean.ts"
 import { extractModule } from "../src/extract.ts"
 import { formatLeanDiagnostic, leanRunText, reportLeanRun } from "../scripts/lib/lean-run.mjs"
+import { TARGETS } from "../scripts/lib/old-compiled.mjs"
 import { repositoryOfLinks, withLean } from "../packages/cli/test/support/fake-lake.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -101,7 +102,7 @@ describe("the lake check steps print lake's failure text (a fake lake through TS
     ["75-lake-corpus", "TsLeanCorpus", "lake build TsLeanCorpus failed: at least one corpus module does not build"],
     ["76-lake-proofs", "TsLeanProofs", "lake build TsLeanProofs failed"],
     ["80-lake-oracle", "tsl-oracle", "lake build tsl-oracle failed"],
-    ["80-old-compiled-files", "EffectLean", "lake build EffectLean TsLeanJudge failed"],
+    ["80-old-compiled-files", "TsLean", `lake build ${TARGETS.join(" ")} failed`],
   ] as const) {
     it(`${step}: exits with lake's code and prints its diagnostic, its other lines and the step's heading`, async () => {
       const err = vi.spyOn(console, "error").mockImplementation(() => {})
