@@ -91,3 +91,8 @@ By the clock the round of 19:04 would not have been shorter for certain: `cli-fi
 - **Not shown by this round:** no quick check was red in it, so the new rule did not act. The rows of tests/gate-stages.test.ts hold it.
 - **Open, by plan:** the comparison of the two orders on the evening of 2027-01-02. The box stays open, and the numbers come into this log.
 - Not run: the whole cli suite, by the rule of the gate; `pnpm check`; mutation tests.
+
+### 2027-01-02T00:11Z · obj-O3 · done → done (two rows of the tests repaired)
+- **Red in the gate of place 2 at a31fefda3:** the row "a long one that is red already is not named as ended by a red quick check after it" of tests/gate-stages.test.ts. The row about the build of Lean was red here once in the same way.
+- **Cause:** each row let the next check start at the last line of the command before it. The process ends after that line, so on a loaded machine the gate can see the other check end first. With a command that stays three seconds after its last line, the old first row is red with the same text.
+- **Repaired** in a7b0c3c78 on tsl/O3-stages-row: both wait for the red record that the gate writes. The gate is not changed. 22 of 22 rows and the nine quick checks are green; reviewed by a4acaf9379d5cf3d7: yes.
