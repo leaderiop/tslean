@@ -11,8 +11,13 @@ import { LIBRARY_EFFECTS, LIBRARY_OBJECTS, type LocatedReliance } from "./realm.
 
 type LibraryObject = "Date" | "Map" | "Set"
 
-/** The kind of library object that `type` is; a dictionary is none. */
-const libraryObject = (type: TsirType): LibraryObject | undefined => (type.k === "map" && type.plain !== true ? "Map" : type.k === "set" ? "Set" : isDateValueType(type) ? "Date" : undefined)
+/** Whether a type is the one of each kind of library object, in the order in which the entries name them; a dictionary is none. */
+const LIBRARY_OBJECT: Readonly<Record<LibraryObject, (type: TsirType) => boolean>> = {
+  Date: isDateValueType,
+  Map: (type) => type.k === "map" && type.plain !== true,
+  Set: (type) => type.k === "set",
+}
+const KINDS = Object.entries(LIBRARY_OBJECT) as readonly (readonly [LibraryObject, (type: TsirType) => boolean])[]
 
 /** Whether a built-in puts its argument at the place `at` into a collection as it is, and asks it nothing. Any other may ask it: `xs.concat(m)` asks `m`
  * whether it is to be spread, and `Array.from(m)` for its elements. No library object is a key of a map (`TSL-E113`). */
@@ -28,8 +33,7 @@ function kindsOf(type: TsirType, decls: DeclTable): readonly LibraryObject[] {
   if (own.k === "option") return kindsOf(own.some, decls)
   const union = resolveDecl(own, decls)
   if (union?.k === "typeofUnion") return [...new Set(union.members.flatMap((member) => kindsOf(member, decls)))]
-  const kind = libraryObject(own)
-  return kind === undefined ? [] : [kind]
+  return KINDS.flatMap(([kind, is]) => (is(own) ? [kind] : []))
 }
 
 /** Every place of `program` that asks a library object which the program did not make, per function and constant in the order of the source. */
@@ -38,7 +42,7 @@ export function libraryObjectReliances(program: TsirProgram, library: LibraryApp
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const isMade = madeByProgram(functions, constants, decls)
-  const holders = (["Date", "Map", "Set"] as const).map((kind) => ({ kind, isIn: typesHolding(decls, (part) => libraryObject(part) === kind) }))
+  const holders = KINDS.map(([kind, is]) => ({ kind, isIn: typesHolding(decls, is) }))
   /** The kinds of library object in a value of `type`, at any depth. */
   const kindsWithin = (type: TsirType): readonly LibraryObject[] => holders.flatMap(({ kind, isIn }) => (isIn(type) ? [kind] : []))
   const ofDecl = (decl: DeclId, visit: (visitor: TsirVisitor) => void): LocatedReliance[] => reliancesOf(decl, visit, decls, library, (value) => isMade(decl, value), kindsWithin)
