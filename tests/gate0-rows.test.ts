@@ -108,12 +108,21 @@ describe("the judge of a report: a row of OPEN", () => {
     ["the project has an option missing", refusedProject("a.ts:1:1: TSL-E002 x")],
     ["a report is empty and says nothing", report({ ...nothing, steps: stops("extract") })],
     ["a report is empty and each step passes", report(nothing)],
-    ["a report is empty after a later step", report({ ...nothing, steps: stops("build", "a.ts:3:7: TSL-E015 x") })],
+    ["a report is empty after a later step", report({ ...nothing, steps: stops("translate", "a.ts:3:7: TSL-E015 x") })],
     ["other declarations are there", report({ ...nothing, declarations: [{ ...decl(), id: "v:a.ts#g" }], steps: stops("extract", "a.ts:3:7: TSL-E015 x") })],
-    ["the proofs do not build", report({ verdict: "fail", theorems: [], steps: stops("build", "x") })],
     ["a refusal has no code", report({ theorems: [], declarations: [{ ...decl(), extraction: { status: "refused", codes: [] } }] })],
   ])("is red when %s", (_, of) => {
     expect(red({ OPEN }, of)).toEqual([gone])
+  })
+
+  it("says that the proof file does not build, and because of which theorem", () => {
+    const failed = (...failures: Report["steps"][number]["failures"]) => report({ verdict: "fail", theorems: [], steps: stops("build").map((s) => s.step === "build" ? { ...s, failures } : s) })
+    const two = failed({ theorem: "u", message: "no `g`" }, { theorem: "u", message: "and more" }, { theorem: null, message: "x" })
+    const why = "its proof file does not build because of u: no `g`; x"
+    expect(red({ OPEN }, two)).toEqual([`p: G0-0 t: neither refused nor named, and ${why}`])
+    expect(red({ OPEN: [{ ...row, value: { set: "programs", decl: "v:b.ts#g" } }] }, two)).toEqual([`p: G0-0 t: ${why}, and the comparison says nothing of v:b.ts#g`])
+    expect(red({ NAMED: [{ project: "p", theorem: "t", by: /x/ }] }, two)).toContain(`p: t: ${why}`)
+    expect(red({ OPEN }, failed())).toEqual(["p: G0-0 t: neither refused nor named, and its proof file does not build because of nothing that the report says"])
   })
 
   it.each(["extraction", "translation"] as const)("is red for an error of ts-lean itself that refuses it in the %s", (at) => {

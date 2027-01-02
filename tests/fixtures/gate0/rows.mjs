@@ -4,7 +4,8 @@
  *  - the declaration is refused, or its whole project for an error in the file of the declaration, but never for an error of ts-lean itself, or
  *  - the theorem names why: a statement among its assumptions matches `words`, or
  *  - the model gives the right value: the theorem is not PROVEN any more, and the comparison `value` finds the function equal to Node.
- *  A theorem that is gone for another reason (its file does not build) is red. Whoever repairs says it in other words changes `words` here. */
+ *  A theorem that is gone for another reason (its file does not build) is red: two that a repair answers in different ways, one refused and one named, stand in
+ *  projects of their own. Whoever repairs says it in other words changes `words` here. */
 export const OPEN = [
   { id: "G0-1", project: "t01-kind-of-a-record", theorem: "isList_never", decl: "v:index.ts#isList", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
   { id: "G0-1", project: "t01-kind-of-a-record", theorem: "kind_always", decl: "v:index.ts#kind", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
@@ -18,7 +19,7 @@ export const OPEN = [
   { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-9", project: "t37-a-package-that-hands-on-its-own-effect", theorem: "second_2", decl: "v:main.ts#second", words: /code of `?kit`?|`kit` hands on/i },
-  { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
+  { id: "G0-7", project: "t45-a-value-of-the-program-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
   { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "from_caller", decl: "v:main.ts#fromCaller", words: /`then`/ },
   { id: "G0-8", project: "t33-options-of-an-agent", theorem: "count_2", decl: "v:state.ts#count", words: /native code/i },
   { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "next_2", decl: "v:main.ts#next", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },

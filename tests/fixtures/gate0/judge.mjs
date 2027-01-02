@@ -11,7 +11,7 @@ export const isDefect = (text) => DEFECT.test(text)
 /** @typedef {{ status: string, codes?: readonly string[] }} Stage
  *  @typedef {{ id: string, extraction: Stage, translation?: Stage | null }} Declaration
  *  @typedef {{ name: string, status: string, assumptions: readonly string[], boundaries: readonly string[] }} Theorem
- *  @typedef {{ step: string, status: string, failures: readonly { message: string }[] }} Step
+ *  @typedef {{ step: string, status: string, failures: readonly { message: string, theorem?: string | null }[] }} Step
  *  @typedef {{ verdict: string, steps: readonly Step[], assumptions: readonly { id: string, statement: string }[], declarations: readonly Declaration[], theorems: readonly Theorem[] }} Report
  *  @typedef {{ set: string, decl: string, zone?: string }} Value
  *  @typedef {{ OPEN?: readonly { id: string, project: string, theorem: string, decl: string, words: RegExp, value?: Value }[],
@@ -47,6 +47,16 @@ export const refusedIn = (report, id) => {
   return codes.length > 0 && !codes.some((c) => SETUP.has(c) || isDefect(c)) ? `the project, ${[...new Set(codes)].join(" ")}` : undefined
 }
 
+/** Why there is no theorem in a report whose proof file does not build: the first error of each theorem that has one. Nothing where the file builds.
+ *  @param {Report} report @returns {string | undefined} */
+const unbuilt = (report) => {
+  const build = report.steps.find((s) => s.step === "build")
+  if (build?.status !== "fail") return undefined
+  const first = new Map(build.failures.map((f) => [f.theorem ?? "", f.message]).reverse())
+  const why = [...first].reverse().map(([theorem, message]) => `${theorem === "" ? "" : `${theorem}: `}${message}`).join("; ")
+  return `its proof file does not build because of ${why === "" ? "nothing that the report says" : why.slice(0, 300)}`
+}
+
 /** @param {{ name: string, report: Report, rows: Rows, compare: (value: Value) => { verdict: string, returned: number } | undefined }} given
  *  @returns {Line[]} */
 export const judge = ({ name, report, rows, compare }) => {
@@ -61,6 +71,7 @@ export const judge = ({ name, report, rows, compare }) => {
   /** @param {Theorem} t @param {RegExp} words */
   const says = (t, words) => report.assumptions.some((a) => t.assumptions.includes(a.id) && words.test(a.statement))
   const proven = report.theorems.filter((t) => t.status === "PROVEN").length
+  const built = unbuilt(report)
 
   for (const defect of defectsIn(report)) say(false, `an error of ts-lean itself: ${defect}`)
 
@@ -71,18 +82,18 @@ export const judge = ({ name, report, rows, compare }) => {
     const t = of(row.theorem)
     if (refused !== undefined) say(true, `${title}: refused (${refused})`)
     else if (t?.status === "PROVEN") { const named = says(t, row.words); say(named, `${title}: ${named ? "named" : "PROVEN, false in Node, and nothing at the theorem says why"}`) }
-    else if (row.value === undefined) say(false, `${title}: neither refused nor named, and not PROVEN: say in rows.mjs what the model answers now`)
+    else if (row.value === undefined) say(false, `${title}: neither refused nor named, and ${built ?? "not PROVEN: say in rows.mjs what the model answers now"}`)
     else {
       const v = compare(row.value)
       const right = v?.verdict === "equal" && v.returned > 0
-      say(right, `${title}: ${right ? "the model gives Node's value" : `not PROVEN, and the comparison says ${v?.verdict ?? "nothing"} of ${row.value.decl}`}`)
+      say(right, `${title}: ${right ? "the model gives Node's value" : `${built ?? "not PROVEN"}, and the comparison says ${v?.verdict ?? "nothing"} of ${row.value.decl}`}`)
     }
   }
 
   const named = (rows.NAMED ?? []).filter(here)
   for (const row of named) {
     const t = of(row.theorem)
-    if (t?.status !== "PROVEN") { say(false, `${row.theorem} is not PROVEN any more: if what it speaks of is refused, move the row to REFUSED`); continue }
+    if (t?.status !== "PROVEN") { say(false, built === undefined ? `${row.theorem} is not PROVEN any more: if what it speaks of is refused, move the row to REFUSED` : `${row.theorem}: ${built}`); continue }
     if (![...t.assumptions, ...t.boundaries].some((id) => row.by.test(id))) say(false, `${row.theorem} is PROVEN and false in Node, and ${row.by} is not at the theorem any more`)
     else if (row.words !== undefined && !says({ ...t, assumptions: t.assumptions.filter((id) => row.by.test(id)) }, row.words)) say(false, `${row.theorem} is PROVEN and false in Node, and ${row.by} does not say why any more`)
   }
