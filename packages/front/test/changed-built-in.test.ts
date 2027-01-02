@@ -2,8 +2,6 @@ import { mkdirSync, symlinkSync } from "node:fs"
 import * as nodeModule from "node:module"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { createContext, runInContext, runInNewContext } from "node:vm"
 import { describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
@@ -13,6 +11,7 @@ import { Source } from "../src/lower/built-in-source.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
+import { realmsApart } from "../../../tests/support/realms.mjs"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CODE_ON_A_PROTOTYPE, GETS_THE_GLOBAL_OBJECT, NOT_SHOWN, UNDER_A_FALSE_TYPE, WAYS_TO_A_WRITE, WAYS_TO_USE } from "./support/changed-built-in-programs.ts"
 import { abs, includes, isInteger, pi, project, removeProjects, trim, type Case } from "./support/changed-built-in-project.ts"
@@ -20,6 +19,7 @@ import { shareChecker } from "./support/kept-checker.ts"
 import { NOTE_OF_F, realmEntries } from "./support/unshown-entry.ts"
 
 shareChecker()
+const realms = realmsApart()
 
 // The hand-written `node:module` declaration of the workspace does not have it.
 const { stripTypeScriptTypes } = nodeModule as unknown as { readonly stripTypeScriptTypes: (code: string) => string }
@@ -33,7 +33,7 @@ const withoutUsing = (text: string): string => text.replaceAll(/\{ using (\w+) =
 function inNode(files: readonly string[], call: string): string {
   const code = files.map((text) => `{\n${stripTypeScriptTypes(withoutUsing(text).replaceAll(/^(import .*|export \{\})$/gm, "").replaceAll(/^export /gm, ""))}\n`).join("")
   // (In Node the global object has itself under a name that a loop finds.)
-  return runInContext(`"use strict"; globalThis.global = globalThis; ${code}\ntry { globalThis.answer = String(${call}) } catch (e) { globalThis.answer = "throws " + e }\n${"}".repeat(files.length)}\nanswer`, createContext({ console })) as string
+  return realms.answer(`"use strict"; globalThis.global = globalThis; ${code}\ntry { globalThis.answer = String(${call}) } catch (e) { globalThis.answer = "throws " + e }\n${"}".repeat(files.length)}\nanswer`) as string
 }
 
 const G = "(..._: any[]): any => 7"
@@ -1015,7 +1015,7 @@ const PROBE = `(readers, names) => {
 function changedInNode(): readonly (Pick<BuiltInChange, "owner" | "side" | "member"> & { readonly reader: string })[] {
   const readers = Object.entries(READERS).map(([name, text]) => `${name}: ${text}`).join(",\n")
   const names = [...new Set([...READ_UNNAMED, ...catalogueRows().filter((row) => row.ref.placement === "instance").map((row) => row.ref.member), "n", "a", "b", "0", "1", "3"])]
-  return JSON.parse(runInContext(`(${PROBE})(${stripTypeScriptTypes(`({${readers}})`)}, ${JSON.stringify(names)})`, createContext({}))) as never
+  return JSON.parse(realms.answer(`(${PROBE})(${stripTypeScriptTypes(`({${readers}})`)}, ${JSON.stringify(names)})`) as string) as never
 }
 
 describe("who uses a built-in", () => {
@@ -1049,7 +1049,7 @@ describe("who uses a built-in", () => {
 it("an assignment to the length, the name or the prototype of a constructor changes nothing in Node", () => {
   const owners = JSON.stringify([...new Set(catalogueRows().map((row) => row.ref.owner))])
   const code = `const C = globalThis; ${owners}.flatMap((o) => typeof C[o] !== "function" || !Object.hasOwn(C[o], "prototype") ? [] : ["length", "name", "prototype"].map((m) => { const old = C[o][m]; try { C[o][m] = {} } catch {} return [o, C[o][m] === old] }))`
-  const seen = runInNewContext(code) as readonly (readonly [string, boolean])[]
+  const seen = realms.answer(code) as readonly (readonly [string, boolean])[]
   expect(seen.length).toBeGreaterThan(30)
   expect(seen.filter(([, isSame]) => !isSame)).toEqual([])
 })

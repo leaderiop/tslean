@@ -3,10 +3,9 @@ import * as nodeModule from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { createContext, runInContext } from "node:vm"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { realmsApart } from "../../../tests/support/realms.mjs"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
@@ -16,6 +15,7 @@ import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
 
 shareChecker()
+const realms = realmsApart()
 
 /** T-P6-563 (ADR-EL-006): what a file without import and export declares is global for the checker and local for Node. */
 
@@ -185,14 +185,13 @@ function inBoth(files: Files): string {
   return `Node ${stdout.trim() || stderr}, page ${pageOf(files)}`
 }
 function pageOf(files: Files): unknown {
-  const page = createContext({})
   // What a browser has beside the language, as far as the rows use it: names of the global object, and the functions that run a text.
-  runInContext(`globalThis.window = globalThis.self = globalThis.frames = globalThis.top = globalThis.root = globalThis
+  const browser = `globalThis.window = globalThis.self = globalThis.frames = globalThis.top = globalThis.root = globalThis
     const run = (code) => (typeof code === "string" ? (0, eval)(code) : code())
     globalThis.setTimeout = globalThis.setInterval = run
-    globalThis.document = { defaultView: globalThis, write: (html) => run(html.replace(/<.?script>/g, "")) }`, page)
-  for (const text of Object.values(files)) runInContext(stripTypeScriptTypes(text).replaceAll(/^export .*$/gm, ""), page)
-  return runInContext("f()", page)
+    globalThis.document = { defaultView: globalThis, write: (html) => run(html.replace(/<.?script>/g, "")) }`
+  const scripts = Object.values(files).map((text) => stripTypeScriptTypes(text).replaceAll(/^export .*$/gm, ""))
+  return realms.answer([browser, ...scripts, "f()"])
 }
 
 describe("a file without import and export is taken as a module of its own", () => {

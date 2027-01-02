@@ -2,9 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import * as nodeModule from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { createContext, runInContext } from "node:vm"
 import { afterAll, describe, expect, it } from "vitest"
+import { realmsApart } from "../../../tests/support/realms.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { fileOf, Source } from "../src/lower/built-in-source.ts"
@@ -14,6 +13,7 @@ import { ALTERED, COMPILED, ENDS, GOES_ON, MORE_TARGETS, READERS, SEEN, SHOWN_TA
 import { programConfig } from "./support/program-config.ts"
 
 shareChecker()
+const realms = realmsApart()
 
 /** T-P6-490 (EL-COMP-007 §10): a write is silent only where the source shows that the program made its target. */
 
@@ -34,7 +34,7 @@ function changedInNode(title: string, text: string): readonly string[] {
   const answers = `[${NAMES.map((name) => `(() => { try { return String(${name}(${GIVEN[name] ?? `"abc"`})) } catch { return "throws" } })()`).join(", ")}]`
   // (The program can have changed the members of a list, so the answers are compared by index.)
   const code = `"use strict"\n${js(READERS)}\nconst before = ${answers}\ntry {\n${COMPILED[title]?.replace("export const go", "const go") ?? js(text)}\ngo()\n} catch { }\nconst after = ${answers}, out = { __proto__: null }\nfor (let i = 0; i < before.length; i++) out[i] = before[i] !== after[i]\nout`
-  const seen = runInContext(code, createContext({})) as Readonly<Record<number, boolean>>
+  const seen = realms.answer(code) as Readonly<Record<number, boolean>>
   return NAMES.filter((_, i) => seen[i])
 }
 
@@ -93,7 +93,7 @@ const WRITERS = `(() => {
   return [...found]
 })()`
 it("the functions of the library that write to what they get, or to what they are called on, are these", () => {
-  const found = (runInContext(WRITERS, createContext({})) as string[]).map((one) => one.split(" ") as [owner: string, member: string, place: string])
+  const found = (realms.answer(WRITERS) as string[]).map((one) => one.split(" ") as [owner: string, member: string, place: string])
   // The three of RegExp write `lastIndex`, which no prototype has. A frozen object keeps its members.
   const at = (...places: readonly string[]) => new Set(found.filter(([owner, member, place]) => places.includes(place) && owner !== "RegExp" && !["freeze", "seal"].includes(member)).map(([, member]) => member))
   expect(at("this")).toEqual(TO_THE_RECEIVER)
@@ -178,10 +178,10 @@ describe("a function of the library out of an object that the program has made",
       `const h: any = ${holder}.${name}; h.call(${on}, ${args})`, `const { ${name}: h }: any = ${holder}; h.call(${on}, ${args})`, `((h: any) => h.call(${on}, ${args}))(${holder}.${name})`,
     ].map((way) => `${setup}; ${way.replace(/^\(/, "void (")}`))
   }
-  /** Is one of the targets another one after the line ran in Node? */
-  const changes = (line: string): boolean => runInContext(`"use strict"; const own = { Obj: Object, Arr: Array, t: [], fns: { assign: Object.assign, defineProperty: Object.defineProperty, set: Reflect.set }, proto: "__proto__" }, k = "constructor", f = () => 7
+  /** Is one of the targets another one after the line ran in Node? For each line. */
+  const changes = (lines: readonly string[]): readonly unknown[] => realms.answers(lines.map((line) => `"use strict"; const own = { Obj: Object, Arr: Array, t: [], fns: { assign: Object.assign, defineProperty: Object.defineProperty, set: Reflect.set }, proto: "__proto__" }, k = "constructor", f = () => 7
 try { ${stripTypeScriptTypes(`{ ${line} }`)} } catch { }
-Reflect.ownKeys(own.t).length !== 1 || [Number, Object, String].some((one) => "zz" in one)`, createContext({})) as boolean
+Reflect.ownKeys(own.t).length !== 1 || [Number, Object, String].some((one) => "zz" in one)`))
 
   it("is found wherever Node changes the target", () => {
     // (A member that is deleted somewhere counts in the whole project.)
@@ -189,15 +189,16 @@ Reflect.ownKeys(own.t).length !== 1 || [Number, Object, String].some((one) => "z
     const groups = [INHERITS.filter((taken) => !isDeleting(taken)), ...INHERITS.filter(isDeleting).map((taken) => [taken])].map((group) => group.flatMap(written))
     const lines = groups.flat()
     const what = groups.flatMap((group) => found(group, false, false))
-    const changed = lines.map(changes)
+    const changed = changes(lines), changing = new Set(lines.filter((_, i) => changed[i]))
     expect(changed.filter(Boolean).length).toBeGreaterThan(300)
-    expect(INHERITS.filter((taken) => !written(taken).some(changes))).toEqual([])
+    expect(INHERITS.filter((taken) => !written(taken).some((line) => changing.has(line)))).toEqual([])
     expect(lines.filter((_, i) => changed[i] && what[i] === "")).toEqual([])
   })
   it("is none where the program says what it is", () => {
     const lines = DECLARES.flatMap(written).filter((line) => !line.includes("const {") && !line.includes("{ push: h }"))
     const what = found(lines, false, false)
-    expect(lines.filter(changes)).toEqual([])
+    const changed = changes(lines)
+    expect(lines.filter((_, i) => changed[i] !== false)).toEqual([])
     expect(lines.map((line, i) => [line, what[i]]).filter(([, one]) => one !== "")).toEqual([])
   })
   // (Node does not run the second one; what tsc makes of it has no such member.)
@@ -233,7 +234,7 @@ describe("a member under a key that nobody knows", () => {
   })
   /** Each line runs with each value of the library as `own` and each name that one of them has as `k`, and then every built-in object is as it was. */
   it.each(ENDS.filter((line) => !line.includes("(own[k] = 1)")))("changes nothing in Node: %s", (line) => {
-    const changed: unknown = runInContext(`(() => {
+    const changed = realms.answer(`(() => {
       const owners = [Object, Function, Array, Math, Reflect, JSON, Map, Object.prototype, Function.prototype, Array.prototype, Map.prototype, String.prototype, RegExp.prototype, Promise.prototype]
       const state = () => owners.flatMap((o) => Reflect.ownKeys(o).map((key) => { const d = Reflect.getOwnPropertyDescriptor(o, key); return [o, key, d.value, d.get, d.set] }).concat([[o, "proto", Reflect.getPrototypeOf(o)]])).flat()
       const f = () => 7, before = state()
@@ -241,7 +242,7 @@ describe("a member under a key that nobody knows", () => {
       for (const own of [...owners, {}, [1], () => 1, "a", /a/]) for (const k of names) { try { (() => { ${stripTypeScriptTypes(line)} })() } catch { } }
       const after = state()
       return before.length !== after.length || before.some((one, i) => !Object.is(one, after[i]))
-    })()`, createContext({}))
+    })()`)
     expect(changed).toBe(false)
   })
 })
