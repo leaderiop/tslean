@@ -91,17 +91,17 @@ describe.runIf(linux)("shared modules", () => {
 
     it("stays for all when a file can reach it only by an import(), or none can, or when it is no code", () => {
       write()
-      const [LATER, NOBODY, MANIFEST] = ["packages/p/src/later.mjs", "packages/p/src/nobody.mjs", "packages/p/package.json"]
-      const left = () => withoutHelpers(worktree(root), ALL, [HELPER, LATER, NOBODY, MANIFEST, "packages/p/src/gone.mjs"])
+      const [LATER, UNREACHED, MANIFEST] = ["packages/p/src/later.mjs", "packages/p/src/unreached.mjs", "packages/p/package.json"]
+      const left = () => withoutHelpers(worktree(root), ALL, [HELPER, LATER, UNREACHED, MANIFEST, "packages/p/src/gone.mjs"])
       put(MANIFEST, '{ "name": "p", "type": "module" }\n')
-      for (const name of [LATER, NOBODY]) put(name, "export const later = 7\n")
+      for (const name of [LATER, UNREACHED]) put(name, "export const later = 7\n")
       const side = (late: string) => put(SIDE, `import { help } from "./helper.mjs"\nimport "../package.json"\n${late}export const side = help\n`)
       side('import "./later.mjs"\n')
-      expect(left(), "each file that can reach them has them on its list").toEqual([NOBODY, MANIFEST, "packages/p/src/gone.mjs"])
+      expect(left(), "each file that can reach them has them on its list").toEqual([UNREACHED, MANIFEST, "packages/p/src/gone.mjs"])
       side("")
       test(A, "  expect(1).toBe(1)", 'import "../src/later.mjs"')
       put(LEAF_SOURCE, 'export const leaf = 7\nexport const ask = () => import("./later.mjs")\n')
-      expect(left(), "the last file may not have it").toEqual([LATER, NOBODY, MANIFEST, "packages/p/src/gone.mjs"])
+      expect(left(), "the last file may not have it").toEqual([LATER, UNREACHED, MANIFEST, "packages/p/src/gone.mjs"])
     })
   })
 
