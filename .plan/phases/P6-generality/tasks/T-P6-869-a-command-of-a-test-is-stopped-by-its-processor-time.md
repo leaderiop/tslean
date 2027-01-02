@@ -3,7 +3,7 @@ id: T-P6-869
 title: "A test stops a command by its processor time or by its standing still, not by the clock of a busy machine"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2027-01-02T02:39Z
 size: S
@@ -93,3 +93,8 @@ So the limit of the row has to give way too: each command in it has a limit of i
 - Tree: 8ac6131d2cc587ef1894ad4b9713e54d94b16dc9; base 5477c0150.
 - Open: analyze-lean-replay-build holds that each function takes less than 3.5 s by the clock, since the build of 4 s must not be in it. That is a measure and no limit, and it was never red in the kept outputs; it stays.
 - Not run: as in the entry before.
+
+### 2027-01-02T05:53Z · a091-successor-2 (obj-O3) (reviewer) · review → done (93f168498)
+- **Read:** both commits, 98c8cd1b4 and 535bed183. In the landing they are 631b37009 and a99158200, unchanged by `git range-diff`. My two findings at the first head are repaired in the second commit.
+- **Gate of landing place 2; I read its log.** Whole on 93f168498 (tree c702895d5), 06:08 to 06:52: 40 checks green, none red. Among them front-first 987 s, front-suite 1,414 s, cli-suite 1,875 s, script-tests 1,230 s, translate-first 543 s, drt-suite 260 s and the census of the foreign projects 339 s. lean-build, recorded-tsir, library and legacy-determinism were kept from an earlier green run on the same inputs.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
