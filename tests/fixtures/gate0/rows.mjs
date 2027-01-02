@@ -10,8 +10,6 @@
 export const OPEN = [
   { id: "G0-6", project: "t30-a-second-copy-of-effect", theorem: "second_2", decl: "v:main.ts#second", words: /not a copy that (we|was) compared|another copy|second copy/i },
   { id: "G0-9", project: "t37-a-package-that-hands-on-its-own-effect", theorem: "second_2", decl: "v:main.ts#second", words: /code of `?kit`?|`kit` hands on/i },
-  { id: "G0-7", project: "t45-a-value-of-the-program-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
-  { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "from_caller", decl: "v:main.ts#fromCaller", words: /`then`/ },
   { id: "G0-8", project: "t33-options-of-an-agent", theorem: "count_2", decl: "v:state.ts#count", words: /native code/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "other_3", decl: "v:other.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
@@ -28,6 +26,7 @@ export const NAMED = [
   { project: "t15-a-value-that-holds-itself", theorem: "last_ends", by: /^c:callers$/, words: /(holds|contains|reaches) itself|leads back to itself|cyclic (value|object|record|list|data)|\b(value|object|record|list)s?\b (that )?(is|are|in|on|with|forms?|makes?) (an? )?(cycle|ring)\b/i },
   { project: "t44-an-effect-with-its-own-iterator", theorem: "same", by: /^a:realm\.7\.yielded\.\d+$/, words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits iterator\b/ },
   { project: "t44-an-effect-with-its-own-iterator", theorem: "same_kept", by: /^a:realm\.7\.mapped\.\d+$/, words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits `value`/ },
+  { project: "t32-a-value-with-a-member-then", theorem: "from_caller", by: /^a:then\.give\.1$/, words: /`then`/ },
   ...["same", "same_big", "wrapped", "through", "by_value", "not_one", "all_equal", "bool_form", "in_value", "or_else", "by_name", "bound_one", "got"].map((theorem) => ({ project: "t09-both-stop", theorem, by: /^stop-unseen$/ })),
   { project: "t11-premises-that-cannot-hold", theorem: "e_model", by: /^stop-unseen$/ },
   { project: "t12-effects", theorem: "same_stop", by: /^stop-unseen$/ },
@@ -69,6 +68,7 @@ export const REFUSED = [
   { project: "t40-require-of-a-module-that-waits", decl: "v:main.ts#total", code: "TSL-E242", theorem: "total_3" },
   { project: "t42-an-es-module-with-its-own-es-module-mark", decl: "v:main.ts#total", code: "TSL-E242", theorem: "total_2" },
   { project: "t43-a-parameter-that-is-written-before-the-question", decl: "v:main.ts#own", code: "TSL-E305", theorem: "own_false" },
+  { project: "t45-a-value-of-the-program-with-a-member-then", decl: "v:main.ts#inside", code: "TSL-E407", theorem: "inside_1" },
 ]
 
 /** Theorems that were PROVEN and false, and of which the model now gives Node's value: the proof file fails at each, and nowhere else, and `value` is equal to Node.
