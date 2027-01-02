@@ -73,6 +73,7 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
    * the patterns accept one. */
   const ALLOWED: Readonly<Record<string, string>> = {
     "adapters/effect-release.ts found": "what the files of an installed package are, by its folder: they are read once in a process (T-P6-804), and no extraction changes them",
+    "lower/loads-the-project.ts SAID": "what the words of a file say, by its path and with the text that was read (T-P6-847): each extraction reads the text again and compares it, so another text is another question (cycle-outside.test.ts)",
     "node-reads.ts answers": "what Node says of a project, by a hash of all that the answer is made from (T-P6-860): a change of it is another question (node-reads-once.test.ts)",
     "node-reads.ts reader": "the thread that is asked whether Node reads the files of a project (T-P6-871): no answer depends on an earlier question (node-reads-kept.test.ts)",
     "trust.ts assumptionCounter": "reset at the start of every extraction (resetTrustAssumptionIds); no branch reads its history",

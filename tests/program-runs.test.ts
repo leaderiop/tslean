@@ -35,6 +35,7 @@ const OURS: Readonly<Record<string, Place>> = {
   "packages/drt/src/zones.ts": { lines: 3, runs: "its own table of a time zone" },
   "packages/front/src/registry/index.ts": { lines: 1, runs: "the registry" },
   "packages/front/src/tsapi/compiler-program.ts": { lines: 3, runs: "nothing: it finds our compiler" },
+  "packages/front/src/lower/loads-the-project.ts": { lines: 1, runs: "nothing: a list of names" },
   "packages/front/src/lower/node-exports.ts": { lines: 1, runs: "nothing: a list of names" },
   "packages/front/src/lower/node-global-members.ts": { lines: 1, runs: "nothing: a list of names" },
   "packages/smt/src/z3-instance.ts": { lines: 2, runs: "nothing: it finds a file of z3" },

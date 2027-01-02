@@ -239,17 +239,17 @@ export interface Said {
   readonly given: readonly { readonly name: string; readonly start: number }[]
 }
 /** By the path of the file, with the text that was read: a package is read as words once in a process, and a file that has changed once more. */
-const SAID = new Map<string, { readonly text: string; readonly said: Said }>()
+const SAID = new Map<string, { readonly read: string; readonly said: Said }>()
 
 /** What `text` says, which stands in the file `path`. */
 export function saidIn(path: string, text: string): Said {
   const known = SAID.get(path)
-  if (known?.text === text) return known.said
+  if (known?.read === text) return known.said
   WORK.texts++
   const words = wordsOf(text)
   const given = namesModule(words) ? words.filter((word, i) => isText(word) && words[i - 1]?.kind === SyntaxKind.OpenParenToken).map(({ text: name, start }) => ({ name, start })) : []
   const said = { loads: loadsIn(words), runsText: runsText(words), given }
-  SAID.set(path, { text, said })
+  SAID.set(path, { read: text, said })
   return said
 }
 
@@ -278,7 +278,7 @@ const CONSTRUCTOR: ReadonlySet<string> = new Set(["constructor"])
 const RUNNING: ReadonlySet<string> = new Set([...RUNS_TEXT, ...EVAL, ...FUNCTION, ...CONSTRUCTOR])
 const PROTOTYPE: ReadonlySet<string> = new Set(["prototype"])
 const PROCESS: ReadonlySet<string> = new Set(["process"])
-const NOTHING: readonly never[] = []
+const NOTHING: ReadonlyArray<never> = []
 
 /** The words that {@link loadsIn} looks at; in a comment of HTML the two signs. */
 const LOADING: ReadonlySet<string> = new Set([...PROCESS, ...LOADER, ...MAIN_OF_PROCESS, ...BUILT_IN, ...ARGUMENTS, "from", "import", "module"])
