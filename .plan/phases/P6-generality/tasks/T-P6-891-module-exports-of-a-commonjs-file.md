@@ -17,6 +17,7 @@ touches:
   - "scripts/modules-in-two-nodes.mjs"
   - "spec/changes/CCR-EL-891.md"
   - "spec/components/007-ownership-tier1.md"
+  - "packages/front/test/two-nodes.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []

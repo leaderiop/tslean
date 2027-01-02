@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/unlinked-names.ts"
   - "packages/front/test/unlinked-names.test.ts"
   - "packages/front/test/syntax-against-node.test.ts"
+  - "packages/front/src/project.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
