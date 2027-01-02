@@ -63,6 +63,24 @@ const ROWS: Readonly<Record<string, readonly [text: string, adds: boolean, isSur
   "another module without a body": [`${MODULE}declare module "b"\n`, true, false],
   "the same words in a comment": [`${MODULE}/** declare global { } and declare module "b" */\n`, false, false],
   "the same words in a string": [`${MODULE}export type A = "declare global {"\n`, false, false],
+  ...Object.fromEntries(
+    ["\u0085", "\u200B"].flatMap((space) => [
+      [`another module behind ${JSON.stringify(space)}`, [`${MODULE}declare module${space}"./b.js" { const a: 1 }\n`, true, false] as const],
+      [`the global scope behind ${JSON.stringify(space)}`, [`${MODULE}declare${space}global${space}{ const a: 1 }\n`, true, false] as const],
+      [`a namespace with that name behind ${JSON.stringify(space)}`, [`${MODULE}declare namespace${space}global${space}{ const a: 1 }\n`, true, false] as const],
+    ]),
+  ),
+  ...Object.fromEntries(
+    ["export declare", "export type", "export type = 1", "export abstract", "export interface", "export namespace", "export type void", "export declare abstract", "export declare\nconst b: 1"].map((broken) => [`a broken beginning: ${JSON.stringify(broken)}`, [`${broken}\ndeclare const a: 1\n`, true, false] as const]),
+  ),
+  ...Object.fromEntries(
+    ["const a: 1", "let a: 1", "var a: 1", "function a(): 1", "class A {}", "abstract class A {}", "enum A {}", "interface A {}", "type A = 1", "namespace a {}"].flatMap((declaration) => [
+      [`export ${declaration}`, [`export ${declaration}\n`, false, true] as const],
+      [`export declare ${declaration}`, [`export declare ${declaration}\n`, false, true] as const],
+    ]),
+  ),
+  ...Object.fromEntries(["export const", "export let", "export var", "export function", "export class", "export enum", "export default", "export declare const", "export type {", "export {", "export *", "import {", "import * as"].map((open) => [`a beginning without its end: ${open}`, [`${open}\n`, false, true] as const])),
+  "a broken beginning that is a module all the same": ["export declare type\ndeclare const a: 1\n", false, false],
   "an escape": [`${MODULE}declare namespace gl\\u006fbal { const a: 1 }\n`, true, false],
 }
 
@@ -96,4 +114,14 @@ it("no declaration file of an installed package is judged otherwise by its text,
   expect(sure.length / files.length).toBeGreaterThan(0.6)
   const trees = byTree(sure)
   expect(sure.filter((_, index) => trees[index])).toEqual([])
+})
+
+// 200 KB took 17 s while the pattern read each comment to its end.
+it("a text of many open comments takes no time", () => {
+  for (const word of ["module", "global", "declare", "namespace"]) {
+    const started = process.cpuUsage().user
+    expect(surelyAddsNothing(`${MODULE}${`${word} /* `.repeat(100_000)}`)).toBe(false)
+    expect(surelyAddsNothing(`${MODULE}${`${word} `.repeat(100_000)}`)).toBe(true)
+    expect(process.cpuUsage().user - started, word).toBeLessThan(2_000_000)
+  }
 })
