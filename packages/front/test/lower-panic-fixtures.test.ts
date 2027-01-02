@@ -72,6 +72,24 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     }
   }, 300_000)
 
+  it.skipIf(NARROWED)("a run that two tests share is the one of its project, its read, and a panic that comes once or again and again (T-P6-886)", async () => {
+    const [target, other] = [{ fixture: "panic-match" }, { fixture: "overloaded-functions" }]
+    const textOf = ({ threw, outcomes, items }: Run): string => JSON.stringify([threw, outcomes, [...items]])
+    const { keys } = await run(target, undefined, true)
+    const firsts = [...new Map(keys.map((key, at) => [consumerOf(key), at] as const).reverse()).entries()].filter(([line]) => line.startsWith("src/adapters/effect-match")).map(([, at]) => at)
+    let at: number | undefined
+    for (const each of firsts) if (textOf(await run(target, each, false)) !== textOf(await run(target, each, false, true))) { at = each; break }
+    expect(at, "a read whose panic says something else when it comes again").toBeDefined()
+    const asked = [[target, false], [other, false], [target, true], [other, true]] as const
+    const own: string[] = []
+    for (const [of, recurs] of asked) own.push(textOf(await run(of, at, false, recurs)))
+    expect(new Set(own.slice(0, 3)).size).toBe(3)
+    const shared: string[] = []
+    for (const [of, recurs] of asked) shared.push(textOf(await faultyRun(of, at!, recurs)))
+    expect(shared).toEqual(own)
+    expect(faultyRun(target, at!)).toBe(faultyRun(target, at!))
+  }, 120_000)
+
   // The sweep takes samples; here each question of the file is asked, a new one too.
   it.skipIf(NARROWED)("a panic at any question of silenced-errors.ts refuses the declaration with the error, and its users alone (T-P6-762)", async () => {
     const target = { fixture: "overloaded-functions" }
