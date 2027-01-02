@@ -36,7 +36,7 @@ The panic sweeps cost less for the same questions and the same judgement.
 
 ## Acceptance criteria
 
-- [ ] Each read has the same key as with the text of its stack, over the whole of the four sweep files
+- [ ] Each read has the same answer (query, asking line, its caller) as from the text of its own stack, over the whole of the four sweep files. (Until the review this said "the same key"; that does not hold, 339 of 8.4 million keys differ, where one function is called under several names.)
 - [ ] Only the two callers in the sweep use the place
 - [ ] The 27 questions are run once, and each test keeps its own judgement, alone and in both orders
 - [ ] Instructions before and after
@@ -53,3 +53,6 @@ The panic sweeps cost less for the same questions and the same judgement.
 - **Instructions, the two dearest sweep files:** 3,306 G before, 3,111 G after, 5.9 % less.
 - **Tree:** 1c76810a6c0cb98d81eecab7b07172e2b3657c6e, one commit on main 1983bcf4d. Main has since then got T-P6-862's test and its script, the record of the night and plan files.
 - **Not shown:** no run under Node 22.22.0; the files are tests of the sweep and ask nothing of Node.
+
+### 2027-01-02T15:06Z · obj-O1 · review, second round, head 0cbf3a4cc
+- **Did:** the review found that no row held `faultyRun`'s key and its `recurs`. One row more: at one read number of both projects, once and again and again, each shared run is equal to a run of its own. Red for each of the three altered forms that lived (no `recurs` in the key, `run` with `false`, no name in the key) and for runs that are not kept. The first criterion says what holds.
