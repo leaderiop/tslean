@@ -55,6 +55,7 @@ const FRONT_CORE = front([
   "comments.ts",
   "compiler-options.ts",
   "compiler-runs.ts",
+  "declaration-text.ts",
   "declared-twice.ts",
   "declared-types.ts",
   "documented-contracts.ts",

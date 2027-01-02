@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs"
+
 import { pushAll } from "@ts-lean/tsir"
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 
 import type { DeclarationOutcome } from "./lower/module.ts"
 import type { LoadedProject } from "./project.ts"
+import { surelyAddsNothing } from "./declaration-text.ts"
 import { declarationPackage, isEsLibraryPath } from "./origin.ts"
 import { relativeToRoot } from "./span.ts"
 import { hasOneIn, holdersIn, isModule, textOf } from "./lower/syntax-shape.ts"
@@ -70,7 +73,15 @@ function keptIn(path: string, file: SourceFile, outcomes: readonly DeclarationOu
 
 /** Whether a declaration file states something that no name has to lead to: it adds to the global scope or to another module, and with that perhaps
  * to a type of the library, which a result can have without a name for it. */
-const addsElsewhere = (file: SourceFile): boolean => file.statements.length > 0 && (!isModule(file) || file.statements.some(isAddition))
+export const addsElsewhere = (file: SourceFile): boolean => file.statements.length > 0 && (!isModule(file) || file.statements.some(isAddition))
+/** {@link addsElsewhere} by the text, where that is enough: the tree of each file comes from the checker, and a program with Effect loads hundreds of them. */
+function textAddsNothing(path: string): boolean {
+  try {
+    return surelyAddsNothing(readFileSync(path, "utf8"))
+  } catch {
+    return false
+  }
+}
 /** A `declare` of the global scope, or of a module by its text. */
 const isAddition = (node: Node): boolean => {
   if (node.kind !== SyntaxKind.ModuleDeclaration) return false
@@ -117,7 +128,7 @@ function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }:
   /** By symbol: the files and the statements that declare it. By statement: the symbols that it names. */
   const declared = new Map<SymbolRef, { readonly paths: readonly string[]; readonly statements: string[] }>()
   const names = new Map<string, readonly (SymbolRef | undefined)[]>()
-  const read = new Set(statedFiles(program).filter((path) => addsElsewhere(program.getSourceFile(path)!)))
+  const read = new Set(statedFiles(program).filter((path) => !textAddsNothing(path) && addsElsewhere(program.getSourceFile(path)!)))
   // All open statements ask together: one question for each of them is a round trip for each statement of the program.
   for (let round = open.splice(0); round.length > 0; round = open.splice(0)) {
     const asked: Node[] = []
