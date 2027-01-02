@@ -8,7 +8,7 @@ import { extractProgram as extractKeepingEffects } from "../../src/lower/module.
 import { probeNativeReads } from "../../src/tsapi.ts"
 import { memoInTests } from "./extract-cache.ts"
 import { closeKeptChecker, onKeptChecker } from "./kept-checker.ts"
-import { ofStack } from "./whole-stack.ts"
+import { ofPlaces } from "./whole-stack.ts"
 
 /** The contained-panic sweep, shared by its test files (`SHARDS` below, T-P6-119).
  *
@@ -269,12 +269,12 @@ const keyByStack = new Map<string, string>()
 /** `<adapter query> @ <consumer frame> < <its caller>` for the read running now, from the 10 nearest frames, this function's own first. */
 function keyOfCurrentRead(cached: boolean): string {
   if (!cached || stackFormat.prepareStackTrace === undefined) return keyOfStack(new Error().stack ?? "")
-  return ofStack(keyByStack, 10, keyOfStack)
+  return ofPlaces(keyByStack, 10, keyOfStack)
 }
 
 const queryByStack = new Map<string, string>()
 /** The adapter query of the read running now: this function, the probe, `contain` and the query are the 4 nearest frames. */
-const queryOfCurrentRead = (): string => ofStack(queryByStack, 4, (stack) => queryOf(keyOfStack(stack)))
+const queryOfCurrentRead = (): string => ofPlaces(queryByStack, 4, (stack) => queryOf(keyOfStack(stack)))
 const queryOf = (key: string): string => key.split(" @ ")[0]!
 
 /** The files of the sweep itself, whose frames are never the code that asked. */
@@ -813,6 +813,20 @@ export function shardOf(target: Target, query: string | undefined): Shard {
   return FIXTURES.indexOf(target) <= FIXTURES.findIndex((candidate) => nameOf(candidate) === LAST_OF_CLASSES) ? "lower-panic-classes" : "lower-panic-fixtures"
 }
 
+/** Targets with a test of their own that asks each question of a part of the code, some of which are samples of the sweep too. */
+const ASKED_TWICE: ReadonlySet<string> = new Set(["panic-match", "overloaded-functions"])
+const faultyRuns = new Map<string, Promise<Run>>()
+/** The run with the checker's panic at read `at`, made once in a file for the targets of {@link ASKED_TWICE}: each test judges it by itself. The others are not kept, a run holds
+ * a whole program. */
+export function faultyRun(target: Target, at: number, recurs = false): Promise<Run> {
+  const name = nameOf(target)
+  if (!ASKED_TWICE.has(name)) return run(target, at, false, recurs)
+  const key = `${name} ${at} ${recurs}`
+  const made = faultyRuns.get(key) ?? run(target, at, false, recurs)
+  faultyRuns.set(key, made)
+  return made
+}
+
 /** One target's sweep over the given queries' panic positions: each faulted run is judged against the unfaulted one. */
 async function sweep(k: number, queries: (query: string) => boolean): Promise<string[]> {
   const target = TARGETS[k]!
@@ -823,7 +837,7 @@ async function sweep(k: number, queries: (query: string) => boolean): Promise<st
     if (!queries(query)) continue
     for (const pick of [...new Set(indices)].sort((a, b) => parseInt(a) - parseInt(b))) {
       const at = parseInt(pick)
-      const faulty = await run(target, at, false, pick.endsWith("s"))
+      const faulty = await faultyRun(target, at, pick.endsWith("s"))
       const where = `${base.keys[at]} #${pick} (${ordinalOf(base, at)})`
       if (COMPARE !== undefined) {
         const parts = differences(faulty, await run(target, at, false, pick.endsWith("s"), "own"))

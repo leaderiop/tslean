@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { BARE, FIXTURES, NARROWED, ONLY_QUERIES, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, consumerOf, entryFailures, materialize, nameOf, pickedRuns, removeMaterializedProjects, run, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
+import { BARE, FIXTURES, NARROWED, ONLY_QUERIES, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, consumerOf, entryFailures, faultyRun, materialize, nameOf, pickedRuns, removeMaterializedProjects, run, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
 import type { Run } from "./support/lower-panic-sweep.ts"
 
 /** T-P6-119: the contained-panic sweep of the targets after `panic-survivors`; a new target joins this shard. Its picks need the trace
@@ -79,7 +79,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     const asked = base.keys.flatMap((key, at) => (consumerOf(key).startsWith("src/silenced-errors.ts:") ? [at] : []))
     expect(new Set(asked.map((at) => consumerOf(base.keys[at]!)))).toEqual(new Set(sites().map(({ at }) => at).filter((at) => at.startsWith("src/silenced-errors.ts:"))))
     for (const at of asked) {
-      const { threw, outcomes } = await run(target, at, false)
+      const { threw, outcomes } = await faultyRun(target, at)
       const changed = Object.entries(outcomes).filter(([decl, outcome]) => outcome !== base.outcomes[decl]).map(([, outcome]) => outcome)
       expect([threw, Object.keys(outcomes).length], base.keys[at]).toEqual([false, Object.keys(base.outcomes).length])
       expect(changed.filter((outcome) => outcome !== "refused:TSL-E217"), base.keys[at]).toEqual(["refused:TSL-E254"])
@@ -99,7 +99,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     const failures: string[] = []
     const refusing = new Set<string>()
     for (const { at, line, recurs } of [...reads.map((read) => ({ ...read, recurs: false })), ...[...lines].map((line) => ({ ...reads.find((read) => read.line === line)!, recurs: true }))]) {
-      const faulty = await run(target, at, false, recurs)
+      const faulty = await faultyRun(target, at, recurs)
       failures.push(...entryFailures(base, faulty).map((text) => `read ${at}, ${base.keys[at]}: ${text}`))
       if (Object.entries(base.outcomes).some(([decl, outcome]) => outcome === "extracted:" && faulty.outcomes[decl]?.startsWith("refused:"))) refusing.add(line)
     }
