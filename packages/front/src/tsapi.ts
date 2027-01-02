@@ -99,6 +99,7 @@ import type {
 import type { FileSystem } from "typescript/unstable/fs"
 import { NodeFlags, SyntaxKind, isStringLiteral } from "typescript/unstable/ast"
 import type { CallExpression, Expression, Identifier, ImportAttribute, Node, SourceFile, TupleTypeNode, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
+import type { Scanner } from "typescript/unstable/ast/scanner"
 
 export { DiagnosticCategory } from "typescript/unstable/sync"
 export type {
@@ -125,6 +126,14 @@ export type {
   VariableStatement,
 } from "typescript/unstable/ast"
 export { createScanner, getLeadingCommentRanges, skipTrivia } from "typescript/unstable/ast/scanner"
+/** The next word. At a `#` that begins no name the scanner of TypeScript stays where it is, for ever: that sign is passed over. */
+export function nextWord(scanner: Scanner): SyntaxKind {
+  for (;;) {
+    const kind = scanner.scan()
+    if (kind === SyntaxKind.EndOfFile || scanner.getTokenEnd() > scanner.getTokenStart()) return kind
+    scanner.resetTokenState(scanner.getTokenStart() + 1)
+  }
+}
 
 declare const typeBrand: unique symbol
 declare const symbolBrand: unique symbol

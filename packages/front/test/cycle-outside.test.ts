@@ -246,6 +246,13 @@ describe("an import cycle through code that is not of the program (T-P6-847)", (
   })
 
   // A clock shows repeated work only by chance, so these hold how often a text is read as words, and a path asked for.
+  // The scanner of TypeScript stays at such a sign for ever, so this is asked in a process with a limit.
+  it("a file with a `#` that begins no name is read to its end", () => {
+    const texts = ["#", "# A title\nrequire('./w')\n## #1 #", "a #\n#x in require('./w')"]
+    const script = `import { saidIn } from ${JSON.stringify(new URL("../src/lower/loads-the-project.ts", import.meta.url).href)}\nconsole.log(JSON.stringify(${JSON.stringify(texts)}.map((text, i) => saidIn(String(i), text).loads.map(({ name, start }) => [name, start]))))`
+    expect(JSON.parse(outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script], { processorMs: 30_000 }))).toEqual([[], [["./w", 10]], [["./w", 10]]])
+  })
+
   describe("what is done once", () => {
     const work = async (dir: string) => {
       const before = { ...WORK }

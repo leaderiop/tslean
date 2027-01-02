@@ -6,7 +6,7 @@ import type { LateRefusal } from "../diagnostics.ts"
 import { sourcesOf } from "../imported-files.ts"
 import { Disk, WORK, filesOfNode, type FileOfNode } from "../node-file.ts"
 import type { LoadedProject } from "../project.ts"
-import { SyntaxKind, createScanner, type Node, type SourceFile } from "../tsapi.ts"
+import { SyntaxKind, createScanner, nextWord, type Node, type SourceFile } from "../tsapi.ts"
 import { projectCode } from "./project-code.ts"
 import { isModule } from "./syntax-shape.ts"
 
@@ -99,7 +99,7 @@ function wordsOf(text: string): readonly Word[] {
     if (word.kind === SyntaxKind.OfKeyword) return !(words.at(-2)?.kind === SyntaxKind.Identifier || words.at(-2)?.kind === SyntaxKind.CloseBracketToken || words.at(-2)?.kind === SyntaxKind.CloseBraceToken)
     return word.kind > SyntaxKind.WithKeyword
   }
-  for (let kind = scanner.scan(); kind !== SyntaxKind.EndOfFile; kind = scanner.scan()) {
+  for (let kind = nextWord(scanner); kind !== SyntaxKind.EndOfFile; kind = nextWord(scanner)) {
     if ((kind === SyntaxKind.SlashToken || kind === SyntaxKind.SlashEqualsToken) && !divides()) kind = scanner.reScanSlashToken()
     if (kind === SyntaxKind.OpenBraceToken || kind === SyntaxKind.OpenParenToken) open.push(opened(kind))
     if (kind === SyntaxKind.TemplateHead) open.push("template")
