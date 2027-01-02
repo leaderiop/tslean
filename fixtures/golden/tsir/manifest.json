@@ -1695,6 +1695,90 @@
         "line": 108,
         "column": 72
       }
+    },
+    {
+      "decl": "v:apps/class-service-port.ts#Directory.findUser",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.Directory.findUser.1",
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 1041,
+        "end": 1077,
+        "line": 26,
+        "column": 46
+      }
+    },
+    {
+      "decl": "v:apps/class-service-port.ts#lookupName",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.lookupName.1",
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 1210,
+        "end": 1239,
+        "line": 31,
+        "column": 18
+      }
+    },
+    {
+      "decl": "v:apps/payment-port.ts#checkout",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.checkout.1",
+      "span": {
+        "file": "apps/payment-port.ts",
+        "start": 2346,
+        "end": 2374,
+        "line": 70,
+        "column": 17
+      }
+    },
+    {
+      "decl": "v:apps/service-port.ts#activate",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.activate.1",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1732,
+        "end": 1754,
+        "line": 49,
+        "column": 18
+      }
+    },
+    {
+      "decl": "v:apps/service-port.ts#activate",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.activate.2",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1891,
+        "end": 1936,
+        "line": 54,
+        "column": 21
+      }
+    },
+    {
+      "decl": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.SignatureHistory.signaturesFor.1",
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 1674,
+        "end": 1725,
+        "line": 41,
+        "column": 5
+      }
+    },
+    {
+      "decl": "v:apps/signature-history.ts#signatureCount",
+      "assumption": "a:realm.7",
+      "id": "a:realm.7.signatureCount.1",
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 3385,
+        "end": 3429,
+        "line": 86,
+        "column": 24
+      }
     }
   ],
   "schemaDomains": [

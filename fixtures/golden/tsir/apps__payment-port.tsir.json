@@ -87,7 +87,7 @@
     {
       "id": "a:realm.7",
       "k": "realm",
-      "note": "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "note": "a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` from code that is not verified is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`",
       "span": {
         "column": 1,
         "end": 0,
@@ -154,6 +154,18 @@
         "file": "apps/payment-port.ts",
         "line": 1,
         "start": 0
+      }
+    },
+    {
+      "id": "a:realm.7.checkout.1",
+      "k": "realm",
+      "note": "v:apps/payment-port.ts#checkout relies on realm assumption 7 (an `Effect` from code that is not verified is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`): `yield*` runs an `Effect` that may come from code that is not verified (spec 007 §10)",
+      "span": {
+        "column": 17,
+        "end": 2374,
+        "file": "apps/payment-port.ts",
+        "line": 70,
+        "start": 2346
       }
     },
     {

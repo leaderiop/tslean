@@ -104,6 +104,13 @@
     "a:realm.6.stillPlain.1": "realm-reliance",
     "a:realm.6.withStoredReceipt.1": "realm-reliance",
     "a:realm.7": "realm",
+    "a:realm.7.Directory.findUser.1": "realm-reliance",
+    "a:realm.7.SignatureHistory.signaturesFor.1": "realm-reliance",
+    "a:realm.7.activate.1": "realm-reliance",
+    "a:realm.7.activate.2": "realm-reliance",
+    "a:realm.7.checkout.1": "realm-reliance",
+    "a:realm.7.lookupName.1": "realm-reliance",
+    "a:realm.7.signatureCount.1": "realm-reliance",
     "a:realm.8": "realm",
     "a:realm.9": "realm",
     "a:trust-1": "any",
@@ -213,9 +220,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2982592,
+    "bytes": 2992639,
     "format": "tsl-report/1",
-    "sha256": "962dc1855db45dfa741fc989e4cbc23ce535972dd4441f49be85f51c1d1da61f"
+    "sha256": "327698f3460fe72995d3e85a4fd779e4c968a7cf0a02b942f851abe23b341321"
   },
   "steps": {
     "audit": "pass",
