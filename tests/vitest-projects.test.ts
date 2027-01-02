@@ -2,6 +2,7 @@ import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
+import { parseAst } from "vitest/node"
 import { testWorkers } from "../scripts/lib/check-slots.mjs"
 import { DECLARED } from "../scripts/lib/declared-inputs.mjs"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
@@ -95,18 +96,45 @@ function startsTracer(file: string, seen = new Set<string>()): boolean {
   return STARTS_TRACER.test(text) || [...text.matchAll(/\bfrom\s*["'](\.[^"']+)["']/g)].some((match) => startsTracer(resolveRelative(file, match[1] as string) ?? "", seen))
 }
 
-// A text or a remark that names a call is none: each is read over as a whole, and only what stands outside is found.
-const REPLACES = /\/\/[^\n]*|\/\*[^]*?\*\/|\bvi\s*\.\s*(mock|doMock|doUnmock|resetModules)\s*\(\s*(?:import\s*\(\s*)?(?:(["'`])(.*?)\2)?|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g
+interface Syntax {
+  readonly type: string
+  readonly start: number
+  readonly [key: string]: unknown
+}
+const isSyntax = (value: unknown): value is Syntax => typeof (value as Syntax | null)?.type === "string"
+const CALLS = ["mock", "doMock", "doUnmock", "resetModules"]
+/** A text that is written out: a literal, or a template without a place to fill. */
+function written(node: unknown): string | undefined {
+  if (!isSyntax(node)) return undefined
+  if (node.type === "TemplateLiteral") return (node.quasis as { readonly value: { readonly cooked: string } }[]).length === 1 ? (node.quasis as { readonly value: { readonly cooked: string } }[])[0]!.value.cooked : undefined
+  return typeof node.value === "string" ? node.value : undefined
+}
+/** The calls of vitest that replace a module, take it back or empty the modules, as the file has them from top to bottom, whatever they are called on: `vi` has a
+ * second name, and a file can give it a third. `module` is missing where its name is not written there. */
+function replacing(text: string): readonly { readonly call: string; readonly module?: string | undefined }[] {
+  if (!CALLS.some((name) => text.includes(name))) return []
+  const calls: { readonly call: string; readonly module: string | undefined; readonly at: number }[] = []
+  const visit = (node: Syntax): void => {
+    if (node.type === "CallExpression") {
+      const { type, property, computed } = node.callee as Syntax
+      const call = type !== "MemberExpression" ? undefined : computed === true ? written(property) : (property as Syntax).name
+      const [first] = node.arguments as Syntax[]
+      if (CALLS.includes(call as string)) calls.push({ call: call as string, module: written(first?.type === "ImportExpression" ? first.source : first), at: (property as Syntax).start })
+    }
+    for (const value of Object.values(node)) for (const child of Array.isArray(value) ? value : [value]) if (isSyntax(child)) visit(child)
+  }
+  visit(parseAst(text, { lang: "ts", sourceType: "module" }) as unknown as Syntax)
+  return calls.sort((a, b) => a.at - b.at)
+}
 /** What a test file leaves replaced for the next one of its worker. `vi.mock` cannot be right there: it runs ahead of every line of the file, so nothing
  * can be emptied before it. `vi.doMock` needs the `vi.doUnmock` of its module, and `vi.resetModules` after that. */
 function leftReplaced(text: string): string[] {
-  const calls = [...text.matchAll(REPLACES)].flatMap(([, call, , module], at) => (call === undefined ? [] : [{ call, module, at }]))
-  const lastOf = (call: string, module?: string): number => calls.findLast((each) => each.call === call && each.module === module)?.at ?? -1
-  return calls.flatMap(({ call, module, at }) => {
+  const calls = replacing(text)
+  return calls.flatMap(({ call, module }) => {
     if (call === "mock") return [`vi.mock of ${module}: use vi.doMock`]
     if (call !== "doMock") return []
-    const back = module === undefined ? -1 : lastOf("doUnmock", module)
-    return back < 0 ? [`${module}: no vi.doUnmock of it`] : calls.some((each) => each.call === "resetModules" && each.at > back) ? [] : [`${module}: no vi.resetModules after its vi.doUnmock`]
+    const back = module === undefined ? -1 : calls.findLastIndex((each) => each.call === "doUnmock" && each.module === module)
+    return back < 0 ? [`${module}: no vi.doUnmock of it`] : calls.slice(back).some((each) => each.call === "resetModules") ? [] : [`${module}: no vi.resetModules after its vi.doUnmock`]
   })
 }
 
@@ -220,7 +248,7 @@ describe("vitest project classification", () => {
     const files = ["tests/**/*.{ts,mts,mjs}", "features/**/*.ts", "packages/*/test/**/*.{ts,mts,mjs}"].flatMap((glob) => globSync(glob, { exclude: (name) => String(name).endsWith("node_modules") })).filter((file) => statSync(file).isFile())
     const texts = files.map((file) => ({ file, text: readFileSync(file, "utf8") }))
     expect(texts.flatMap(({ file, text }) => leftReplaced(text).map((what) => `${file}: ${what}`))).toEqual([])
-    expect(texts.filter(({ text }) => [...text.matchAll(REPLACES)].some(([, call]) => call === "doMock")).map(({ file }) => file)).toContain("packages/cli/test/verify-shipped-build.test.ts")
+    expect(texts.filter(({ text }) => replacing(text).some(({ call }) => call === "doMock")).map(({ file }) => file)).toContain("packages/cli/test/verify-shipped-build.test.ts")
   })
 
   it("rule (i) finds what stays replaced, and takes no text or remark for a call", () => {
@@ -229,6 +257,14 @@ describe("vitest project classification", () => {
     for (const text of [hoisted, "vi.mock(import('./a.ts'), f)", "describe('x', () => vi.mock('./a.ts'))", `${hoisted}\n${back}\n${empty}`]) expect(leftReplaced(text), text).toEqual(["vi.mock of ./a.ts: use vi.doMock"])
     for (const text of [set, `${set}\n${empty}`, `${set}\n${back.replace("a.ts", "b.ts")}\n${empty}`]) expect(leftReplaced(text), text).toEqual(["./a.ts: no vi.doUnmock of it"])
     for (const text of [`${set}\n${back}`, `${empty}\n${set}\n${empty}\n${back}`, `${set}\n${back}\n// ${empty}`, `${set}\n${back}\n${empty}\n${set}\n${back}`]) expect(leftReplaced(text), text).toContain("./a.ts: no vi.resetModules after its vi.doUnmock")
+    // Each form in which a call can stand, and a text or remark before it that has the signs of another one.
+    const typed = ['vi.doMock<typeof import("./a.ts")>(import("./a.ts"), f)', 'vi.resetModules().doMock("./a.ts", f)', 'vitest.doMock("./a.ts", f)', 'vi["doMock"]("./a.ts", f)', "vi.doMock(`./a.ts`, f)", 'vi\n  // why\n  .doMock("./a.ts", f)']
+    for (const text of [...typed, "const g = `packages/*/src`\n" + set, "const g = `https://x`; " + set, "const g = `it's`; " + set, "const g = /[\"'`]/; " + set, "const g = `${" + set + "}`"]) {
+      expect(leftReplaced(text), text).toEqual(["./a.ts: no vi.doUnmock of it"])
+      expect(leftReplaced(`${text}\n${back}.resetModules()`), text).toEqual([])
+    }
+    expect(leftReplaced('vi.mock<typeof import("./a.ts")>(import("./a.ts"), f)')).toEqual(["vi.mock of ./a.ts: use vi.doMock"])
+    expect(leftReplaced("const g = `vi.mock('x')`")).toEqual([])
     // A module whose name is not written there: nobody can say that it is taken back.
     expect(leftReplaced(`${unnamed}\n${back}\n${empty}`)).toEqual(["undefined: no vi.doUnmock of it"])
   })
