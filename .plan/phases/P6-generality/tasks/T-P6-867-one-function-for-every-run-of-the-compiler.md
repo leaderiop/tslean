@@ -3,7 +3,7 @@ id: T-P6-867
 title: "One function makes every run of the compiler on a user's project, and no run writes into it"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T01:08Z
 size: M
@@ -76,9 +76,27 @@ The compiler does what the project's tsconfig says. With `generateTrace` it writ
 
 ## Acceptance
 
-- [ ] For each kind of run a project that sets every option with which the compiler writes a file: nothing is new in the project
-- [ ] The JavaScript of each run is the same as before, byte for byte, on the projects of the repository
-- [ ] `emitted-form.ts` gives the same with older compilers
-- [ ] A test is red when code starts the compiler and does not go through the function; the runs on projects of our own are a closed list with their reasons
+- [x] For each kind of run a project that sets every option with which the compiler writes a file: nothing is new in the project
+- [x] The JavaScript of each run is the same as before, byte for byte, on the projects of the repository (one exception: `compare-versions` has no comment with the name of a source map any more)
+- [x] `emitted-form.ts` gives the same with older compilers
+- [x] A test is red when code starts the compiler and does not go through the function; the runs on projects of our own are a closed list with their reasons
 
 ## Handoff log
+
+### 2027-01-02T03:45Z · obj-O1 · in-progress → review
+- Did: `packages/front/src/compiler-runs.ts` makes every command of the compiler for a project of the user: what Node reads, what runs, the files and options, the type errors, the version. What a run is not about is taken away by the table of `compiler-options.ts`. `against-node.ts`, `own-calls.ts`, `emitted-form.ts`, `node-reads-child.ts` and the census of the foreign projects use it. Each output goes below a temporary folder by its whole path, so a source outside of the folder of the project has nothing written beside it.
+- Found on the way, and repaired here: a file that who starts ts-lean loads first with `--require` ran in the worker of the program too, and changed Node's side of the comparison (42 in place of 2). The program, the tests of a library and the compiler of the project now get fixed options and no `NODE_OPTIONS` (`packages/drt/src/clean-start.ts`).
+- Found, and a task of its own: the module of an Effect schema runs in ts-lean's own thread, T-P6-868.
+- Two guards: `tests/compiler-runs.test.ts` is red when code starts the compiler beside the function; `tests/program-runs.test.ts` is red for a new place that runs code of the program, and holds the table of EL-COMP-009 §8.3.
+- Old against new on a copy of the 929 projects of the repository, 4,575 files of JavaScript: equal, but for one project. In `compare-versions` four files have no `//# sourceMappingURL` line any more, since the run makes no source maps. The old commands left 34 new files in the projects, the new ones none.
+- Type errors: taking `composite` away changes the output of no project. One line differed in the comparison, in the path of a base tsconfig that the copy did not have; compared again with the same path, 9,316 lines are equal.
+- Older compilers, each with 8 sets of options: 56 runs, none worse than with the command before.
+- `--<option> null` on the command line, for switches, texts, lists and `plugins`: taken by 5.4.5, 5.6.1-rc, 5.8.2, 5.9.2, 5.9.3, 7.0.2 and 7.1.2, for every option that the version knows. It does not know 11 in 5.4.5, 7 in 5.6.1-rc and 5 in the three of 5.8 and 5.9; those are not given to it.
+- 45 recordings have new names, no new content: `packages/front/package.json` is among the files of their programs.
+- Checks, on a9e2a1778 (the head before the last commit, which changes one row of `packages/front/test/compiler-runs.test.ts`): eight of the nine quick checks exit 0. `plan-state` is red at `--touches-diff`, since the branch is older than this task file. 19 near test files with Node 26: 507 pass, and the one red row is the one that the last commit repairs; it was old since 7ece39d50. That file and the guard are green on 9cb997d98.
+- With Node 22.22.0, 6 files of the DRT: 232 of 234 pass. Two rows of `tsrunner.test.ts` with limits of time were red at a load of about 150 and passed 3 of 3 times alone: `0.9 + 0.9 of a settle bound` and `a timer that blocks the worker before the next call starts`. The first was red once of 3 on a base without this change (e87880e5c); the second I have not seen red there.
+- The sweep of the panics: 1 of 3, red also for the base (T-P6-859, `symbolsAt`); to be run again after the rebase.
+- Tree: 0ae7165ce075bd332a755c07dcfdb11eb06b4b2f (head 9cb997d98); base 8f1af81c3
+- Not run: the whole suites of front, translate and cli; `pnpm check`; mutation tests.
+- Open: rebase on main after T-P6-859 and T-P6-860; the recordings are made again if a name changes.
+- Next: review by a92d7a85af4dcdf1b.
