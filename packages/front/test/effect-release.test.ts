@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { COMPARED_RELEASES, digestOfCopy, filesOfEffect, INSTALLED_EFFECT_ID } from "../src/adapters/effect-release.ts"
 import { extractTypeValid } from "../src/extract.ts"
-import type { CheckerAdapter } from "../src/tsapi.ts"
+import { probeNativeReads, type CheckerAdapter } from "../src/tsapi.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -404,6 +404,23 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     const named = projectOf({ files: { "a.ts": USES.replace('"kit"', '"./glue.js"') }, packages: { effect: INSTALLED, fx: fork(PINNED) }, beside: { "glue.d.ts": types, "glue.js": FX } })
     write(named, { "package.json": '{"name":"effect","version":"0.0.1","type":"module"}' })
     expect(JSON.stringify(await copiesOf(named))).toContain(OTHER)
+  })
+
+  it("the checker panics on the question what the imports are", async () => {
+    const dir = program({ kit: kit('export { Effect as Fx } from "effect"\n', FX, { below: { fx: fork(PINNED) } }) })
+    let panics = 0
+    probeNativeReads(() => {
+      if (!/effect-copies\.ts/.test(new Error().stack!)) return
+      panics++
+      throw new Error("injected checker panic")
+    })
+    try {
+      expect(await copiesOf(dir)).toEqual(both)
+    } finally {
+      probeNativeReads(undefined)
+    }
+    // One question for all imports.
+    expect(panics).toBe(1)
   })
 
   it("the declarations of a package have Effect from a name that every file sees", async () => {

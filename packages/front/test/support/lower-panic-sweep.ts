@@ -606,8 +606,8 @@ export function sites(): Site[] {
   return out
 }
 
-/** Reads left outside `certain` on purpose: a contained panic there only changes the
- * text of a refusal that is raised either way. Anything else is a defect. */
+/** Reads left outside `certain` on purpose, each with the reason why a contained panic there lets nothing more through: it only changes the text of a refusal
+ * that is raised either way, or the code after it does at least as much without the answer as with it. Anything else is a defect. */
 const MESSAGE_ONLY = "the read only formats the message of a refusal the surrounding code raises either way"
 export const BARE: Readonly<Record<string, string>> = {
   "src/types/alias-target.ts|return typeDiagnostic(ctx, \"TSL-E113\", at, `${refName} key type ${ctx.adapter.typeText(members[0]!)}`)": MESSAGE_ONLY,
@@ -619,6 +619,7 @@ export const BARE: Readonly<Record<string, string>> = {
   "src/types/structural.ts|`recursive type ${ctx.adapter.typeText(type)} has no non-generic declaration to refer to`,": MESSAGE_ONLY,
   "src/types/structural.ts|if (indexInfos.length > 1) return `several index signatures: ${indexInfos.map((info) => `\\`${ctx.adapter.typeText(info.keyType)}\\``).join(\", \")}: a dictionary has one type of key`": MESSAGE_ONLY,
   "src/types/naming.ts|const name = typeof owner === \"string\" ? owner : ctx.adapter.typeText(owner)": MESSAGE_ONLY,
+  "src/adapters/effect-copies.ts|adapter.symbolsAt(imports.map(({ node }) => node)).forEach((module, index) => {": "the answers only say of which imports the code need not be read: a panic leaves the whole batch without one, and then the code of every import is read, so each copy of `effect` that is found with the answers is found without them (the row \"the checker panics on the question what the imports are\" of `effect-release.test.ts`); `certain` would end the whole extraction here",
 }
 
 const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, which is the safe side, and the sweep holds that a project survives. The rows \"no question of … lets a declaration through\" of `lower-panic-fixtures.test.ts` cover each place of the three files, and they fail for a new question that `panic-declared-twice`, `panic-script-files` or `panic-unlinked-names` does not reach (T-P6-679, T-P6-687, T-P6-826)"
@@ -739,7 +740,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-classes": ["parseConfig", "symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "libraryTypeName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments", "parentSymbol", "nonNullable", "memberDeclarations", "baseTypes", "symbolsAt", "propertyNamed", "predicateOf", "typesAt", "baseConstraint"],
   "panic": ["parseConfig", "symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "signatureOfDeclaration", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "libraryTypeName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType", "admitsUndefined", "symbolsAt", "propertyNamed", "predicateOf"],
   "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf", "shorthandValueSymbol"],
-  "panic-packages": ["symbolAt", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "libraryTypeName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText", "constructSignatures", "resolveAll"],
+  "panic-packages": ["symbolAt", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "libraryTypeName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText", "constructSignatures", "resolveAll", "symbolsAt"],
   "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "primaryDeclaration", "symbolAt", "canonicalSymbol"],
   "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "libraryTypeName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol", "constructSignatures", "get returnType [as returnType]", "typeSymbol", "baseTypes"],

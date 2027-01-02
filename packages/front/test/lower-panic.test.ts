@@ -139,7 +139,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(bareRead("const result = certain(() => ctx.adapter.signatureShape(own(f)!).returnType)")).toBe(false)
   })
 
-  it.skipIf(!STATIC)("every contained read of the swept files is certain, or a listed message-only read", () => {
+  it.skipIf(!STATIC)("every contained read of the swept files is certain, or listed with the reason why a panic there lets nothing through", () => {
     const bare = sites().filter((site) => site.bare && BARE[site.id] === undefined)
     expect(bare.map((site) => `${site.at}: ${site.id.split("|")[1]}`), "wrap each in certain(() => ...), or list it in BARE with the reason").toEqual([])
     const ids = new Set(sites().map((site) => site.id))
