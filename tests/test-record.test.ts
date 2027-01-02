@@ -379,6 +379,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     const joining = (joins: string, then = "show(\"a/one.txt\")") => {
       writeFileSync(path.join(dir, "join.c"), `#define _GNU_SOURCE
 #include <fcntl.h>
+#include <linux/capability.h>
 #include <sched.h>
 #include <signal.h>
 #include <stdio.h>
@@ -395,6 +396,12 @@ static int show(const char *name) {
   char text[16];
   int file = open(name, O_RDONLY), size = read(file, text, sizeof text);
   return size > 0 && write(1, text, size) == size ? 0 : 9;
+}
+/* Takes every right that it has in its own users from the program, as AppArmor does on Ubuntu with one that made them. */
+static int drop(void) {
+  struct __user_cap_header_struct head = {_LINUX_CAPABILITY_VERSION_3, 0};
+  struct __user_cap_data_struct none[2] = {{0}};
+  return syscall(SYS_capset, &head, none);
 }
 int main(void) {
   int ready[2], status;
@@ -456,13 +463,27 @@ int main(void) {
       expect(joining(USER, 'mount("b", "a", 0, MS_BIND, 0) == -1 ? 0 : 1')).toMatchObject({ status: 0, none: expect.stringContaining(VIEW) })
     })
 
-    it("the users, and then it has mounts of its own: the record is that of a program that joined nobody", () => {
-      const own = 'unshare(CLONE_NEWNS) != 0 || mount("b", "a", 0, MS_BIND, 0) != 0 ? 1 : show("a/three.txt")'
-      const joined = joining(USER, own)
-      const alone = joining("unshare(CLONE_NEWUSER) == 0", own)
-      expect([joined, alone].map(({ status, stdout }) => [status, stdout])).toEqual([[0, "3\n"], [0, "3\n"]])
-      for (const { looks } of [joined, alone]) expect(looks).toContain("b/three.txt")
-      expect(joined.none).toBe(alone.none)
+    /** Takes mounts of its own, puts the folder `b` at the path `a`, and reads a file there. 1: the kernel refuses the mounts. */
+    const OWN_MOUNTS = 'unshare(CLONE_NEWNS) != 0 || mount("b", "a", 0, MS_BIND, 0) != 0 ? 1 : show("a/three.txt")'
+    const NEW_USERS = "unshare(CLONE_NEWUSER) == 0"
+    const said = ({ status, stdout, none, looks }: ReturnType<typeof joining>) => ({ status, stdout, none, behind: looks.some((file: string) => file === "b/three.txt") })
+    const MOUNTED = { status: 0, stdout: "3\n", none: null, behind: true }
+    const REFUSED = { status: 1, stdout: "", none: null, behind: false }
+
+    it("the users, and then it has mounts of its own: what it reads behind them is in the record", () => {
+      expect(said(joining(USER, OWN_MOUNTS))).toEqual(MOUNTED)
+    })
+
+    // Ubuntu's AppArmor takes the rights from a program that made users, and not from one that joined them. So the same program may mount after the one and not after the other.
+    it("users that it made itself, and then mounts of its own: the same record where the machine allows them, and else that of a program without the right", () => {
+      expect(said(joining(`${NEW_USERS} && drop() == 0`, OWN_MOUNTS)), "without the right, on every machine").toEqual(REFUSED)
+      expect(said(joining(NEW_USERS, OWN_MOUNTS)), `may it here: ${ownMounts}`).toEqual(ownMounts ? MOUNTED : REFUSED)
+    })
+
+    it("a mount that the kernel refuses to a program with mounts of its own changes no path in the record", () => {
+      const late = joining(USER, 'unshare(CLONE_NEWNS) != 0 || drop() != 0 ? 7 : mount("b", "a", 0, MS_BIND, 0) == 0 ? 8 : show("a/one.txt")')
+      expect(said(late)).toEqual({ status: 0, stdout: "1\n", none: null, behind: false })
+      expect(late.looks).toContain("a/one.txt")
     })
   })
 
@@ -663,7 +684,9 @@ int main(int count, char **words) {
     ["does it by a path from the current folder", 'mkdir("made", 0700);', "fchdir(first);", "fchdir(second);"],
     ["lists it, when its number was not open before", "close(dir); syscall(SYS_getdents64, dir, text, sizeof text);", "dup2(first, dir);", ""],
   ])("no key: a program %s, and another thread puts another folder in its place meanwhile (T-P6-855)", (_, does, one = "dup2(first, dir);", other = "dup2(second, dir);") => {
-    // The other thread changes it all the time, so some of the calls see it change.
+    // The other thread changes it all the time, so some of the 2,000 calls see it change. Whether one does is chance: where the number is opened anew, 1 run in 15 had none on a full
+    // machine. There the other thread waits longer, so that the recorder finds the number closed more often (none of 250 runs without a change, before 3 of 250).
+    const pause = other === "" ? 20_000 : 3_000
     writeFileSync(path.join(dir, "folders.c"), `#define _GNU_SOURCE
 #include <fcntl.h>
 #include <pthread.h>
@@ -678,9 +701,9 @@ static int dir, first, second;
 static void *changes(void *none) {
   while (!atomic_load(&over)) {
     ${one}
-    for (volatile int i = 0; i < 3000; i++) continue;
+    for (volatile int i = 0; i < ${pause}; i++) continue;
     ${other}
-    for (volatile int i = 0; i < 3000; i++) continue;
+    for (volatile int i = 0; i < ${pause}; i++) continue;
   }
   return none;
 }
@@ -697,8 +720,12 @@ int main(int count, char **words) {
 `)
     outputOf("cc", ["-w", "-O1", "-pthread", "-o", path.join(dir, "folders"), path.join(dir, "folders.c")])
     for (const name of ["one", "two"]) mkdirSync(path.join(dir, "in", name), { recursive: true })
-    const { status, none } = trace(`${path.join(dir, "folders")} ${path.join(dir, "in/one")} ${path.join(dir, "in/two")} ${path.join(dir, "in/nothing")}`)
-    expect({ status, none }).toEqual({ status: 0, none: expect.stringContaining("starts from a folder that another thread replaced in that moment") })
+    const runs = []
+    do {
+      const { status, none } = trace(`${path.join(dir, "folders")} ${path.join(dir, "in/one")} ${path.join(dir, "in/two")} ${path.join(dir, "in/nothing")}`)
+      runs.push({ status, none })
+    } while (runs.at(-1)!.none === null && runs.length < 3)
+    expect(runs.at(-1)).toEqual({ status: 0, none: expect.stringContaining("starts from a folder that another thread replaced in that moment") })
   })
 
   /** The recorder, which also writes "interrupted" whenever it holds a thread: a row in which it should do that is empty when it never does. */
