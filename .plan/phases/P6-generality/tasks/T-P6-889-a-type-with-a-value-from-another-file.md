@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/unlinked-names.ts"
   - "packages/front/test/unlinked-names.test.ts"
+  - "packages/front/test/syntax-against-node.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []

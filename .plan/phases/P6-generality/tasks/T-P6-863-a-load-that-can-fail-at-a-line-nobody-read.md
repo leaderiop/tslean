@@ -12,6 +12,10 @@ depends_on: [T-P6-862]
 human_gate: null
 touches:
   - "packages/front/test/what-a-load-gives.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/front/src/held-early.ts"
+  - "packages/front/src/lower/node-globals.ts"
+  - "packages/front/test/held-early.test.ts"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
   - "fixtures/golden/tsir/**"
