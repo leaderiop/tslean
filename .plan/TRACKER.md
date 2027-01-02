@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 144 |
-| `claimed` | 16 |
+| `claimed` | 15 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 6 |
-| `done` | 1180 |
+| `done` | 1181 |
 | `dropped` | 37 |
 | **total** | **1401** |
 
@@ -1316,7 +1316,7 @@ Sizes: S = 667, M = 562, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-844](phases/P6-generality/tasks/T-P6-844-an-async-function-and-a-hidden-then.md) | An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives | front | S | ★ | T-P6-843, T-P6-846 |  | `claimed` | obj-O1 |
 | [T-P6-845](phases/P6-generality/tasks/T-P6-845-a-match-has-a-type-of-its-own.md) | A match has a type of its own: `m.index`, `m.input` and `m.groups` are accepted and proven | front | L |  | T-P6-840 |  | `claimed` | obj-O1 |
 | [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `review` | obj-O6 |
-| [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `claimed` | obj-O5 |
+| [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `done` | obj-O5 |
 | [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
 | [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `done` | obj-O3 |
