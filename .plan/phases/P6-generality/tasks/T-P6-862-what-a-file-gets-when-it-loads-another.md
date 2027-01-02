@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-847]
 human_gate: null
 touches:
+  - "tests/program-runs.test.ts"
   - "tests/fixtures/gate0/rows.mjs"
   - "packages/front/test/held-early.test.ts"
   - "scripts/await-against-engine.mjs"

@@ -11,6 +11,12 @@ priority: critical-path
 depends_on: [T-P6-842]
 human_gate: null
 touches:
+  - "tests/program-runs.test.ts"
+  - "packages/front/test/src-memo-order.test.ts"
+  - "packages/front/test/comments-and-checker-panic.test.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/node-file.ts"
+  - "packages/front/src/comments.ts"
   - "tests/fixtures/gate0/rows.mjs"
   - "packages/front/test/long-programs.test.ts"
   - "packages/front/test/module-state-doubt.test.ts"

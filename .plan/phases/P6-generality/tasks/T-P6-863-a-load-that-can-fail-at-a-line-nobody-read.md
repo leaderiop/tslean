@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: [T-P6-862]
 human_gate: null
 touches:
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
+  - "fixtures/golden/tsir/**"
   - "packages/front/src/adapters/effect-copies.ts"
   - "tests/fixtures/gate0/rows.mjs"
   - "packages/front/test/fixtures/schema-wiring-origin/endless.ts"
