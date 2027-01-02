@@ -11,12 +11,17 @@ priority: critical-path
 depends_on: [T-P6-867]
 human_gate: null
 touches:
+  - ".reports/tsl/drt/pr.json"
+  - "docs/cli.md"
   - "packages/cli/src/commands/drt.ts"
   - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/drt.test.ts"
   - "packages/cli/test/emitted-form.test.ts"
   - "packages/cli/test/schema-domain-report.test.ts"
   - "packages/drt/src/clean-start.ts"
+  - "packages/drt/src/left-threads.ts"
   - "packages/drt/src/node-runtime.d.ts"
+  - "packages/drt/src/report.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/src/schema-draw.ts"
   - "packages/drt/src/schema-thread.ts"
@@ -28,6 +33,7 @@ touches:
   - "packages/drt/test/schema.test.ts"
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/test/support/node-stubs.d.ts"
+  - "packages/tsir/src/node-util.d.ts"
   - "scripts/lib/drt-mutation-key.mjs"
   - "spec/changes/CCR-EL-869.md"
   - "spec/components/009-drt-encoding.md"
@@ -95,3 +101,16 @@ Only `ts-lean drt` loads a schema (`withSchemaDomains`, `packages/cli/src/comman
 - Not run: the corpus with the real oracle (no build of Lean in this worktree), so the pin of the corpus report is for the gate; the whole suites of front, cli and translate; `pnpm check`; mutation tests.
 - A limit: what a module changes still acts on its own schema, as it does in the program. So a changed built-in can change which values the schema takes, and the report counts that.
 - Next: review; it lands with or after T-P6-867.
+
+### 2027-01-02T03:50Z · obj-O1 · note: what the review found, head 4a1e7be0d
+The entry above is out of date in three places: what the thread sends, the limit of time, and when a schema fails the run.
+- **Found by aa005cd24177a883f, and repaired:** a module could turn a `fail` into a `pass` in two ways. Changed built-ins acted on the encoding in its thread (`BigInt`, `Array.prototype.toJSON`), and it could answer by `parentPort` in place of ts-lean. `parentPort.postMessage("ready")` ended the command without a report.
+- **Now:** the thread answers on a port of its own. It sends the value itself, and ts-lean's thread encodes it. What ts-lean uses there after the load is taken before. An answer counts once, for the part that is asked next. Between two questions the thread sleeps, so nothing that the module left behind runs.
+- **The limit of time** is 60 s of processor time, or 60 s of standing still; waiting for a processor is not standing still. 10 minutes end every wait.
+- **One value again and again is no `pass`** (order of the coordinator): a schema that gives one value in 95 % of its draws, at a type that has more, leaves a `harness` record. It is judged by 200 draws; a shorter run that looks so draws them for this question only. Whether the type has one value only is read from its TSIR type, never asked of the module.
+- **What a `pass` does not show:** `node:inspector` finds the port all the same, and a module can choose its inputs anyway. So a `pass` with such a parameter holds for a module that does not work against ts-lean on purpose. `blindSpots`, the output of `drt` and `docs/cli.md` say so.
+- **`drt` removes the reports of an earlier run** before code of the program runs: a signal that the module sends ends the command without one.
+- **Run:** the corpus with the real oracle, PASS, 229 of 229 functions, 44,407 cases; its report has one sentence more and no other change. The tests near it: 191 of 191 at 74f5a85ba, `schema-gate` 25 of 25 at 4a1e7be0d. With Node 22.22.0 the three DRT files 88 of 88, before the last three commits. 6,000 inputs of the corpus schema are the same as on main.
+- **Review:** yes of aa005cd24177a883f for 4a1e7be0d, if the nine quick checks are green on it. They are running.
+- Tree: 070e13b004f0619a8a6f8ba21d7a81d301da6a1a (branch `tsl/O1-schema-thread`), on 016eba15d of T-P6-867
+- Not run: the whole suites of front, cli and translate; `pnpm check`; mutation tests.

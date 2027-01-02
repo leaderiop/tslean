@@ -104,3 +104,9 @@ The compiler does what the project's tsconfig says. With `generateTrace` it writ
 
 ### 2027-01-02T04:10Z · obj-O1 · note: one more row, head 0b189fa71
 - All test files of the DRT had not run before the review was asked for. They ran with T-P6-868 on top, and one row was red by this change: `module-form.test.ts` made a Node without `registerHooks` with a file of `--require`, which the worker does not get any more. The row now takes the function away in the first line of the worker. Its file is green with Node 26 (12 of 12) and 22.22.0 (12 of 12). No source changed.
+
+### 2027-01-02T03:50Z · obj-O1 · note: rebased, head 016eba15d
+- On main 62bd2a757. All nine patches are equal to those up to 0b189fa71 (`git range-diff`); the yes of a92d7a85af4dcdf1b holds for this head.
+- Green on it: the nine quick checks, `record-tsir --check` (628 recordings, none written), the sweep of the panics (3 passed).
+- Not run: the whole suites of front, translate and cli; `pnpm check`; mutation tests.
+- It goes in the next round of landing place 2.
