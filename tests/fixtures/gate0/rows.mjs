@@ -9,8 +9,6 @@
  *  Two theorems that a repair answers in different ways, one refused and one named, stand in projects of their own: the proof file of the first does not build. */
 export const OPEN = [
   { id: "G0-2", project: "t06-library-objects-from-a-caller", theorem: "steady_epoch", decl: "v:index.ts#steady", words: /\bDate\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bDate\b/i },
-  { id: "G0-3", project: "t13-offset-with-seconds", theorem: "seconds_stay", decl: "v:index.ts#secondsStay", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|offset[^.]{0,80}\b(whole minutes|truncat|cuts? off the seconds)|\b(whole minutes|truncat\w*|cuts? off the seconds)\b[^.]{0,80}offset/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#offset" } },
-  { id: "G0-3", project: "t13-offset-with-seconds", theorem: "not_whole", decl: "v:index.ts#whole", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|offset[^.]{0,80}\b(whole minutes|truncat|cuts? off the seconds)|\b(whole minutes|truncat\w*|cuts? off the seconds)\b[^.]{0,80}offset/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#ofsInt" } },
   { id: "G0-4", project: "t15-a-value-that-holds-itself", theorem: "last_ends", decl: "v:index.ts#last", words: /(holds|contains|reaches) itself|leads back to itself|cyclic (value|object|record|list|data)|\b(value|object|record|list)s?\b (that )?(is|are|in|on|with|forms?|makes?) (an? )?(cycle|ring)\b/i },
   { id: "G0-5", project: "t20-a-cycle-through-a-package", theorem: "s_is_6", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-5", project: "t25-a-cycle-through-a-package-esm", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
@@ -74,7 +72,10 @@ export const REFUSED = [
 
 /** Theorems that were PROVEN and false, and of which the model now gives Node's value: the proof file fails at each, and nowhere else, and `value` is equal to Node.
  *  @type {readonly { project: string, theorem: string, value: { set: string, decl: string, zone?: string } }[]} */
-export const CORRECTED = []
+export const CORRECTED = [
+  { project: "t13-offset-with-seconds", theorem: "seconds_stay", value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#offset" } },
+  { project: "t13-offset-with-seconds", theorem: "not_whole", value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#ofsInt" } },
+]
 
 /** Proof files that verify has to turn down for what they say of a name that is not the program's. `step` is the first step that does not pass, and each of its
  *  failures matches `words`: a file that is turned down for anything else shows nothing. */

@@ -280,6 +280,7 @@ describe("the words of the rows", () => {
     ["none", "truncate.ts:109 calls `truncate`, which has a cycle"],
   ] as const
   it.each(["t13", "t15", "t20"])("of %s take the statements about it, and none of the others, as long as it is in OPEN", (project) => {
-    for (const { words } of rows.OPEN.filter((r) => r.project.startsWith(`${project}-`))) expect(statements.filter(([, text]) => words.test(text))).toEqual(statements.filter(([about]) => about === project))
+    const open = rows.OPEN.filter((r) => r.project.startsWith(`${project}-`))
+    expect(open.map(({ words }) => statements.filter(([, text]) => words.test(text)))).toEqual(open.map(() => statements.filter(([about]) => about === project)))
   })
 })

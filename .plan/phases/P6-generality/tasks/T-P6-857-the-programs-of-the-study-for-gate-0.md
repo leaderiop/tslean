@@ -82,3 +82,25 @@ The study found eight ways (G0-1 to G0-8) in which a PROVEN theorem is false in 
 - **The gate of place 1 is green:** 41 checks on a71272443, the same patches above T-P6-474 before that one was on main, and then on c2371bc6a, where the checks that main had changed ran again. Outside of `.plan/` the two differ only in spec/CHANGES.md. Its records: front 416 files, 24,266 tests; translate 470 files, 5,930; drt 52 files, 1,144; cli 133 files, 3,256. Many files were reused by their records from runs just before.
 - **In the gate:** only tests/gate0-rows.test.ts (46 tests). The whole study did not run on this head; no landing runs it. 24 rows of `OPEN` wait for their repairs.
 - Not run: `pnpm check` (the sentinel's, §9.2); mutation tests.
+
+### 2027-01-02T02:12Z · obj-O1-gate0 · done → done (the judge; lines of the first landing 24014be7b are replaced)
+- Did: eight commits after the landing, this one included, only in `tests/fixtures/gate0/` and `tests/gate0-rows.test.ts`. They replace lines of 24014be7b in `judge.mjs`, `rows.mjs`, `rows-exist.mjs`, `all.mjs`, `seconds.json`, the files of `t32` and the test.
+- What was replaced, and why:
+  1. `inside` and its theorem `inside_1` left `t32` for a project of their own, `t45`. T-P6-844 refuses `inside` and names the fault at `from_caller`; in one proof file the refusal stops the build, and `from_caller` could not be judged.
+  2. A row of `OPEN` whose fault is gone is red now, and says where it has to move. Before, it stayed green, and a repaired row could stand there for ever.
+  3. `NAMED` takes only an entry that is about the declaration. An entry for the whole program stands at every theorem and shows nothing about one. Four rows that have only such an entry (`t14` two, `t24`, `t35`) moved to the new list `EXCLUDED`, which the test holds row by row.
+  4. `REFUSED` wants the code, and the theorem at which the proof file then fails, and nowhere else. `CORRECTED` is new: the value of the model is the value of Node.
+  5. Rows moved for repairs: `t01` to `NAMED` and `t43` to `REFUSED` (T-P6-843), `t38` to `REFUSED` (T-P6-860), `t13` to `CORRECTED` (T-P6-852). `t30` is in `OPEN` again: the entry of T-P6-859 is for the whole program; T-P6-861 names the copy at the declaration.
+  6. Two titles of the test changed with their meaning. The test of the words asserts also when a project has no row of `OPEN` left; before, the move of `t13` made it red.
+- New: `t44` (G0-15), an Effect with an iterator of its own, for T-P6-846.
+- Nothing is gone: compared with 24014be7b no file is deleted, and each theorem that had a row still has one.
+- Acceptance: `pnpm vitest run tests/gate0-rows.test.ts` exit 0, 56 tests. `all.mjs --part` with Node 22.22.0, the last run of each on the base it then had: `t13`, `t38`, `t01`, `t43` green; `t30`, `t37`, `t06`, `t15`, `t44` red only for their rows of `OPEN`. The whole study did not run again.
+- Tree: 31ba700a41dc15e0241daeb6088da2e89f644e63 before this entry; base dca952bfd
+- Baseline-only: no
+- Probes: for the test of the words, two by hand: `t20` without a row of `OPEN` passes, a word too many at `t15` is red
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the logs in `.tmp` of the worktree, not committed
+- Deviations: none
+- Open: the rows of `OPEN`, until their repairs land
+- Next: whoever lands second moves the row. The whole study runs again when the repairs have landed.
