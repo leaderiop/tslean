@@ -3,9 +3,9 @@ id: T-P6-872
 title: "The clean-up after a test file is not red because the disk is busy"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-02T05:21Z
 size: S
 priority: normal
 depends_on: [T-P6-869]
@@ -63,3 +63,7 @@ The hooks that remove folders have the 120 s of the clock that `vitest.config.ts
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T05:21Z · obj-O6 · claim
+- By the coordinator's word. Base: 93f168498, which has T-P6-869. Reviewer: a92d7a85af4dcdf1b.
+- Order of the coordinator: first count what is removed and whether it has to be removed in a hook at all; no higher number; nothing stays behind after a run, a red or an ended one included; a real hang is found, by a row that shows it. The recorder is not touched.
