@@ -11,8 +11,8 @@
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 8 |
-| `done` | 1175 |
+| `review` | 5 |
+| `done` | 1178 |
 | `dropped` | 37 |
 | **total** | **1395** |
 
@@ -1336,9 +1336,9 @@ Sizes: S = 663, M = 560, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-864](phases/P6-generality/tasks/T-P6-864-the-recorder-follows-each-link-to-its-end.md) | The recorder writes down all that is on the way of a link that a run made | process | S | ★ | T-P6-855 |  | `review` | obj-O1 |
 | [T-P6-865](phases/P6-generality/tasks/T-P6-865-the-accounts-of-the-corpus-read-the-goldens.md) | The accounts of the corpus read the committed TSIR instead of extracting the corpus again | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-866](phases/P6-generality/tasks/T-P6-866-a-generic-constant-whose-instances-are-refused.md) | A generic constant whose every instance is refused, and that can run too early, is no internal error | front | S |  | T-P6-862 |  | `claimed` | obj-O5 |
-| [T-P6-867](phases/P6-generality/tasks/T-P6-867-one-function-for-every-run-of-the-compiler.md) | One function makes every run of the compiler on a user's project, and no run writes into it | process | M |  | T-P6-860 |  | `review` | obj-O1 |
-| [T-P6-868](phases/P6-generality/tasks/T-P6-868-the-schema-of-an-input-is-loaded-in-a-thread-of-its-own.md) | The module of a schema that inputs are drawn from runs in a thread of its own, with a clean start | process | M | ★ | T-P6-867 |  | `review` | obj-O1 |
-| [T-P6-869](phases/P6-generality/tasks/T-P6-869-a-command-of-a-test-is-stopped-by-its-processor-time.md) | A test stops a command by its processor time or by its standing still, not by the clock of a busy machine | process | S | ★ | — |  | `review` | obj-O7-rev-421 |
+| [T-P6-867](phases/P6-generality/tasks/T-P6-867-one-function-for-every-run-of-the-compiler.md) | One function makes every run of the compiler on a user's project, and no run writes into it | process | M |  | T-P6-860 |  | `done` | obj-O1 |
+| [T-P6-868](phases/P6-generality/tasks/T-P6-868-the-schema-of-an-input-is-loaded-in-a-thread-of-its-own.md) | The module of a schema that inputs are drawn from runs in a thread of its own, with a clean start | process | M | ★ | T-P6-867 |  | `done` | obj-O1 |
+| [T-P6-869](phases/P6-generality/tasks/T-P6-869-a-command-of-a-test-is-stopped-by-its-processor-time.md) | A test stops a command by its processor time or by its standing still, not by the clock of a busy machine | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-870](phases/P6-generality/tasks/T-P6-870-one-compiler-and-one-node-for-the-programs-of-a-test-file.md) | The small programs of a test file are compiled by one compiler and run by one Node | process | S |  | T-P6-860, T-P6-869 |  | `review` | obj-O1 |
 | [T-P6-871](phases/P6-generality/tasks/T-P6-871-the-node-that-reads-the-files-stays.md) | The Node that is asked whether it reads the files of a project stays for the next project of the process | process | M |  | T-P6-870 |  | `review` | obj-O1 |
 | [T-P6-872](phases/P6-generality/tasks/T-P6-872-clean-up-not-by-the-clock.md) | The clean-up after a test file is not red because the disk is busy | process | S |  | T-P6-869 |  | `claimed` | obj-O6 |
