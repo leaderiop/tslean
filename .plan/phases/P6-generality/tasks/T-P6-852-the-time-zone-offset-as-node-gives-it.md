@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
   - "packages/cli/src/lean/repository-built.ts"
   - "lean/TsLean/Lib/DateZone.lean"
   - "lean/TsLean/Tests/DateZone.lean"
