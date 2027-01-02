@@ -3,7 +3,7 @@ id: T-P6-878
 title: "The work of the front end for each declaration is counted, and the search for a form goes on where it was"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T07:04Z
 size: M
@@ -45,9 +45,25 @@ The row of `scale-sweep` about 20,000 interfaces with a literal each says the sa
 
 ## Acceptance criteria
 
-- [ ] The old and the new `firstOf` find the same in every file of the fixtures
-- [ ] The count is the same in repeated runs, and with Node 22.22.0 and 26 under the same limit
-- [ ] Red for each planted regression: `walk`, `slower`, `copy`, `twice`, and for the old `firstOf`
-- [ ] Instructions of the row before and after
+- [x] The old and the new `firstOf` find the same in every file of the fixtures
+- [x] The count is the same in repeated runs, and with Node 22.22.0 and 26 under the same limit
+- [x] Red for each planted regression: `walk`, `slower`, `copy`, `twice`, and for the old `firstOf`
+- [x] Instructions of the row before and after
 
 ## Progress log
+
+### 2027-01-02T08:14Z · obj-O1 · in-progress → review
+- Did: branch `tsl/O1-first-of`, 621e466a4. (1) `firstOf` in `node-syntax.ts` hands each node the first place that is its own. (2) New file `packages/front/test/work-count.test.ts` with three rows: what one declaration more costs the front end, as the blocks of code that it enters and the bytes that it allocates, both counted by V8 in a Node of its own without the optimiser (`support/work-count.ts`). (3) In `scale-sweep` only `cpu: 15` of the literals is gone. Every other limit and every row stays.
+- **The same answers:** `unreadSyntax` and `isRunAsWritten` of main and of the branch on 4,784 files of fixtures, packages and tests, under three targets and both kinds of module: 168 uses found, none differs. The script is a trial and not in the branch.
+
+| 20,000 interfaces with a literal each | Before (cfc2d2e33) | After |
+|---|---|---|
+| Node 22.22.0 | 156.1 G instructions, growth 4.83 | 109.8 G, 3.76 |
+| Node 26.13.0 | 154.3 G, 4.99 | 107.0 G, 3.83 |
+
+- **Planted, each in a worktree of its own against the real rows:** the old `firstOf` (chain, literals red), `walk` (literals), `slower` (all three), `copy` (interfaces, literals), `twice` (all three), and a round trip through JSON of 300 times the fields for each literal (literals). Plain front is green. The numbers stand in the comment of the test.
+- **Why not a quotient of two times of Node** (asked by the coordinator): literals against interfaces in one process gave 4.65 to 4.99 as it is and 5.36 to 5.73 with a round trip through JSON that took 12 to 17 % more time. Too near for a limit, and what GitHub's processor gives is not known.
+- **Not covered:** work of the engine that allocates nothing, such as a sort in place, if only the literals have it. The chain and the interfaces have their `cpu` for that.
+- A path that is longer makes the bytes more, and so does a folder without a `package.json` above it: the rows give each project a path of 200 characters and a `package.json` of its own.
+- Ran on the head: the nine quick checks; `work-count`, `scale-sweep`, `node-syntax`, `syntax-against-node`, `vitest-projects`, `stress-lane`, `test-time-budget` with Node 26 (266) and 22.22.0; the two panic lists (3 passed). Not run: the front suite, and GitHub, where the numbers of `work-count` have their real proof.
+- Reviewer: a92d7a85af4dcdf1b.

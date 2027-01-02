@@ -3,7 +3,7 @@ id: T-P6-881
 title: "Whether a declaration file adds to the global scope is told by its text, and only the rest is fetched from the checker"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T07:54Z
 size: S
@@ -42,8 +42,16 @@ It asks the checker for the tree of every declaration file that the program load
 
 ## Acceptance criteria
 
-- [ ] The same answer as the tree for every declaration file of our installed packages, and for each form of a module, a script and an addition that TypeScript has
-- [ ] A row for each thing that looks like the one and is the other: words in comments, in strings, escapes, `export as namespace`, `import a = b.c`, an empty file
-- [ ] Time and instructions of the first extraction of an Effect program, before and after
+- [x] The same answer as the tree for every declaration file of our installed packages, and for each form of a module, a script and an addition that TypeScript has
+- [x] A row for each thing that looks like the one and is the other: words in comments, in strings, escapes, `export as namespace`, `import a = b.c`, an empty file
+- [x] Time and instructions of the first extraction of an Effect program, before and after
 
 ## Progress log
+
+### 2027-01-02T08:14Z · obj-O1 · in-progress → review
+- Did: branch `tsl/O1-declared-text`, ab02009f4. `declaration-text.ts` says of a text that it surely adds nothing: the first words after the comments make it a module, and nowhere stands what could be `declare global`, a namespace of that name, `declare module "x"` or an escape. `filesRead` reads each file, and asks the checker for the tree only where the text does not say that, or cannot be read.
+- **Text and tree:** 32 forms (modules, scripts, additions, and what looks like one), and every declaration file of the installed `effect`, `typescript`, `vitest`, `@effect/vitest`, `js-yaml` and `@types/node` whose text is sure. None differs.
+- **Measured,** the first extraction of a program of two lines with Effect, in turns at a load of about 80: 167 to 321 ms for these trees before, 13 to 17 after; 15.6 to 16.0 G instructions before, 14.2 to 15.4 after.
+- What a file says is read from the disk, as the checker read it a moment before. A file that changes in between could be judged by another text than the checker had.
+- Ran: the nine quick checks; `declaration-text`, `declared-types`, `declared-types-report`, `reliance-id-collision`, `import-layers`, `mutation-scope` with Node 26 and 22.22.0 (197 each), before the last change, which is in the test file only; after it `declaration-text`, `program-config`, the two checks that were red for it, and the panic lists (3 passed). Not run: the suites.
+- Reviewer: a92d7a85af4dcdf1b.
