@@ -105,7 +105,7 @@ it("only the folder of a run of one test file goes with the run", () => {
 
 /** A run of vitest in which every hook has 1 ms. Each test file is green but for its end. */
 describe("in a run of vitest", () => {
-  const run = (end: string, temporary: string): { readonly code: number; readonly out: string; readonly left: readonly string[] } => {
+  const run = (end: string, temporary: string): { readonly code: number; readonly out: string; readonly left: readonly string[]; readonly asked: boolean } => {
     const dir = newFolder()
     symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules"))
     writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }\n')
@@ -126,7 +126,7 @@ it("is green", () => expect(folder).toContain("made-"))
     const { code, stdout, stderr } = runCommand(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run"], { cwd: dir, env: { ...process.env, TMPDIR: at } })
     const left = readdirSync(at).filter((name) => name.startsWith("made-"))
     for (const name of left) locked.push(path.join(at, name, "locked"))
-    return { code, out: stripVTControlCharacters(stdout + stderr), left }
+    return { code, out: stripVTControlCharacters(stdout + stderr), left, asked: left.some((name) => existsSync(path.join(at, name, "asked"))) }
   }
 
   it("a removal under the clock of the hook turns the file red, and this one does not", () => {
@@ -143,7 +143,7 @@ it("is green", () => expect(folder).toContain("made-"))
     expect(out).toContain("Tests  1 passed")
   })
 
-  it("where the run of one file removes all, the file removes nothing", () => {
-    expect(run("removeAtEnd(() => [folder])", `${MEASURE}1-AbCdEf/t`)).toMatchObject({ code: 0, left: [expect.stringMatching(/^made-/)] })
+  it("where the run of one file removes all, the file removes nothing, but is asked all the same: it may have to unlock a folder", () => {
+    expect(run('removeAtEnd(() => (writeFileSync(join(folder, "asked"), ""), [folder]))', `${MEASURE}1-AbCdEf/t`)).toMatchObject({ code: 0, left: [expect.stringMatching(/^made-/)], asked: true })
   })
 })

@@ -200,7 +200,7 @@ describe("a run that trusts the code of others comes between", () => {
 
 type Child = { readonly pid?: number; kill(signal: string): boolean; on(event: "exit", listener: () => void): void }
 const start = spawn as unknown as (command: string, args: readonly string[], options: { readonly env: typeof ENV; readonly stdio: "ignore" }) => Child
-const copy = cpSync as unknown as (from: string, to: string, options: { readonly recursive: true; readonly preserveTimestamps: true; readonly mode: number }) => void
+const copy = cpSync as unknown as (from: string, to: string, options: { readonly recursive: true; readonly preserveTimestamps: true; readonly mode: number; readonly filter: () => true }) => void
 const CLONE = (constants as unknown as { readonly COPYFILE_FICLONE: number }).COPYFILE_FICLONE
 const sameBytes = (a: string, b: string): boolean => (readFileSync(a) as unknown as { equals(other: Uint8Array): boolean }).equals(readFileSync(b))
 
@@ -218,11 +218,12 @@ describe("a compiled file of the library that the build of another project chang
       }
     }
   })
-  /** What `verify` needs of the repository, with its compiled files. Where the file system can, a copy shares the bytes until one of the two is written: 250 MB each time. */
+  /** What `verify` needs of the repository, with its compiled files. Where the file system can, a copy shares the bytes until one of the two is written: 260 MB each time.
+   * The filter lets all through: without one Node copies a folder in a way that does not heed `mode`, and writes every byte. */
   const copyOfLibrary = (): string => {
     const root = tempDir("tsl-kept-root-")
     for (const name of ["lakefile.toml", "lean-toolchain", "lake-manifest.json", "lean", "proof", ".lake/build"]) {
-      if (exists(join(REPO, name))) copy(join(REPO, name), join(root, name), { recursive: true, preserveTimestamps: true, mode: CLONE })
+      if (exists(join(REPO, name))) copy(join(REPO, name), join(root, name), { recursive: true, preserveTimestamps: true, mode: CLONE, filter: () => true })
     }
     return root
   }

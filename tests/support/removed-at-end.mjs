@@ -9,7 +9,8 @@ import { afterAll } from "vitest"
  *
  * The 120 s that vitest gives a hook say nothing about a removal. A synchronous one blocks the process, so its limit is looked at only when it has ended: the limit
  * finds nothing that hangs, and turns a file with green rows red when the disk was busy. So no clock of vitest stands over a removal here. It is reported when it
- * fails, and when nothing more went away for `STILL_MS`. That is not told by processor time, as `runCommand` tells it: a removal waits for the disk, and uses almost none.
+ * fails, and when nothing more went away between two looks, `STILL_MS` apart: after one to two times as long. That is not told by processor time, as `runCommand` tells
+ * it: a removal waits for the disk, and uses almost none.
  */
 export const STILL_MS = 100_000
 
@@ -22,7 +23,8 @@ export const goesWithTheRun = (temporary = tmpdir()) => OF_ONE_FILE.test(basenam
  * up to the end, so there each file removes its own. */
 export function removeAtEnd(folders) {
   afterAll(async () => {
-    if (!goesWithTheRun()) await removed(folders())
+    const places = folders() // also where nothing is removed here: a file unlocks its folders in it, and the run has to be able to remove them
+    if (!goesWithTheRun()) await removed(places)
   }, 0) // without a limit of vitest: `removed` sees what stands still
 }
 
