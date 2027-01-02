@@ -1495,7 +1495,7 @@ Every verification report states the following realm assumptions verbatim:
 > itself, not by a class that extends it and not by hand: its prototype is the one of that
 > constructor, and it has no own member with the name of a built-in one, or with a well-known
 > symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the
-> others); an `Effect` from outside the program is as the library `effect` made it, with no member
+> others); an `Effect` from code that is not verified is as the library `effect` made it, with no member
 > of its own in place of one that the library gives it, such as its iterator or its `value`; every
 > local-time operation of a run reads one host time-zone offset function, which does not change
 > during the run (e.g. `process.env.TZ` is not reassigned; Node 26 breaks this by itself where a
@@ -1998,7 +1998,7 @@ member in the place of a built-in one. A well-known symbol counts also where the
   `string | string[]`) is `TSL-E305`; a cast into it of a primitive or of a `Date` is admitted.
   A subclass of `Map`, `Object.create(Map.prototype)`, `Object.assign` or `Object.defineProperty` on one and a write of one of its members are
   refused too, so such an object comes from a caller only.
-- *Located reliances.* Each place that asks such an object, which may come from outside the program, relies on the seventh: its
+- *Located reliances.* Each place that asks such an object, which may come from code that is not verified, relies on the seventh: its
   declaration carries a located `a:realm.7.<name>.<n>` there (n from 1 in source order), in the module's assumptions next
   to the module-wide `a:realm.7`, and in `ExtractResult.realmReliances`, the same way the sixth's
   spreads do. A place that asks is

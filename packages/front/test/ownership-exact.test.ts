@@ -480,12 +480,13 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     expect(outcomeOf(result, "a6In")).toEqual({ status: "refused", codes: ["TSL-E201"] })
   })
 
-  it("the reliances are deterministic and sorted by declaration then position", async () => {
+  it("the reliances are deterministic, and those on one assumption are sorted by declaration then position", async () => {
     const first = await enforcedResult()
     const second = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot() })
     expect(JSON.stringify(second.realmReliances)).toBe(JSON.stringify(first.realmReliances))
-    const keys = first.realmReliances.map((r) => `${r.decl}\u0000${String(r.span.start).padStart(8, "0")}`)
-    expect(keys).toEqual([...keys].sort())
+    const on = (assumption: string): readonly string[] => first.realmReliances.filter((r) => r.assumption === assumption).map((r) => `${r.decl}\u0000${String(r.span.start).padStart(8, "0")}`)
+    expect([on("a:realm.6").length, on("a:realm.7").length]).toEqual([10, 1])
+    for (const assumption of new Set(first.realmReliances.map((r) => r.assumption as string))) expect(on(assumption)).toEqual([...on(assumption)].sort())
   })
 })
 

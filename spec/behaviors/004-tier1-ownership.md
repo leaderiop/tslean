@@ -166,7 +166,7 @@ REQUIREMENT: Every extracted TSIR module SHALL carry the realm assumptions
   by hand: its prototype is the one of that constructor, and it has no own
   member with the name of a built-in one, or with a well-known symbol as its
   key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and
-  the others); an `Effect` from outside the program is as the library `effect`
+  the others); an `Effect` from code that is not verified is as the library `effect`
   made it, with no member of its own in place of one that the library gives it,
   such as its iterator or its `value`"; "every local-time operation of a run
   reads one host time-zone offset function, which does not change during the run (e.g.

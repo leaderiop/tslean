@@ -88,7 +88,7 @@ describe("`x instanceof Date` (T-P6-57)", () => {
       const [test] = testsOf(e, name)
       expect(relying(e, name), name).toMatchObject([{ id: `a:realm.7.${name}.1`, k: "realm", span: test!.span }])
     }
-    expect(relying(e, "isDate")[0]!.note).toContain("`instanceof` asks a `Date` that may come from outside the program")
+    expect(relying(e, "isDate")[0]!.note).toContain("`instanceof` asks a `Date` that may come from code that is not verified")
     expect(relying(e, "byTypeof")).toEqual([])
     // `a instanceof Date`, `a.getTime()`, `b instanceof Date`
     const three = relying(e, "twoTests")

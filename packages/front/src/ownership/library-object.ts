@@ -72,7 +72,7 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
     return kinds.length === 0 || isMade(value) ? [] : kinds
   }
   const asksFor = (at: TsirExpr, by: string, kinds: readonly LibraryObject[]): void => {
-    if (kinds.length > 0) rely(at, LIBRARY_OBJECTS, `${by} asks a ${[...new Set(kinds)].map((kind) => `\`${kind}\``).join(" or a ")} that may come from outside the program`)
+    if (kinds.length > 0) rely(at, LIBRARY_OBJECTS, `${by} asks a ${[...new Set(kinds)].map((kind) => `\`${kind}\``).join(" or a ")} that may come from code that is not verified`)
   }
   const operandsOf = (call: Extract<TsirExpr, { readonly k: "libCall" }>): { readonly operands: readonly TsirExpr[]; readonly by: string } | undefined => {
     const applied = library.applied(call)
@@ -87,7 +87,7 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
     return type.k === "lib" && library.computation(type.model) && !isMade(value)
   }
   /** An `Effect` is asked and not only run: with a `value` of its own, `Effect.succeed(1)` gives 7 by `yield*` and by `Effect.catch`, and 1 by `Effect.map`. */
-  const runsEffect = (at: TsirExpr, by: string): void => rely(at, LIBRARY_EFFECTS, `${by} runs an \`Effect\` that may come from outside the program`)
+  const runsEffect = (at: TsirExpr, by: string): void => rely(at, LIBRARY_EFFECTS, `${by} runs an \`Effect\` that may come from code that is not verified`)
   const ofCall = (call: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>): void => {
     const applied = call.k === "libCall" ? operandsOf(call) : undefined
     if (applied?.operands.some(givesEffect)) runsEffect(call, applied.by)

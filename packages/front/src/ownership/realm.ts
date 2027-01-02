@@ -32,7 +32,7 @@ import type { BuiltinRef, CallForm } from "@ts-lean/tsir/builtins"
 /** The two parts of realm assumption 7 (T-P6-846). A located reliance names the one that it is about. */
 export const LIBRARY_OBJECTS =
   "a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others)"
-export const LIBRARY_EFFECTS = "an `Effect` from outside the program is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`"
+export const LIBRARY_EFFECTS = "an `Effect` from code that is not verified is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`"
 
 /** The ten realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [

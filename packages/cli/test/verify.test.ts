@@ -550,8 +550,8 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       ...mod,
       assumptions: [
         ...mod.assumptions,
-        { id: "a:realm.7", k: "realm", span: span(path, 0, 0), note: "a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` from outside the program is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`" },
-        { id: "a:realm.7.f.1", k: "realm", span: span(path, 10, 20), note: "`Date#getTime` asks a `Date` that may come from outside the program" },
+        { id: "a:realm.7", k: "realm", span: span(path, 0, 0), note: "a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` from code that is not verified is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`" },
+        { id: "a:realm.7.f.1", k: "realm", span: span(path, 10, 20), note: "`Date#getTime` asks a `Date` that may come from code that is not verified" },
       ],
     } as unknown as TsirModule
     const report = assembleReport({ ...ctx, modules: [dated], manifest: { ...ctx.manifest, realmReliances: [...ctx.manifest.realmReliances, { decl: `v:${path}#f`, assumption: "a:realm.7", id: "a:realm.7.f.1", span: span(path, 10, 20) }] } }, steps) as Report

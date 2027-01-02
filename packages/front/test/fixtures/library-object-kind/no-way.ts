@@ -10,6 +10,9 @@ export const ofWrite = (): number => { const d = new Date(1); d.getTime = () => 
 export const ofDefine = (): number => { const s = new Set([1]); Object.defineProperty(s, "size", { value: 9 }); return s.size }
 export const ofLiteral = (): number => dateOf({ ...new Date(1) } as Date)
 const dateOf = (d: Date): number => d.getTime()
+// A function that is accepted gets such an object from one that is refused: no caller outside the program is needed.
+export const neverThere = (m: ReadonlyMap<string, number>): boolean => m.has("a") || m.get("a") === undefined
+export const ofRefusedCode = (): boolean => neverThere(new Counts())
 // What a class of the program could do with a method or a getter of a subclass.
 export class A { readonly n: number; constructor(n: number) { this.n = n } f(): number { return 1 } get g(): number { return this.n } }
 export const method = (a: A): number => a.f()

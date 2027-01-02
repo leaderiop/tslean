@@ -151,7 +151,7 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     for (const m of extraction.program.modules) {
       const realm = m.assumptions.filter((a) => /^a:realm\.\d+$/.test(a.id))
       expect(realm.map((a) => a.id)).toEqual(REALM_ASSUMPTIONS.map((_, i) => `a:realm.${i + 1}`))
-      expect(realm[6]?.note).toBe("a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` from outside the program is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`")
+      expect(realm[6]?.note).toBe("a value typed `Date`, `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` was made by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key (`Symbol.iterator`, `Symbol.toPrimitive`, `Symbol.isConcatSpreadable` and the others); an `Effect` from code that is not verified is as the library `effect` made it, with no member of its own in place of one that the library gives it, such as its iterator or its `value`")
     }
   })
 
@@ -171,7 +171,7 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     expect(reliance).toMatchObject({ decl: `v:${FILE}#utcHours`, assumption: "a:realm.7", span: { file: FILE } })
     const call = (fn("utcHours")!.body as unknown as { k: string; value: { span: unknown } }[])[0]!.value
     expect(reliance?.span).toEqual(call.span)
-    expect(reliance?.note).toContain("`Date#getUTCHours` asks a `Date` that may come from outside the program")
+    expect(reliance?.note).toContain("`Date#getUTCHours` asks a `Date` that may come from code that is not verified")
     expect(module.assumptions.find((a) => a.id === "a:realm.7.utcHours.1")).toMatchObject({ k: "realm", span: reliance?.span })
     // in source order
     const less = module.assumptions.filter((a) => a.id.startsWith("a:realm.7.less."))

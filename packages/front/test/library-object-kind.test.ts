@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import * as effect from "./fixtures/library-object-kind/effect.ts"
 import * as handed from "./fixtures/library-object-kind/handed.ts"
 import * as input from "./fixtures/library-object-kind/input.ts"
+import * as noWay from "./fixtures/library-object-kind/no-way.ts"
 import * as other from "./fixtures/library-object-kind/other-values.ts"
 import { LIBRARY_EFFECTS, LIBRARY_OBJECTS, REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
@@ -173,7 +174,7 @@ describe("a library object of a caller (T-P6-846)", () => {
     const answers = await Promise.all(odd.map(async ([part, make]) => [part, await call(name, make())] as const))
     expect([...new Set(answers.filter(([, answer]) => !isDeepStrictEqual(answer, usual)).map(([part]) => part))]).toEqual(parts)
     expect(outcome(name, "input.ts")).toEqual(["extracted"])
-    expect(says(ASKS[name] ?? name)).toEqual(asking.map((what) => `${what} that may come from outside the program`))
+    expect(says(ASKS[name] ?? name)).toEqual(asking.map((what) => `${what} that may come from code that is not verified`))
   })
   it("every function of the fixture that takes an object stands in a row", () => {
     expect(ROWS.map(([name]) => name).sort()).toEqual(Object.keys(input).filter((name) => /^(?:map|set|date)/.test(name) && name !== "dateInMapJoined").sort())
@@ -184,12 +185,12 @@ describe("a library object of a caller (T-P6-846)", () => {
     for (const name of own) expect([name, ...outcome(name, "input.ts"), says(name)]).toEqual([name, "extracted", []])
   })
   it("the value of a constant asks as a body does, and no condition of a specification can ask", () => {
-    expect(says("SIZE_OF_HELD")).toEqual(["`size` asks a `Map` that may come from outside the program"])
+    expect(says("SIZE_OF_HELD")).toEqual(["`size` asks a `Map` that may come from code that is not verified"])
     expect(program.diagnostics.filter(({ code }) => code === "TSL-E262").map(({ message }) => message)).toEqual([expect.stringContaining("`specified` does not type-check: `given.size > 0`")])
   })
   it("a sort of dates of the program asks them in its function alone; a date of the caller in a `Map` of the program counts for a built-in without a model", () => {
-    expect(says("ownDateSorted")).toEqual(["`Date#getTime` asks a `Date` that may come from outside the program", "`Date#getTime` asks a `Date` that may come from outside the program"])
-    expect(says("dateInMapJoined")).toEqual(["`Array#join` asks a `Date` or a `Map` that may come from outside the program"])
+    expect(says("ownDateSorted")).toEqual(["`Date#getTime` asks a `Date` that may come from code that is not verified", "`Date#getTime` asks a `Date` that may come from code that is not verified"])
+    expect(says("dateInMapJoined")).toEqual(["`Array#join` asks a `Date` or a `Map` that may come from code that is not verified"])
   })
   it("an object of the program that somebody else gets has the entry about a write, and none about where it comes from", () => {
     expect([handed.toCallback((m) => { m.get = () => 7; return 0 }), handed.inRecord(({ d }) => { d.getTime = () => 7; return 0 }), handed.inList(([d]) => { d!.getTime = () => 7; return 0 })]).toEqual([7, 7, 7])
@@ -201,7 +202,7 @@ describe("a library object of a caller (T-P6-846)", () => {
     for (const name of ["withReader", "LIST"]) expect(located(name)).toContain(`a:unwritten.${name}.1`)
   })
   it("the entry says what is assumed, at the place that asks", () => {
-    expect(notes("mapGet")).toEqual([`v:${DIR}/input.ts#mapGet relies on realm assumption 7 (${LIBRARY_OBJECTS}): \`Map#get\` asks a \`Map\` that may come from outside the program (spec 007 §10)`])
+    expect(notes("mapGet")).toEqual([`v:${DIR}/input.ts#mapGet relies on realm assumption 7 (${LIBRARY_OBJECTS}): \`Map#get\` asks a \`Map\` that may come from code that is not verified (spec 007 §10)`])
     expect(LIBRARY_OBJECTS).toContain("not by a class that extends it and not by hand: its prototype is the one of that constructor, and it has no own member with the name of a built-in one, or with a well-known symbol as its key")
     const [has, get] = reliances.filter((r) => r.decl === `v:${DIR}/input.ts#mapWritable`)
     expect([has!.id, get!.id]).toEqual(["a:realm.7.mapWritable.1", "a:realm.7.mapWritable.2"])
@@ -222,7 +223,7 @@ describe("a library object of a caller (T-P6-846)", () => {
     expect(answers(iterator)).toEqual({ ...one, asked: 7, askedOfField: 7, askedOfCall: 7 })
     expect(answers(withMember("value", 7))).toEqual({ ...one, asked: 7, askedOfField: 7, askedOfCall: 7, given: 7, givenByFunction: 7, caught: 7, keeps: 7, givenSometimes: 7, givenByAlias: 7 })
     expect(answers(withMember("pipe", () => 7))).toEqual(one)
-    const entry = (by: string): readonly string[] => [`${by} runs an \`Effect\` that may come from outside the program`]
+    const entry = (by: string): readonly string[] => [`${by} runs an \`Effect\` that may come from code that is not verified`]
     expect(Object.fromEntries(program.modules.find((m) => m.path.endsWith("/effect.ts"))!.functions.map(({ name }) => [name, says(name, "effect.ts")]))).toEqual({
       asked: entry("`yield*`"), askedHeld: entry("`yield*`"), askedOfCall: entry("`yield*`"), mapped: entry("`Effect.map`"), chained: entry("`Effect.flatMap`"), given: entry("`Effect.flatMap`"),
       givenByFunction: entry("`Effect.flatMap`"), caught: entry("`Effect.catch`"), both: entry("`Effect.all`"), eitherWay: entry("`Effect.map`"), yieldsMapped: entry("`Effect.map`"),
@@ -247,10 +248,15 @@ describe("a library object of a caller (T-P6-846)", () => {
     expect(other.sameTag(Object.defineProperty(Option.some(1), "_tag", { get: () => (reads++ === 0 ? "Some" : "None") }))).toBe(false)
     expect(REALM_ASSUMPTIONS[2]).toBe("no accessors/`valueOf` on data types")
   })
+  it("code of the program that is refused can hand over such an object too, so the entry does not speak of the code outside the program", () => {
+    expect([noWay.neverThere(new Map()), noWay.neverThere(new Map([["a", 1]])), noWay.ofRefusedCode()]).toEqual([true, true, false])
+    expect([outcome("neverThere", "no-way.ts"), outcome("ofRefusedCode", "no-way.ts")[0]]).toEqual([["extracted"], "refused"])
+    expect(says("neverThere", "no-way.ts")).toEqual(["`Map#has` asks a `Map` that may come from code that is not verified", "`Map#get` asks a `Map` that may come from code that is not verified"])
+  })
   it("each way in which the program could make such an object is refused, and so is each type of a library without a model", () => {
     const refused = (file: string) => Object.fromEntries(outcomes.filter((o) => o.status === "refused" && o.decl.startsWith(`v:${DIR}/${file}#`)).map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.codes[0]]))
     expect(refused("no-way.ts")).toEqual({
-      ofSubclass: "TSL-E213", Expressed: "TSL-E214", ofClassExpression: "TSL-E205", ofPrototype: "TSL-E310", ofConstruct: "TSL-E213", ofAssign: "TSL-E214", ofWrite: "TSL-E314", ofDefine: "TSL-E310", ofLiteral: "TSL-E118",
+      ofSubclass: "TSL-E213", ofRefusedCode: "TSL-E205", Expressed: "TSL-E214", ofClassExpression: "TSL-E205", ofPrototype: "TSL-E310", ofConstruct: "TSL-E213", ofAssign: "TSL-E214", ofWrite: "TSL-E314", ofDefine: "TSL-E310", ofLiteral: "TSL-E118",
       method: "TSL-E213", getter: "TSL-E310",
       weakMap: "TSL-E118", errorText: "TSL-E101", regExp: "TSL-E313", promise: "TSL-E100", promiseLike: "TSL-E103", iterable: "TSL-E102", iterator: "TSL-E115", arrayLike: "TSL-E104", typedArray: "TSL-E104", buffer: "TSL-E118", url: "TSL-E118",
     })

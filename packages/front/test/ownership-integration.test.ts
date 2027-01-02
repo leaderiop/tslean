@@ -238,7 +238,7 @@ describe("TSIR carries the ownership facts and the realm assumptions", () => {
 })
 
 describe("corpus census of the wired passes (fixtures/apps)", () => {
-  it("no fixtures/apps declaration is refused by an ownership pass; two spreads rely on realm assumption 6, and the questions about the kind of a value", async () => {
+  it("no fixtures/apps declaration is refused by an ownership pass; two spreads rely on realm assumption 6, the questions about the kind of a value too, and seven places ask a library object of a caller", async () => {
     const result = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
     const ownershipCodes = new Set(["TSL-E300", "TSL-E301", "TSL-E304", "TSL-E305", "TSL-E306", "TSL-E307"])
     // The explicit stacks of iterative-role-names were the last two (TSL-E304, their `Set<Role>` keyed by object
@@ -248,7 +248,7 @@ describe("corpus census of the wired passes (fixtures/apps)", () => {
     expect(result.exactnessFindings).toEqual([])
     // The owner's decision (H-12 option b): the two spreads stay extracted, each with ONE located reliance on a:realm.6. So has each question about the
     // kind of a value that a caller gives (T-P6-843): `typeof` and `Array.isArray` of a union or a record, and a list or a dictionary that becomes an `unknown`.
-    const at = (file: string, name: string, n: number, line: number, column: number) => [`v:apps/${file}.ts#${name}`, `a:realm.6.${name}.${n}`, `apps/${file}.ts:${line}:${column}`]
+    const at = (file: string, name: string, n: number, line: number, column: number, realm = 6) => [`v:apps/${file}.ts#${name}`, `a:realm.${realm}.${name}.${n}`, `apps/${file}.ts:${line}:${column}`]
     const spreads = [at("payment-service", "withStoredReceipt", 1, 77, 6), at("simplify-policy", "simplify", 1, 109, 12)]
     const relied = result.realmReliances.map((r) => [r.decl, r.id, `${r.span.file}:${r.span.line}:${r.span.column}`])
     expect(relied).toEqual([
@@ -257,9 +257,13 @@ describe("corpus census of the wired passes (fixtures/apps)", () => {
       at("simplify-policy", "flattenAllOf", 1, 75, 29), at("simplify-policy", "flattenAnyOf", 1, 88, 29), spreads[1],
       at("simplify-policy", "simplify", 2, 116, 25), at("simplify-policy", "simplify", 3, 123, 25),
       at("unknown-questions", "forgotten", 1, 111, 117), at("unknown-questions", "plain", 1, 107, 79), at("unknown-questions", "plain", 2, 107, 106), at("unknown-questions", "stillPlain", 1, 108, 72),
+      // A `Map` or an `Effect` that the verified code did not make (T-P6-846).
+      at("class-service-port", "Directory.findUser", 1, 26, 46, 7), at("class-service-port", "lookupName", 1, 31, 18, 7), at("payment-port", "checkout", 1, 70, 17, 7),
+      at("service-port", "activate", 1, 49, 18, 7), at("service-port", "activate", 2, 54, 21, 7),
+      at("signature-history", "SignatureHistory.signaturesFor", 1, 41, 5, 7), at("signature-history", "signatureCount", 1, 86, 24, 7),
     ])
     const entries = result.program.modules.flatMap((m) => m.assumptions.filter((a) => a.id.startsWith("a:realm.6.")))
-    expect(entries.map((a) => a.id).sort()).toEqual(relied.map(([, id]) => id!).sort())
+    expect(entries.map((a) => a.id).sort()).toEqual(relied.map(([, id]) => id!).filter((id) => id.startsWith("a:realm.6.")).sort())
     const isSpread = new Set(spreads.map(([, id]) => id))
     for (const a of entries) expect([a.id, a.note]).toEqual([a.id, expect.stringMatching(isSpread.has(a.id) ? /spread/ : /is decided by the static type| through v:/)])
   }, 120_000)
