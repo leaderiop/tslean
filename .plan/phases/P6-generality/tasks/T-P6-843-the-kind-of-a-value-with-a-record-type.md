@@ -3,7 +3,7 @@ id: T-P6-843
 title: "A value with a record type can be a list, a function or a boxed primitive: `Array.isArray(o)` and `typeof o` are proven false of Node, and nothing in the report says so"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T16:54Z
 size: M
@@ -154,3 +154,16 @@ What has happened to the value since does not matter for its kind: nothing makes
 - **Ran by me on b81bef331:** 132 near test files, 5,693 tests, green; the types. The weight rows: 3 of 4 green, the fourth red once by its time limit at a load of 129 and green alone. 71fb2fe20 differs by one word in `scripts/lib/gate-rules.mjs`.
 - **Not run by me:** whole suites to their end, `pnpm check` (the sentinel has it).
 - **Open:** kinds of an Effect, and entries on `yield*`: T-P6-846. A hidden `then`: T-P6-844.
+
+### 2027-01-02T00:47Z · obj-O7-rev-421 (reviewer) · review → done (5af0e7747)
+- **Verdict:** yes, given at 71fb2fe20; 5af0e7747 is that branch on main, all 22 commits equal by range-diff. The handoff entry above is read.
+- **Run by me:** six near files at b81bef331, 651 tests green; gate-table, gate-imports-guard and gate-readers.test.ts on a31fefda3 with 71fb2fe20, 108 tests green; probes with real Lean and Node at earlier heads. Not run by me: whole suites, types, lint, the mutants of drt.
+- **Gate of landing place 2** (branch tsl/together-2): GREEN, 35 checks on tree ae18cb532, the tree of 5af0e7747; I read that line in its log. The big run before was on a31fefda3, the same code without 71fb2fe20, where gate-readers was the only red. By its report, files / tests, with the files that ran anew in the big run:
+  - front with its stress part 417 / 24,415 (49 anew); translate 470 / 5,930 (45); cli 134 / 3,271 and 1 skipped (80, and 34 again at the end); drt 53 / 1,156 and 1 skipped (11); tsir 65 / 2,775; features 15 / 231 (12, and 6 again at the end).
+- **Conditions of the review, by the same report:**
+  - Ran on 5af0e7747: gate-readers (1,369 of 1,369 test files with a record), spec-readers, throw-free.
+  - Ran on a31fefda3, reused on 5af0e7747: outcomes, recorded-tsir, drt-pr, drt-mutation, generality-census, report-claims, qadi-e2e.
+  - digest and cli-pins are no checks of their own beside the whole cli suite: their files ran in it on a31fefda3, and the report and the digest were made again there without a difference.
+- **Red once, green in the repeat in plain vitest:** heavy-queue (3 s where 2 are allowed) and one row of gate-stages that depends on time.
+- **Not run by anybody here:** `pnpm check`, Stryker, tests/test-reuse-answers.test.ts (left to the check of main). The mutation report is from before the rebase (D-35).
+- **Open:** T-P6-844 and T-P6-846, as the author says.
