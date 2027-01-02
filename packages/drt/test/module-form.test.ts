@@ -89,7 +89,11 @@ describe("the files that Node runs as ES modules though TypeScript does not (T-P
     else expect([report.verdict, report.ranAsEs]).toEqual(["pass", ["by-import.ts", "es.ts"]])
   })
   it("on a Node that does not say the form, each file that the caller names may have run as an ES module", async () => {
-    writeFileSync(join(dir, "no-hooks.cjs"), 'delete require("node:module").registerHooks\n')
+    // A file that `--require` loads does not reach the worker of a run (T-P6-867), so the worker's own first line takes the function away.
+    writeFileSync(join(dir, "no-hooks.cjs"), `const threads = require("node:worker_threads")
+threads.Worker = class extends threads.Worker { constructor(source, options) { super('delete require("node:module").registerHooks\\n' + source, options) } }
+require("node:module").syncBuiltinESMExports()
+`)
     const at = (path: string): string => JSON.stringify(new URL(path, import.meta.url).href)
     writeFileSync(join(dir, "ask.mjs"), `import { runDrt } from ${at("../src/run.ts")}
 import { typeTable, valueCodec } from ${at("../../tsir/src/index.ts")}
