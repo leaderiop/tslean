@@ -708,6 +708,16 @@ int main(int count, char **words) {
     return by
   }
 
+  /** The runs of `program` up to the first in which the recorder held a thread, ten at most. Whether it comes to that is chance: about 1 run in 150 of 3,000 moves has none. Each run must be right. */
+  const untilHeld = (program: string, by: string): readonly { readonly status: number | null; readonly stdout: string; readonly isHeld: boolean }[] => {
+    const runs = []
+    do {
+      const { status, stdout, stderr } = trace(program, { by })
+      runs.push({ status, stdout, isHeld: stderr.includes("interrupted") })
+    } while (!runs.at(-1)!.isHeld && runs.length < 10)
+    return runs
+  }
+
   it("an open that waits for a thread is no reason to hold that thread when it moves a file: a pipe, and a file under a lease (T-P6-855)", () => {
     writeFileSync(path.join(dir, "held.c"), `#define _GNU_SOURCE
 #include <fcntl.h>
@@ -849,7 +859,9 @@ int main(void) {
 }
 `)
     outputOf("cc", ["-pthread", "-o", path.join(dir, "waits"), path.join(dir, "waits.c")])
-    expect(trace(path.join(dir, "waits"), { by: sayingTracer() })).toMatchObject({ status: 0, stdout: "asked, ended early: 0\n", stderr: expect.stringContaining("interrupted") })
+    const runs = untilHeld(path.join(dir, "waits"), sayingTracer())
+    for (const run of runs) expect(run).toMatchObject({ status: 0, stdout: "asked, ended early: 0\n" })
+    expect(runs.at(-1)).toMatchObject({ isHeld: true })
   })
 
   it("a signal that comes while a waiting thread is held ends its wait, and nothing else does, as it is without the recorder (T-P6-855)", () => {
@@ -911,7 +923,9 @@ int main(void) {
 }
 `)
     outputOf("cc", ["-w", "-pthread", "-o", path.join(dir, "signal"), path.join(dir, "signal.c")])
-    expect(trace(path.join(dir, "signal"), { by: sayingTracer("-DHOLD_US=2000") })).toMatchObject({ status: 0, stdout: "missed: 0, ended early: 0\n", stderr: expect.stringContaining("interrupted") })
+    const runs = untilHeld(path.join(dir, "signal"), sayingTracer("-DHOLD_US=2000"))
+    for (const run of runs) expect(run).toMatchObject({ status: 0, stdout: "missed: 0, ended early: 0\n" })
+    expect(runs.at(-1)).toMatchObject({ isHeld: true })
   })
 
   it("a call that is newer than the table is not there", () => {
