@@ -12,7 +12,11 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/declared-types.ts"
-  - "packages/front/test/declared-types-text.test.ts"
+  - "packages/front/src/declaration-text.ts"
+  - "packages/front/test/declaration-text.test.ts"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
+  - ".plan/mutation-scope.json"
 kpis: []
 adrs: []
 evidence: []
