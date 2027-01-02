@@ -14,6 +14,9 @@ touches:
   - "packages/front/src/node-syntax.ts"
   - "packages/front/test/scale-sweep.test.ts"
   - "packages/front/test/support/work-count.ts"
+  - "packages/front/test/support/scale-projects.ts"
+  - "packages/front/test/work-count.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
