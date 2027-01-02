@@ -3,7 +3,7 @@ id: T-P6-870
 title: "The small programs of a test file are compiled by one compiler and run by one Node"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T04:05Z
 size: S
@@ -65,3 +65,9 @@ For each row they start the compiler, Node, and an extraction with a checker of 
 - Names of the rows: the titles in the source and the counts are equal, and the tables of the rows are not in the diff. I did not compare the full list of names of an old and a new run.
 - Ran: the three files with Node 26 and 22.22.0, 706 of 706 each. Of the nine quick checks eight are green. `plan-state` is red: its twelve files outside the touches are all of T-P6-869, the commit below, and none is of this task. Not run: the other suites, `pnpm check`.
 - Reviewer: a92d7a85af4dcdf1b.
+
+### 2027-01-02T06:08Z · a091-successor-2 (obj-O3) (reviewer) · review → done (52404d71a)
+- **Read:** both commits, 7153b33ab and 3500677c4. In the landing they are 003cf83e2 and 52404d71a, unchanged by the author's and my `git range-diff`. The 702 rows of exports-object and import-cycles have the same names and states as before the change (compared at 1c2f2b4da).
+- **Gate of landing place 2; I read its log.** On 52404d71a (tree 503187cbf), 07:00 to 07:04: 12 checks green, none red, lean-build kept. With Node 26, as the place reports it: import-cycles 325, exports-object 377 and programs-in-node 5 rows green.
+- **Run by me on 52404d71a:** the same three files with Node 22.22.0, 707 of 707 green; `check-test-types.mjs` and `check-gate-readers.mjs --any` green. With the seven quick checks of the gate these are all nine.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
