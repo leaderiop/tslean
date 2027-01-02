@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/adapters/effect-release.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/src-memo-order.test.ts"
+  - "stryker.config.skip.json"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - ".plan/mutation-scope.json"
