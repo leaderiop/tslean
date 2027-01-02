@@ -1,13 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { moduleInitRefusals } from "../src/lower/module-init.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+import { programsInNode } from "./support/programs-in-node.ts"
 
 /** T-P6-543: on an import cycle a module can run before the other one has given its constants a value. Each program is compiled and
  * loaded in Node once for each of its files, that file first: a refused `read` has a file that gives another value, or no program at
@@ -284,12 +285,8 @@ const project = (row: Row, kind: Kind): string => {
   return dir
 }
 
-/** What `read` gives when each file is the first one that is loaded. */
-const inNode = (dir: string, row: Row): readonly string[] => {
-  outputOf(process.execPath, [resolve("node_modules/typescript/bin/tsc"), "-p", dir])
-  writeFileSync(join(dir, "out", "run.mjs"), `const { default: _, ...m } = await import("./" + process.argv[2]).then(() => import("./m.js")).catch(() => ({ read: () => "no program" }))\nlet value\ntry {\n  value = (m.read ?? _.read)()\n} catch (error) {\n  value = error\n}\nprocess.stdout.write(String(value))\n`)
-  return Object.keys(row.files).filter((name) => !name.startsWith("node_modules/")).map((name) => outputOf(process.execPath, [join(dir, "out", "run.mjs"), name.replace(/\.([cm]?)ts$/, ".$1js")]))
-}
+/** It loads the file of its argument first, and then says what `read` gives. */
+const RUN = `const { default: _, ...m } = await import("./" + process.argv[2]).then(() => import("./m.js")).catch(() => ({ read: () => "no program" }))\nlet value\ntry {\n  value = (m.read ?? _.read)()\n} catch (error) {\n  value = error\n}\nprocess.stdout.write(String(value))\n`
 /** What becomes of `read`, and what this rule refuses by itself, also where another rule refuses the same declaration first. */
 const judged = async (dir: string): Promise<{ readonly read: string; readonly codes: readonly string[]; readonly early: readonly string[] }> => {
   const tsconfig = join(dir, "tsconfig.json")
@@ -301,27 +298,43 @@ const judged = async (dir: string): Promise<{ readonly read: string; readonly co
   })
   return { read: outcomes.filter(({ decl }) => decl === "v:m.ts#read").map(({ status }) => status).join(), codes: program.diagnostics.map(({ code }) => code), early }
 }
-const both = (rows: readonly Row[]): (readonly [Kind, string, Row])[] => rows.flatMap((row) => (row.only === undefined ? (["commonjs", "es"] as const) : [row.only]).map((kind) => [kind, row.name, row] as const))
+interface Program {
+  readonly row: Row
+  readonly kind: Kind
+}
+const both = (rows: readonly Row[]): (readonly [Kind, string, Program])[] => rows.flatMap((row) => (row.only === undefined ? (["commonjs", "es"] as const) : [row.only]).map((kind) => [kind, row.name, { row, kind }] as const))
+const REFUSED_ONES = both(REFUSED)
+const EXTRACTED_ONES = both(EXTRACTED)
+
+shareChecker()
 
 describe("a value that is read on an import cycle before it exists (T-P6-543)", () => {
-  it.each(both(REFUSED))("%s, %s: Node has another value, and read is refused", async (kind, _, row) => {
-    const dir = project(row, kind)
-    const values = new Set(inNode(dir, row))
+  /** What `read` gives when each file is the first one that is loaded. */
+  const inNode = programsInNode([...REFUSED_ONES, ...EXTRACTED_ONES].map(([, , program]) => program), ({ row, kind }) => ({
+    dir: project(row, kind),
+    runs: Object.keys(row.files).filter((name) => !name.startsWith("node_modules/")).map((name) => [name.replace(/\.([cm]?)ts$/, ".$1js")]),
+    out: { "run.mjs": RUN },
+  }))
+  it.each(REFUSED_ONES)("%s, %s: Node has another value, and read is refused", async (_kind, _, program) => {
+    const { dir, outputs } = inNode(program)
+    const { row } = program
+    const values = new Set(outputs())
     expect([...values]).not.toEqual([row.value])
     const { read, codes, early } = await judged(dir)
     expect(read).toBe("refused")
     expect(codes).toContain(row.also ?? "TSL-E249")
     expect(early).not.toEqual([])
   })
-  it.each(both(EXTRACTED))("%s, %s: every order gives one value, and this rule refuses nothing", async (kind, _, row) => {
-    const dir = project(row, kind)
-    expect([...new Set(inNode(dir, row))]).toEqual([row.value])
+  it.each(EXTRACTED_ONES)("%s, %s: every order gives one value, and this rule refuses nothing", async (_kind, _, program) => {
+    const { dir, outputs } = inNode(program)
+    const { row } = program
+    expect([...new Set(outputs())]).toEqual([row.value])
     const { read, codes, early } = await judged(dir)
     expect(read).toBe(row.also === undefined ? "extracted" : "refused")
     if (row.also !== undefined) expect(codes).toContain(row.also)
     expect(early).toEqual([])
   })
-  it.each(both(REFUSED).filter(([, name], at) => at === 1 || name === "a file that hands on what has run" || name === "a constant behind export * on a cycle" || name === "a constant that export default copies"))("%s, %s: a panic of the checker hides no early read", async (kind, _, row) => {
+  it.each(REFUSED_ONES.filter(([, name], at) => at === 1 || name === "a file that hands on what has run" || name === "a constant behind export * on a cycle" || name === "a constant that export default copies"))("%s, %s: a panic of the checker hides no early read", async (kind, _, { row }) => {
     const dir = project(row, kind)
     const tsconfig = join(dir, "tsconfig.json")
     const { outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })

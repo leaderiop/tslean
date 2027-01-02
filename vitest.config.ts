@@ -208,6 +208,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/held-early.test.ts",
   "packages/front/test/import-cycles.test.ts",
   "packages/front/test/exports-object.test.ts",
+  "packages/front/test/programs-in-node.test.ts",
   "packages/cli/test/written-export.test.ts",
   "packages/front/test/module-state-package.test.ts",
   "packages/front/test/node-modules-that-run-code.test.ts",

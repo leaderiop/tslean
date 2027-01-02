@@ -1,13 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
 import { moduleInitRefusals } from "../src/lower/module-init.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+import { programsInNode } from "./support/programs-in-node.ts"
 
 /** T-P6-609: the exports of a CommonJS file are the members of an object, and code that has the object can write them. Each program is
  * compiled and run in Node. `m.ts` holds `read`, which gives 6 where nothing wrote the 5 that it reads. */
@@ -423,11 +424,16 @@ const project = ({ files, options }: Row): string => {
   }
   return dir
 }
-const inNode = (dir: string, { files }: Row): string => {
-  outputOf(process.execPath, [resolve("node_modules/typescript/bin/tsc"), "-p", dir])
-  for (const [name, text] of Object.entries({ "package.json": "{}", ...files })) if (name.endsWith("package.json") && !name.startsWith("node_modules/")) writeFileSync(join(dir, "out", name), text)
-  writeFileSync(join(dir, "out", "run.mjs"), `const m = await import("./m.js")\nawait new Promise((done) => setTimeout(done, 5))\nprocess.stdout.write(String((m.read ?? m.default.read)()))\n`)
-  return outputOf(process.execPath, [join(dir, "out", "run.mjs")])
+const RUN = `const m = await import("./m.js")\nawait new Promise((done) => setTimeout(done, 5))\nprocess.stdout.write(String((m.read ?? m.default.read)()))\n`
+/** The file of each name `package.json` is no output of the compiler. */
+const outOf = ({ files }: Row): Files => ({ ...Object.fromEntries(Object.entries({ "package.json": "{}", ...files }).filter(([name]) => name.endsWith("package.json") && !name.startsWith("node_modules/"))), "run.mjs": RUN })
+/** What `read` gives in Node. */
+const runsOf = (rows: readonly Row[]): (row: Row) => { readonly dir: string; readonly value: () => string } => {
+  const ran = programsInNode(rows, (row) => ({ dir: project(row), runs: [[]], out: outOf(row) }))
+  return (row) => {
+    const { dir, outputs } = ran(row)
+    return { dir, value: () => outputs()[0]! }
+  }
 }
 const judged = async (dir: string) => {
   const { outcomes, program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -436,32 +442,38 @@ const judged = async (dir: string) => {
 }
 const named = (rows: readonly Row[]): (readonly [string, Row])[] => rows.map((row) => [row.name, row] as const)
 
+shareChecker()
+
 describe("the exports of a CommonJS file can be written (T-P6-609)", () => {
+  // It writes the export indeed, so the comparison with Node has something to find.
+  const WRITES = "const { _cache } = process.getBuiltinModule('node:module'); for (const m of Object.values(_cache)) if (m.exports.x === 5) m.exports.x = 7"
+  const BUILT: Row = { name: "", files: other(`import "./r.ts"\nnew Function(${JSON.stringify(WRITES)})()\nconst alone = (n: number): number => n + 1\nvoid alone(1)\n`) }
+  const inNode = runsOf([...REFUSED, ...GIVEN, ...KEPT, ...ES, ...ASSUMED, BUILT])
   it.each(named(REFUSED))("%s: Node gives another value, and read is refused", async (_, row) => {
-    const dir = project(row)
-    if (IS_NODE_22 && row.node22 !== undefined) expect(() => inNode(dir, row)).toThrow(row.node22)
-    else expect(inNode(dir, row)).toBe(row.value ?? "8")
+    const { dir, value } = inNode(row)
+    if (IS_NODE_22 && row.node22 !== undefined) expect(value).toThrow(row.node22)
+    else expect(value()).toBe(row.value ?? "8")
     const { read, codes } = await judged(dir)
     expect(read).toBe("refused")
     expect(codes).toContain("TSL-E244")
   })
   it.each(named(GIVEN))("%s: the constant has an entry", async (_, row) => {
-    const dir = project(row)
-    expect(inNode(dir, row)).toBe("6")
+    const { dir, value } = inNode(row)
+    expect(value()).toBe("6")
     const { read, entries } = await judged(dir)
     expect(read).toBe("extracted")
     expect(entries.map(({ id }) => id)).toContain("a:unwritten.x.1")
   })
   it.each(named([...KEPT, ...ES]))("%s: extracted without an entry", async (_, row) => {
-    const dir = project(row)
-    expect(inNode(dir, row)).toBe("6")
+    const { dir, value } = inNode(row)
+    expect(value()).toBe("6")
     const { read, entries } = await judged(dir)
     expect(read).toBe("extracted")
     expect(entries).toEqual([])
   })
   it.each(named(ASSUMED))("%s: Node gives another value, and the entry of the constant excludes it", async (_, row) => {
-    const dir = project(row)
-    expect(inNode(dir, row)).toBe("8")
+    const { dir, value } = inNode(row)
+    expect(value()).toBe("8")
     const { read, entries } = await judged(dir)
     expect(read).toBe("extracted")
     const own = entries.filter(({ id }) => id === "a:unwritten.x.1")
@@ -484,11 +496,8 @@ describe("the exports of a CommonJS file can be written (T-P6-609)", () => {
     expect(codes).toContain("TSL-E244")
   })
   it("code that is built: whoever reads the export has an entry with the place and the export, and nobody else has", async () => {
-    // It writes the export indeed, so the comparison with Node has something to find.
-    const text = "const { _cache } = process.getBuiltinModule('node:module'); for (const m of Object.values(_cache)) if (m.exports.x === 5) m.exports.x = 7"
-    const row = { name: "", files: other(`import "./r.ts"\nnew Function(${JSON.stringify(text)})()\nconst alone = (n: number): number => n + 1\nvoid alone(1)\n`) }
-    const dir = project(row)
-    expect(inNode(dir, row)).toBe("8")
+    const { dir, value } = inNode(BUILT)
+    expect(value()).toBe("8")
     const { read, entries } = await judged(dir)
     expect(read).toBe("extracted")
     expect(entries.map(({ id }) => id).sort()).toEqual(["a:unwritten.b.1", "a:unwritten.read.1", "a:unwritten.x.1"])
@@ -543,27 +552,30 @@ describe("the exports of a CommonJS file can be written (T-P6-609)", () => {
 })
 
 describe("an `eval` of a text in the source hands out what it reads (T-P6-609)", () => {
+  const given = (text: string): Row => ({ name: "", files: held("const m = new Map<number, number>([[1, 1]])\nconst nullish = m", `const put = (o: any): void => { o?.set?.(2, 2) }\nput(eval(${JSON.stringify(text)}))`, "m.size") })
+  const HARMLESS = ["1", "1 + 2 * 3", "'m' + \"m\"", "typeof true", "void 0", "null", "false", "-1.5e3", "0x1f"].map((text) => [text, given(text)] as const)
+  const CAST: Row = { name: "", files: held("const m = new Map<number, number>([[1, 1]])", 'void (eval as any)("1")', "m.size") }
+  const inNode = runsOf([...READ_BY_EVAL, ...HARMLESS.map(([, row]) => row), CAST])
   it.each(named(READ_BY_EVAL))("%s: Node gives another value, and read is refused", async (_, row) => {
-    const dir = project(row)
-    expect(inNode(dir, row)).toBe(row.value ?? "8")
+    const { dir, value } = inNode(row)
+    expect(value()).toBe(row.value ?? "8")
     const { read, codes } = await judged(dir)
     expect(read).toBe("refused")
     expect(codes).toContain("TSL-E244")
   })
-  const given = (text: string): string => project({ name: "", files: held("const m = new Map<number, number>([[1, 1]])\nconst nullish = m", `const put = (o: any): void => { o?.set?.(2, 2) }\nput(eval(${JSON.stringify(text)}))`, "m.size") })
   it.each(["m", "[m][0]", "true && m", "'' || m", "'a' && m || 'b'", "`${m.set(2, 2)}`", "\\u006d", "/'/ && m || /'/", "0,m", "this", "require", "$", "\u00e9", "undefined", "{}", "1;m", "void 0\n,m", "-m", "1 /m/ 1", "nullish", "'\\'' && m || '\\''", "`'` && m || `'`", "1['constructor']"])("%s can", async (text) => {
-    const { read, codes } = await judged(given(text))
+    const { read, codes } = await judged(project(given(text)))
     expect(read).toBe("refused")
     expect(codes).toContain("TSL-E244")
   })
-  it.each(["1", "1 + 2 * 3", "'m' + \"m\"", "typeof true", "void 0", "null", "false", "-1.5e3", "0x1f"])("%s cannot", async (text) => {
-    const dir = given(text)
-    expect(inNode(dir, { name: "", files: {} })).toBe("1")
+  it.each(HARMLESS)("%s cannot", async (_, row) => {
+    const { dir, value } = inNode(row)
+    expect(value()).toBe("1")
     expect((await judged(dir)).read).toBe("extracted")
   })
   it("under a cast of `eval`, a text that hands out nothing is refused all the same", async () => {
-    const dir = project({ name: "", files: held("const m = new Map<number, number>([[1, 1]])", 'void (eval as any)("1")', "m.size") })
-    expect(inNode(dir, { name: "", files: {} })).toBe("1")
+    const { dir, value } = inNode(CAST)
+    expect(value()).toBe("1")
     expect((await judged(dir)).read).toBe("refused")
   })
 })
