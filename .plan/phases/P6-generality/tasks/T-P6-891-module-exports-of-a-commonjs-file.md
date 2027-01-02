@@ -18,6 +18,7 @@ touches:
   - "spec/changes/CCR-EL-891.md"
   - "spec/components/007-ownership-tier1.md"
   - "packages/front/test/two-nodes.test.ts"
+  - "tests/compiler-runs.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
