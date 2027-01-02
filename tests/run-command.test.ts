@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { environment } from "../scripts/lib/record-key.mjs"
 import { stepHash } from "../scripts/lib/step-record.mjs"
 import { runEnvironment } from "../scripts/lib/test-record.mjs"
+import { endFamily, MARK, wordsOf } from "./support/command-family.mjs"
 import { watchOf } from "./support/command-watch.mjs"
 import { CommandFailure, outputOf, runCommand } from "./support/run-command.mjs"
 
@@ -130,6 +131,85 @@ describe.skipIf(!existsSync("/proc/self/environ"))("what the command had started
     } finally {
       process.kill(left, "SIGKILL")
     }
+  })
+})
+
+/** What a process is between two pauses. `S` runs, `exec` and `ending` have neither environment nor command, `closed` is `exec` too and lets nobody read it, `Z` has ended, `other` is another process under the number. */
+type State = "S" | "exec" | "closed" | "ending" | "Z" | "gone" | "other"
+/** A process with its states before and after it is killed, each for one pause; the last one stays. */
+interface Process { readonly before?: readonly State[]; readonly after: readonly State[]; readonly environ?: string; readonly cmdline?: string; readonly parent?: number; readonly uid?: number }
+
+describe.skipIf(!existsSync("/proc/self/environ"))("what is killed has ended, and not only lost its mark (T-P6-877)", () => {
+  const MARKED = `PATH=/bin\0${MARK}=before this-mark\0`
+  const on = (processes: Readonly<Record<number, Process>>) => {
+    const killed = new Map<number, number>()
+    const signals: string[] = []
+    let pauses = 0
+    const stateOf = (pid: number): State => {
+      const { before = ["S"], after } = processes[pid]!
+      const [states, since] = killed.has(pid) ? [after, killed.get(pid)!] : [before, 0]
+      return states[Math.min(pauses - since, states.length - 1)]!
+    }
+    const ended = endFamily("this-mark", {
+      pids: () => Object.keys(processes).map(Number).filter((pid) => stateOf(pid) !== "gone"),
+      read: (pid, name) => {
+        const [state, { environ = MARKED, cmdline = "node\0", parent = 1, uid = process.getuid!() }] = [stateOf(pid), processes[pid]!]
+        if (state === "gone") throw new Error("ENOENT")
+        if (name === "stat") return `${pid} (a ) name) ${state === "Z" ? "Z" : "S"} ${parent} 1 1 0 -1 4194304 ${"0 ".repeat(12)}${state === "other" ? 900 : 100} 0`
+        if (name === "status") return `Name:\ta\nUid:\t${uid}\t${uid}\n`
+        if (state === "closed" && name === "environ") throw new Error("EACCES")
+        return state === "S" ? (name === "environ" ? environ : cmdline) : ""
+      },
+      signal: (pid, name) => {
+        signals.push(`${name} ${pid}`)
+        if (name === "SIGKILL") killed.set(pid, pauses)
+      },
+      pause: () => void pauses++,
+    })
+    return { ...ended, signals, pauses, states: Object.keys(processes).map((pid) => stateOf(Number(pid))) }
+  }
+
+  it.each(["gone", "Z", "other"] as const)("waits while a killed process is ending without its mark, until it is: %s", (last) => {
+    expect(on({ 7: { after: ["ending", "ending", "ending", last] } })).toEqual({ count: 1, left: [], unknown: [], signals: ["SIGSTOP 7", "SIGKILL 7"], pauses: 3, states: [last] })
+  })
+
+  it("names what has not ended at the limit", () => {
+    const ended = on({ 7: { after: ["S"] }, 8: { after: ["ending"] }, 9: { after: ["gone"] } })
+    expect(ended).toMatchObject({ count: 3, left: [7, 8], unknown: [], pauses: 500 })
+    expect(wordsOf(ended, 1)).toBe(", and so were 2 process(es) that it had started; killed and not ended after 5 s: pid 7, 8")
+  })
+
+  it("looks again at a process that is in the middle of `exec`, and ends it when it has the mark", () => {
+    expect(on({ 7: { before: ["exec", "closed", "S"], after: ["gone"] } })).toMatchObject({ count: 1, left: [], unknown: [], signals: ["SIGSTOP 7", "SIGKILL 7"] })
+    expect(on({ 7: { before: ["exec", "S"], after: ["gone"], environ: "PATH=/bin\0" } })).toMatchObject({ count: 0, unknown: [], signals: [], pauses: 1 })
+  })
+
+  it("waits for one that is ending by itself, since it can be one of them", () => {
+    expect(on({ 7: { before: ["ending", "ending", "gone"], after: [] } })).toMatchObject({ count: 0, unknown: [], signals: [], pauses: 2 })
+  })
+
+  it("does not wait for one that began after the look: on a busy machine there is always another", () => {
+    const later = (from: number): readonly State[] => [...Array.from({ length: from }, (): State => "gone"), "exec"]
+    expect(on({ 7: { before: ["exec", "exec", "gone"], after: [] }, 8: { before: later(1), after: [] }, 9: { before: later(2), after: [] } })).toMatchObject({ unknown: [], pauses: 2 })
+  })
+
+  it("names one of which nobody could say whose it is until the limit, and leaves it", () => {
+    const ended = on({ 7: { before: ["exec"], after: [] } })
+    expect(ended).toMatchObject({ count: 0, unknown: [7], signals: [], pauses: 500 })
+    expect(wordsOf(ended)).toBe("; in the middle of a start or an end for 5 s, and nobody can say whose: pid 7")
+  })
+
+  it("asks nothing of one that has no environment for good: started without a variable, dead, of another user, or a thread of the kernel", () => {
+    const after: readonly State[] = []
+    expect(on({ 2: { environ: "", cmdline: "", parent: 0, after }, 5: { environ: "", after }, 6: { before: ["Z"], after }, 7: { before: ["exec"], uid: process.getuid!() + 1, after }, 8: { before: ["exec"], parent: 2, after } })).toMatchObject({ count: 0, unknown: [], signals: [], pauses: 0 })
+  })
+
+  it("one that descends from them is ended too, without a mark", () => {
+    expect(on({ 7: { after: ["gone"] }, 8: { parent: 7, environ: "", after: ["ending", "gone"] }, 9: { parent: 5, environ: "", after: [] } })).toMatchObject({ count: 2, left: [], signals: ["SIGSTOP 7", "SIGSTOP 8", "SIGKILL 7", "SIGKILL 8"], pauses: 1 })
+  })
+
+  it("says nothing of a command that had started nothing", () => {
+    expect([wordsOf({ count: 1, left: [], unknown: [] }, 1), wordsOf({ count: 0, left: [], unknown: [] })]).toEqual(["", ""])
   })
 })
 

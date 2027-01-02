@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { writeSync } from "node:fs"
 import { processTime } from "../../packages/drt/src/given-time.ts"
-import { endFamily } from "./command-family.mjs"
+import { endFamily, wordsOf } from "./command-family.mjs"
 
 /**
  * The process between a test and its command when the limit is time of the processor (T-P6-869). `runCommand` starts it, since the test itself is blocked:
@@ -52,7 +52,7 @@ function watch({ mark, ...limits }, command, args) {
     if (why === null) return
     clearInterval(looks)
     const isThere = child.exitCode === null && child.signalCode === null
-    stopped = { why, others: endFamily(mark) - (isThere ? 1 : 0) }
+    stopped = { why, others: wordsOf(endFamily(mark), isThere ? 1 : 0) }
     setTimeout(() => end(stopped), 5_000)
   }, LOOK_MS)
 }

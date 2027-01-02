@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { fileURLToPath } from "node:url"
-import { endFamily, MARK } from "./command-family.mjs"
+import { endFamily, MARK, wordsOf } from "./command-family.mjs"
 
 /**
  * How a test starts a command and waits for it (T-P6-483). The call blocks the process of the test, so the limit of the row, a timer of that
@@ -43,14 +43,14 @@ export function runCommand(command, args = [], { cwd, env = process.env, input, 
   const end = isWatched && run.error === undefined && run.output?.[3] ? JSON.parse(run.output[3]) : undefined
   if (end?.code !== undefined) return { code: end.code, stdout: run.stdout, stderr: run.stderr }
   if (!isWatched && run.error === undefined && run.signal === null) return { code: run.status, stdout: run.stdout, stderr: run.stderr }
-  const others = end === undefined ? endFamily(mark) : (end.others ?? 0)
+  const others = end === undefined ? wordsOf(endFamily(mark)) : (end.others ?? "")
   const why = end !== undefined ? end.why
     : run.error?.code === "ETIMEDOUT" ? `did not end within ${limits[0] / 1000} s and was killed`
     : run.error?.code === "ENOBUFS" ? `wrote more than ${maxBuffer} bytes and was killed`
     : run.error !== undefined ? `was not started: ${run.error.message}`
     : run.signal !== null ? `was ended by ${run.signal}`
     : `has no answer: what watched it ended with exit code ${run.status}`
-  throw new CommandFailure(`${written(command, args)}\n${why}${others > 0 ? `, and so were ${others} process(es) that it had started` : ""}${said(run)}`)
+  throw new CommandFailure(`${written(command, args)}\n${why}${others}${said(run)}`)
 }
 
 /** The stdout of a command that has to end with exit code 0; any other end throws a `CommandFailure`. */
