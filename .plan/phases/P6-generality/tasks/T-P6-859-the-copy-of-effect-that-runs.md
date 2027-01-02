@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/adapters/effect-release.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/src-memo-order.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
   - "packages/front/src/lower/loads-the-project.ts"
