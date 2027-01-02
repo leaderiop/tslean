@@ -15,6 +15,12 @@ touches:
   - "packages/front/test/support/written-files.ts"
   - "packages/cli/test/kept-library.test.ts"
   - "packages/front/test/another-program.test.ts"
+  - "packages/front/test/unlinked-names.test.ts"
+  - "tests/step-record.test.ts"
+  - "tests/support/removed-at-end.mjs"
+  - "tests/support/removed-at-end.d.mts"
+  - "tests/removed-at-end.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
