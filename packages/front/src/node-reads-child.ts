@@ -32,7 +32,9 @@ const WRITES = Object.entries({
 const MAP = "\n//# sourceMappingURL=data:application/json;base64,"
 
 /** The error of Node for a text that it does not read, with the place that it names. */
-function errorOf(text: string, isEsModule: boolean): { readonly message: string; readonly line?: number; readonly column?: number } | undefined {
+function errorOf(written: string, isEsModule: boolean): { readonly message: string; readonly line?: number; readonly column?: number } | undefined {
+  // Node takes a mark of the order of bytes away from a module, and not from a CommonJS file, where it is a space like another: a `#!` after it is no comment there.
+  const text = isEsModule ? written.replace(/^\uFEFF/, "") : written
   try {
     if (isEsModule) new SourceTextModule(text)
     else compileFunction(text, WRAPPER)
@@ -72,8 +74,7 @@ function answer({ compiler, tsconfigs, files, keepsJsx }: Question, folder: stri
     outs.push({ out, said: write(compiler, tsconfig, out, keepsJsx) })
   }
   return files.flatMap(({ file, isEsModule, asWritten }): ReadonlyArray<Unread> => {
-    // Node takes a mark of the order of bytes away.
-    const own = asWritten === undefined ? undefined : errorOf(readFileSync(file, "utf8").replace(/^\uFEFF/, ""), asWritten)
+    const own = asWritten === undefined ? undefined : errorOf(readFileSync(file, "utf8"), asWritten)
     if (own !== undefined) return [{ file, version, isWritten: true, ...own }]
     const at = placeOf(file)
     if (at === undefined) throw new Error(`The compiler wrote no JavaScript for ${file}.\n${outs.map(({ said }) => said.slice(0, 2000)).join("\n")}`)

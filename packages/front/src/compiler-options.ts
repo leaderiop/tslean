@@ -19,7 +19,8 @@ export type OptionClass =
  * What the option has to do with the JavaScript that the compiler writes, when `node-reads-child.ts` lets it write a project of the user (T-P6-860).
  *
  * - `kept`: with another value the JavaScript of a file can be another text, or the program can hold other files.
- * - `left out`: anything else, and so every option that makes the compiler write another file. That run has none of them, whatever the project says.
+ * - `left out`: anything else, and so every option that makes the compiler write another file. That run has none of them, whatever the project says. Some change a name that
+ *   stands for a type in the metadata of a decorator (`String` or `Object`), which Node reads either way.
  * - `no option`: not in a tsconfig, or nothing that can be taken away there.
  */
 type InJavaScript = "kept" | "left out" | "no option"

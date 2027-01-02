@@ -16,6 +16,8 @@ import { WrittenFiles } from "./support/written-files.ts"
 
 shareChecker()
 
+const TSC = fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url))
+
 /** Which of the groups Node does not load. Each file is made a module, or the function of a CommonJS file, and joined with what it imports; nothing of it runs. */
 const JUDGE = `
 const { SourceTextModule, compileFunction } = require("node:vm"), { existsSync, readFileSync } = require("node:fs"), { dirname, join } = require("node:path")
@@ -138,7 +140,7 @@ describe("what Node says, in the place where it stands in the source", () => {
     expect(errorsOf(folder, texts, { noEmit: false, ...options })).toEqual([expect.stringMatching(REGEX)])
     expect(below(folder)).toEqual(before)
     // So the option would have written here.
-    runCommand(process.execPath, [fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url)), "-p", join(files.root, folder), "--noCheck"])
+    runCommand(process.execPath, [TSC, "-p", join(files.root, folder), "--noCheck"])
     expect(statSync(join(files.root, folder, written), { bigint: true, throwIfNoEntry: false })).toBeDefined()
   })
   it("with `outFile`, which TypeScript refuses before anything is written", () => {
@@ -169,6 +171,21 @@ describe("what Node says, in the place where it stands in the source", () => {
     files.write("newer/tsconfig.json", programConfig({ compilerOptions: OPTIONS, files: ["a.ts"], references: [{ path: "./below" }] }))
     const errors = withProject({ repoRoot: join(files.root, "newer"), tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, message, span }) => `${span.file}:${span.line} ${code} ${message}`))
     expect(errors).toEqual([expect.stringMatching(/^below\/c\.ts:2 TSL-E015 Syntax that Node does not read: SyntaxError: .*, says Node /)])
+  })
+  // Node takes the mark away from a module only, so in a CommonJS file the `#!` after it is no comment.
+  it.each([
+    ["CommonJS", "a.cjs", "\uFEFF#!/usr/bin/env node\nexports.a = 1\n", { allowJs: true, checkJs: true }, false],
+    ["a module", "a.mjs", "\uFEFF#!/usr/bin/env node\nexport const a = 1\n", { allowJs: true, checkJs: true }, true],
+    ["CommonJS that the compiler writes with a mark", "a.cts", "#!/usr/bin/env node\nconst a = 1\nexport = a\n", { emitBOM: true }, false],
+    ["a module that it writes with a mark", "a.mts", "#!/usr/bin/env node\nexport const a = 1\n", { emitBOM: true }, true],
+    ["CommonJS with a mark and no such line", "b.cts", "const a = 1\nexport = a\n", { emitBOM: true }, true],
+  ])("with a mark of the order of bytes before a `#!` line, as Node does: %s", (name, file, text, options, isRead) => {
+    const folder = `mark-${name.replaceAll(" ", "-")}`
+    expect(errorsOf(folder, { [file]: text }, options)).toEqual(isRead ? [] : [expect.stringMatching(new RegExp(`^${file.replace(".", "\\.")}:1:\\d+ TSL-E015 .*SyntaxError: Invalid or unexpected token`))])
+    runCommand(process.execPath, [TSC, "-p", join(files.root, folder), "--noCheck", "--noEmit", "false", "--outDir", join(files.root, folder, "out")])
+    // JavaScript runs as it stands.
+    const ran = file.endsWith("ts") ? join("out", file.replace("ts", "js")) : file
+    expect(runCommand(process.execPath, [join(files.root, folder, ran)]).code === 0).toBe(isRead)
   })
   describe("in JavaScript of the project, which Node can be given itself", () => {
     const JAVASCRIPT = { allowJs: true, checkJs: true }
