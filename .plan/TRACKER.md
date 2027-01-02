@@ -11,8 +11,8 @@
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 3 |
-| `done` | 1190 |
+| `review` | 1 |
+| `done` | 1192 |
 | `dropped` | 37 |
 | **total** | **1410** |
 
@@ -1350,8 +1350,8 @@ Sizes: S = 671, M = 567, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-878](phases/P6-generality/tasks/T-P6-878-the-work-of-the-front-end-is-counted.md) | The work of the front end for each declaration is counted, and the search for a form goes on where it was | process | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-879](phases/P6-generality/tasks/T-P6-879-a-mount-of-another-program-ends-no-wall.md) | A mount that another program makes and takes away ends no wall: `verify` does not stop because docker starts | process | S | ★ | T-P6-474 |  | `todo` | — |
 | [T-P6-880](phases/P6-generality/tasks/T-P6-880-a-row-of-the-front-end-stands-still-on-github.md) | A search of the front end that takes 3 s needs up to 184 s now and then under Node 22 | front | M | ★ | — |  | `done` | obj-O1 |
-| [T-P6-881](phases/P6-generality/tasks/T-P6-881-a-declaration-file-is-judged-by-its-text.md) | Whether a declaration file adds to the global scope is told by its text, and only the rest is fetched from the checker | process | S |  | — |  | `review` | obj-O1 |
-| [T-P6-882](phases/P6-generality/tasks/T-P6-882-the-checker-is-asked-once-for-all-files.md) | The imports of all package files are one question, and only a type reference is asked whether it is a tuple or an array | process | S |  | — |  | `review` | obj-O1 |
+| [T-P6-881](phases/P6-generality/tasks/T-P6-881-a-declaration-file-is-judged-by-its-text.md) | Whether a declaration file adds to the global scope is told by its text, and only the rest is fetched from the checker | process | S |  | — |  | `done` | obj-O1 |
+| [T-P6-882](phases/P6-generality/tasks/T-P6-882-the-checker-is-asked-once-for-all-files.md) | The imports of all package files are one question, and only a type reference is asked whether it is a tuple or an array | process | S |  | — |  | `done` | obj-O1 |
 | [T-P6-883](phases/P6-generality/tasks/T-P6-883-the-judgement-of-module-state-asks-for-many-nodes-at-once.md) | The judgement about the state of modules asks the checker node by node: a fifth of an extraction of fixtures/apps and a third of one of qadi core | front | M |  | T-P6-847 |  | `review` | obj-O6 |
 | [T-P6-884](phases/P6-generality/tasks/T-P6-884-the-packages-are-opened-again-only-where-the-project-has-a-say.md) | The packages are opened a second time only where the project has a say in them | process | M | ★ | T-P6-881, T-P6-882 |  | `in-progress` | obj-O1 |
 | [T-P6-885](phases/P6-generality/tasks/T-P6-885-a-test-file-runs-once-in-a-gate.md) | A test file runs once in a gate, and not again in a second check of it | process | M | ★ | — |  | `claimed` | obj-landing-2 |
