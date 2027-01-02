@@ -3,7 +3,7 @@ id: T-P6-882
 title: "The imports of all package files are one question, and only a type reference is asked whether it is a tuple or an array"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T08:23Z
 size: S
@@ -41,9 +41,19 @@ Yes. The text of a type names an interface by its place and not by its members, 
 
 ## Acceptance criteria
 
-- [ ] The same answers in the tests of the second program, with a lost answer too
-- [ ] The number of questions about imports does not grow with the number of package files
-- [ ] No type that is no reference is a tuple or an array for the checker, and none is asked
-- [ ] Number of questions before and after
+- [x] The same answers in the tests of the second program, with a lost answer too
+- [x] The number of questions about imports does not grow with the number of package files
+- [x] No type that is no reference is a tuple or an array for the checker, and none is asked
+- [x] Number of questions before and after
 
 ## Progress log
+
+### 2027-01-02T08:51Z · obj-O1 · in-progress → review
+- Did: branch `tsl/O1-packages-batch`, 6daf514e1. (1) `leadsOf` in `packages-alone.ts` asks for the imports of all files of a program in one question, in the second program by the nodes of the first. (2) `tsapi.ts` asks whether a type is a tuple or an array only of a type reference.
+- **Questions** of the whole extraction of five lines with Effect and a table of functions: 8,080 before, 6,800 after. Of these, the comparison of the packages asks 436 before and 158 after, 153 of which fetch the trees of the package files.
+- **The same answers:** 22 forms of types are asked of the checker itself: it says yes only of type references. In a trial over tests of the front end it said no of each of 52,890 other objects. With a lost answer in the second program, `missing-answers` and `declared-for-all-files` are green as before.
+- **The rows:** both are red on main (124 questions about imports with 40 files and 50 with 3, 46 questions about 13 references), and green here.
+- The list of the panic sweep has one pair more, `unknown-holder-panic: ?`: the fixture that had this line no longer asks there. The sweep of the fixture is green with it.
+- Time: the comparison of the packages took 0.85 to 1.2 s and before 1.0 to 1.6 s, at a load of about 110, so only roughly. The time of (2) was not measured.
+- Ran: the nine quick checks on the head; `questions-to-the-checker`, `declared-for-all-files`, `global-declarations`, `missing-answers`, `values-of-a-package`, `tsapi` with Node 26 and 22.22.0 (561 each), before the change to the list; the panic lists and the 10 rows of `unknown-holder-panic` after it. Not run: the suites.
+- Reviewer: a92d7a85af4dcdf1b.
