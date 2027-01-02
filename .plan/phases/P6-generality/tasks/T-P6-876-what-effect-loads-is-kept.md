@@ -51,3 +51,16 @@ T-P6-847 reads the code of the packages behind an import. For Effect that is 203
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T07:36Z · obj-O5 · the head, its cost and its checks
+- **Did:** what the reader of T-P6-847 says of each of the 493 files of the installed Effect, 4.0.0-rc.117, stands in `packages/front/src/lower/effect-loads.json`. `saidIn` takes it for a text with that SHA-256 and reads any other as words. Branch tsl/T-P6-876 = ba3b54d8d, five commits on T-P6-847 (aa61f6354).
+- **The key is the SHA-256 of a file's text**, and not the one digest of the whole copy that the comparison of releases has. So a changed file is never found under its old digest, and name, version and folder count for nothing. Accepted by the coordinator.
+- **What is kept is what the text says:** the names that it loads, unresolved, their places, and whether it can run a text. Where a name leads is asked of the disk in each extraction. Row: Effect's `Symbol.js` unchanged beside a harmless neighbour, and beside one that leads back to the project.
+- **It cannot fall behind unnoticed:** `node --experimental-strip-types scripts/gen-effect-loads.mjs` makes the table in 2.5 s of processor time, and the first row of `packages/front/test/effect-loads.test.ts` makes it again and compares all of it. The command stands in `MAKERS`, so each landing that changes the front end runs it before its gate. A new release of Effect or a change of the reader makes that row red.
+- **Only the installed release.** 4.1.2 and 4.2.3 are compared releases too, but not installed here, so no row could tell whether their answers are still right. **A user with another release pays the whole reading once in each process:** about 1.15 s of processor time for the first extraction of `panic-match`, against about 0.6 s with the table.
+- **Cost by processor time** (`panic-match`, our process, median of nine runs in turn with 07528d2d5): the first extraction 0.63 s against 0.54 and 0.57 s in two series, the fourth 0.25 to 0.26 s against 0.21 s. The aim was at most 0.1 s more for the first.
+- **By instructions**, thousand million, TypeScript's process with it: `panic-match` 12.09 against 11.88 for the first (+2 %), 4.15 against 3.97 for each further one (+5 %); `panic` 9.51 against 9.35 and 2.89 against 2.73.
+- **What is left** is asking which files each import can load, about 3,000 questions in an extraction. A shorter way for plain relative names was tried and gave nothing that could be measured.
+- **After a conflict in `effect-loads.json`,** take one of the two whole files first and then run the command: the reader loads the table when it starts, and the command uses the reader.
+- **Checks on ba3b54d8d:** documents, static-steps, guards, source-readers, source-rows, test-lists and check-test-types, exit 0; the 27 front files that reach the reader, 2,181 rows, green. `plan-state` is red in the gate command as long as T-P6-847 is not on main, for `touches-diff` counts its files too; place 1 ran it above aa61f6354 and reports it green.
+- **T-P6-862 comes on top** and makes the table anew with three more things for each file.
