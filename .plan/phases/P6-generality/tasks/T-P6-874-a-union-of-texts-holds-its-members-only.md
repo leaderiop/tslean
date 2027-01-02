@@ -18,8 +18,8 @@ touches:
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/lean-key.ts"
   - "lean/TsLean/Oracle.lean"
-  - "lean/TsLean/Tests/LiteralTypes.lean"
-  - "lean/TsLean/Tests.lean"
+  - "lean/TsLean/Literal.lean"
+  - "lean/TsLean.lean"
   - "packages/translate/src/literal-types.ts"
   - "packages/translate/src/expr/lit.ts"
   - "packages/translate/src/expr/eq.ts"
@@ -93,7 +93,7 @@ Two slices: **A** texts, text literals, `true` and `false`; **B** numbers, where
 - **Names.** Two members never have one Lean name: quotes, `»`, two spellings of an accent, a lone surrogate, reserved names. A row with the worst of them, and `.text` shown injective there.
 - **Open texts.** `` `a${string}` ``, `string & {}` and a union with `string` keep the text, and the boundary of T-P6-873.
 - **TypeScript's own `enum`.** With texts: the type is an `enum` of the TSIR and comes under this form; the read of a member (`Dir.Up`) was refused in the program tried (`TSL-E213`). With numbers: refused (`TSL-E114`), and stays so.
-- **Size.** Only a union that an extracted function reaches is written. 1,000 members take 22 s in Lean for the bare declaration. No derived instance is the cause: Lean writes an eliminator for each constructor (`mkCtorElim`), each with the whole list, and no option turns that off alone. A structure over `Fin n` with the same names (`.m7`) took 3.2 s for 1,000 and about 1.3 s for 300 in a first trial, where one row did not yet pass. So a large union gets that form, with the same text in a statement; the number from which is measured.
+- **Size.** Only a union that an extracted function reaches is written. 1,000 members take Lean 22 s for the bare declaration, and 36 s with its instances and texts. No derived instance is the cause: Lean writes an eliminator for each constructor (`mkCtorElim`), each as long as the whole list, and no option turns that off alone. So a union of more than 128 members is a structure over `Fin n` with the same names: 1,000 take about 4 s, and a statement (`.«icon-7»`) reads the same. A proof by `cases` is another one there.
 - **Keys.** `Record<"a" | "b", V>` is a record with the two fields today, so it is exact. Its read by a parameter of that union is refused (`TSL-E214`). A `Map` with such keys is read through `JsKey.str`, and keeps the boundary of T-P6-873. A row each.
 
 ## Instructions
