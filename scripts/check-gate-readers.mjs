@@ -77,9 +77,15 @@ export function leftOut(tracked, records, { choose = pick, unknown = unknownPath
 /** These run, record or choose every test file alike. A change of one asks for the tests of the tools, and not for the scenarios. */
 const RUNS_EVERY_TEST = /^scripts\/(?:lib\/(?:check-profile|end-of-output|marks|shared-modules-plugin|shared-modules-run|stress-lane|test-record|test-record-clock|test-record-run|test-reuse)|record-tsir)\.mjs$/
 
+/**
+ * No scenario reads these, and the record of one can name them all the same (T-P6-872): one run translates the modules that many test files share (scripts/lib/shared-modules.mjs), and what it looked at stands on
+ * the list of each file that took one. In a full check helpers of other tests are among these modules, and each of these files is imported by such a helper. In the gate the scenarios run by themselves, so no record of it names them.
+ */
+export const IN_SHARED_MODULES_ONLY = ["scripts/lib/file-time.mjs", "scripts/lib/memory-scope.mjs", "tests/support/removed-at-end.mjs"]
+
 /** The files that a scenario of `features/` reads and whose change does not start it, sources and helpers too: the scenarios run the whole program, so nothing of it is left to the sentinel (T-P6-754). */
 export const scenariosLeftOut = (tracked, records, options = {}) =>
-  leftOut(tracked, new Map([...records].filter(([test]) => test.startsWith("features/"))), { judges: (file) => !isPlanDocument(file) && !RUNS_EVERY_TEST.test(file), ...options })
+  leftOut(tracked, new Map([...records].filter(([test]) => test.startsWith("features/"))), { judges: (file) => !isPlanDocument(file) && !RUNS_EVERY_TEST.test(file) && !IN_SHARED_MODULES_ONLY.includes(file), ...options })
 
 /** The tests that read a task file, a tracker or the protocol and are not among the checks of the plan: `[{ test, file }]`. A push of tasks alone would be green, and the next one of code red. */
 export const planLeftOut = (records, { readers = PLAN_READERS, ignore = NAMES_ONLY } = {}) =>

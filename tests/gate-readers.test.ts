@@ -1,15 +1,15 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync } from "node:fs"
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, utimesSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
 import { timeOfFiles } from "../scripts/lib/file-time.mjs"
-import { readLog, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { readLog, staticImports, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, LISTS_SOURCES_LATER, NAMES_ONLY, recordFor, recordsHere, rowFor, sourceListers, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { BROKEN_LOG } from "../scripts/tests-of-packages.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
-import { planLeftOut, scenariosLeftOut, trialLeftOut } from "../scripts/check-gate-readers.mjs"
+import { IN_SHARED_MODULES_ONLY, planLeftOut, scenariosLeftOut, trialLeftOut } from "../scripts/check-gate-readers.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
 
@@ -54,6 +54,15 @@ describe("data files in the table of the gate (T-P6-480)", () => {
     const known = ["tests/support/run-command.mjs", "packages/front/src/a.ts", "lean/TsLean/Value.lean", "scripts/lib/test-record-run.mjs"]
     const records = read({ [scenario]: [helper, ...known], "packages/front/test/b.test.ts": [helper, "packages/front/test/support/other.ts"] })
     expect(scenariosLeftOut([helper, ...known, "packages/front/test/support/other.ts"], records)).toEqual([{ file: helper, tests: [scenario] }])
+  })
+
+  it("what only the shared translation of a full check looks at is no read of a scenario, and no scenario imports it (T-P6-872)", () => {
+    const scenarios = globSync("features/*.test.ts", { cwd: ROOT })
+    expect(scenarios.length).toBeGreaterThan(0)
+    expect(scenariosLeftOut(IN_SHARED_MODULES_ONLY, read({ [scenarios[0]!]: [...IN_SHARED_MODULES_ONLY] }))).toEqual([])
+    const tree = worktree(ROOT)
+    const known = new Map()
+    for (const scenario of scenarios) expect([...staticImports(tree, scenario, known)].filter((file) => IN_SHARED_MODULES_ONLY.includes(file)), scenario).toEqual([])
   })
 
   it("what decides how everything runs, what most tests read, and what nobody has looked at still asks for every check", () => {
