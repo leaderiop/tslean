@@ -1001,7 +1001,7 @@ export async function ofAwait(xs: readonly number[]): Promise<number> { let s = 
 
 ### TSL-E407: A scheduling operation the sequential model does not run
 
-Instead: Await calls of async functions instead of `Promise.race`/`any`/`allSettled`/`resolve`, `then`/`catch`/`finally`, `new Promise`, timers or event listeners: only `await` and `Promise.all` are modelled.
+Instead: Await calls of async functions instead of `Promise.race`/`any`/`allSettled`/`resolve`, `then`/`catch`/`finally`, `new Promise`, timers or event listeners: only `await` and `Promise.all` are modelled. Give a member of an object that can be a function another name than `then`: Node calls it when an async function gives the object back.
 
 ```ts
 export async function awaitsResolved(n: number): Promise<number> { return await Promise.resolve(n) }
