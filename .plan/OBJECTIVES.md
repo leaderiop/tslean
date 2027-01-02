@@ -33,6 +33,7 @@ Cases:
 - T-P6-578 — An answer of a TypeScript process that was ended from outside is no answer (critical path)
 - T-P6-857 — The programs and theorems of the study for gate 0 are in the repository, with one command that runs them and the answers that are expected (before T-P6-316)
 - T-P6-873 — The types of the model have values that Node has not (a key twice, an integer that is no Number), and a theorem "there is a value" is proven with one (before T-P6-316)
+- T-P6-874 — The Lean type of a union of texts or numbers holds its members only, so no theorem is proven with a text outside it (after T-P6-873, before T-P6-316)
 - T-P6-316 — Gate 0: no known false statement is open
 - T-P6-352 — The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement
 - T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws

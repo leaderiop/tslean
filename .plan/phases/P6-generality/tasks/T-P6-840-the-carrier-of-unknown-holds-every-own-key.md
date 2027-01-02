@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-839]
 human_gate: null
 touches:
+  - "packages/front/src/ownership/value-kind.ts"
   - "lean/TsLean/Value.lean"
   - "packages/translate/src/convert.ts"
   - "packages/drt/test/**"
