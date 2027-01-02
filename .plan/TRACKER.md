@@ -11,8 +11,8 @@
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 11 |
-| `done` | 1181 |
+| `review` | 7 |
+| `done` | 1185 |
 | `dropped` | 37 |
 | **total** | **1406** |
 
@@ -1324,7 +1324,7 @@ Sizes: S = 669, M = 565, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-852](phases/P6-generality/tasks/T-P6-852-the-time-zone-offset-as-node-gives-it.md) | `getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node | lean | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `done` | obj-O3 |
 | [T-P6-854](phases/P6-generality/tasks/T-P6-854-other-kernels-check-the-data.md) | A second kernel can check what `verify` checked | process | L |  | T-P6-474 |  | `todo` | — |
-| [T-P6-855](phases/P6-generality/tasks/T-P6-855-the-recorder-stops-a-call-once-where-its-answer-is-sure.md) | The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder | process | M | ★ | T-P6-850 |  | `review` | obj-O3 |
+| [T-P6-855](phases/P6-generality/tasks/T-P6-855-the-recorder-stops-a-call-once-where-its-answer-is-sure.md) | The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder | process | M | ★ | T-P6-850 |  | `done` | obj-O3 |
 | [T-P6-856](phases/P6-generality/tasks/T-P6-856-a-red-quick-check-ends-the-long-checks-with-one-result.md) | A red quick check ends the long checks of the first stage that have one result for the whole | process | M | ★ | T-P6-853 |  | `done` | obj-O3 |
 | [T-P6-857](phases/P6-generality/tasks/T-P6-857-the-programs-of-the-study-for-gate-0.md) | The programs and theorems of the study for gate 0 are in the repository, with one command that runs them and the answers that are expected | evidence | S | ★ | — |  | `done` | obj-O1-gate0 |
 | [T-P6-858](phases/P6-generality/tasks/T-P6-858-many-programs-share-their-files.md) | The tests of many programs against Node share their files | process | M | ★ | T-P6-851 |  | `done` | obj-O1 |
@@ -1333,7 +1333,7 @@ Sizes: S = 669, M = 565, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-861](phases/P6-generality/tasks/T-P6-861-a-name-that-a-package-hands-on.md) | A declaration file says that a name is one of ours, and the code beside it is something else | front | M | ★ | T-P6-859 |  | `claimed` | obj-O9 |
 | [T-P6-862](phases/P6-generality/tasks/T-P6-862-what-a-file-gets-when-it-loads-another.md) | What a file gets when it loads another: the value that an ES module gives to require, and a require that never loads | front | L | ★ | T-P6-847 |  | `review` | obj-O5 |
 | [T-P6-863](phases/P6-generality/tasks/T-P6-863-a-load-that-can-fail-at-a-line-nobody-read.md) | A load that can fail at a line that the model does not run: each theorem that rests on it says so, and a list of makers that end normally | front | L | ★ | T-P6-862 |  | `claimed` | obj-O5 |
-| [T-P6-864](phases/P6-generality/tasks/T-P6-864-the-recorder-follows-each-link-to-its-end.md) | The recorder writes down all that is on the way of a link that a run made | process | S | ★ | T-P6-855 |  | `review` | obj-O1 |
+| [T-P6-864](phases/P6-generality/tasks/T-P6-864-the-recorder-follows-each-link-to-its-end.md) | The recorder writes down all that is on the way of a link that a run made | process | S | ★ | T-P6-855 |  | `done` | obj-O1 |
 | [T-P6-865](phases/P6-generality/tasks/T-P6-865-the-accounts-of-the-corpus-read-the-goldens.md) | The accounts of the corpus read the committed TSIR instead of extracting the corpus again | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-866](phases/P6-generality/tasks/T-P6-866-a-generic-constant-whose-instances-are-refused.md) | A generic constant whose every instance is refused, and that can run too early, is no internal error | front | S |  | T-P6-862 |  | `claimed` | obj-O5 |
 | [T-P6-867](phases/P6-generality/tasks/T-P6-867-one-function-for-every-run-of-the-compiler.md) | One function makes every run of the compiler on a user's project, and no run writes into it | process | M |  | T-P6-860 |  | `done` | obj-O1 |
@@ -1341,12 +1341,12 @@ Sizes: S = 669, M = 565, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-869](phases/P6-generality/tasks/T-P6-869-a-command-of-a-test-is-stopped-by-its-processor-time.md) | A test stops a command by its processor time or by its standing still, not by the clock of a busy machine | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-870](phases/P6-generality/tasks/T-P6-870-one-compiler-and-one-node-for-the-programs-of-a-test-file.md) | The small programs of a test file are compiled by one compiler and run by one Node | process | S |  | T-P6-860, T-P6-869 |  | `done` | obj-O1 |
 | [T-P6-871](phases/P6-generality/tasks/T-P6-871-the-node-that-reads-the-files-stays.md) | The Node that is asked whether it reads the files of a project stays for the next project of the process | process | M |  | T-P6-870 |  | `done` | obj-O1 |
-| [T-P6-872](phases/P6-generality/tasks/T-P6-872-clean-up-not-by-the-clock.md) | The clean-up after a test file is not red because the disk is busy | process | S |  | T-P6-869 |  | `review` | obj-O6 |
+| [T-P6-872](phases/P6-generality/tasks/T-P6-872-clean-up-not-by-the-clock.md) | The clean-up after a test file is not red because the disk is busy | process | S |  | T-P6-869 |  | `done` | obj-O6 |
 | [T-P6-873](phases/P6-generality/tasks/T-P6-873-a-theorem-is-about-values-that-node-has.md) | A theorem that is proven with a value Node cannot have says so: a dictionary with a key twice, a number that no Number is, a text outside its union | lean | L | ★ | T-P6-840 |  | `claimed` | obj-O7 |
 | [T-P6-874](phases/P6-generality/tasks/T-P6-874-a-union-of-texts-holds-its-members-only.md) | The Lean type of a union of texts or numbers, and of a literal type, holds its members and nothing else | lean | L | ★ | T-P6-873 |  | `claimed` | obj-O1-gate0 |
 | [T-P6-875](phases/P6-generality/tasks/T-P6-875-a-row-not-by-the-clock.md) | A test row that works in its own process is not red because the machine is busy | process | M |  | T-P6-872 |  | `todo` | — |
 | [T-P6-876](phases/P6-generality/tasks/T-P6-876-what-effect-loads-is-kept.md) | What the files of a compared Effect release load is kept with ts-lean, and not read in each process | front | S | ★ | T-P6-847 |  | `review` | obj-O5 |
-| [T-P6-877](phases/P6-generality/tasks/T-P6-877-a-killed-process-has-ended-before-its-command-comes-back.md) | What a command had started has ended when `runCommand` comes back, and not only lost its mark | process | S |  | T-P6-869 |  | `review` | obj-O7-rev-421 |
+| [T-P6-877](phases/P6-generality/tasks/T-P6-877-a-killed-process-has-ended-before-its-command-comes-back.md) | What a command had started has ended when `runCommand` comes back, and not only lost its mark | process | S |  | T-P6-869 |  | `done` | obj-O7-rev-421 |
 | [T-P6-878](phases/P6-generality/tasks/T-P6-878-the-work-of-the-front-end-is-counted.md) | The work of the front end for each declaration is counted, and the search for a form goes on where it was | process | M | ★ | — |  | `review` | obj-O1 |
 | [T-P6-879](phases/P6-generality/tasks/T-P6-879-a-mount-of-another-program-ends-no-wall.md) | A mount that another program makes and takes away ends no wall: `verify` does not stop because docker starts | process | S | ★ | T-P6-474 |  | `todo` | — |
 | [T-P6-880](phases/P6-generality/tasks/T-P6-880-a-row-of-the-front-end-stands-still-on-github.md) | A search of the front end that takes 3 s needs up to 184 s now and then under Node 22 | front | M | ★ | — |  | `review` | obj-O1 |
