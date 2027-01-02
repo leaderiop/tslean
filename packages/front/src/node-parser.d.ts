@@ -5,7 +5,7 @@ declare module "node:child_process" {
   export function spawnSync(
     command: string,
     args: readonly string[],
-    options: { readonly input?: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly env?: Readonly<Record<string, string | undefined>> },
+    options: { readonly input?: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly env?: Readonly<Record<string, string | undefined>> },
   ): { readonly status: number | null; readonly stdout: string; readonly stderr: string; readonly error?: Error }
 }
 
@@ -33,4 +33,13 @@ declare module "node:vm" {
     constructor(text: string)
   }
   export function compileFunction(text: string, parameters: readonly string[]): unknown
+}
+
+// Beside what the types of `packages/drt` say of it.
+declare module "node:worker_threads" {
+  export interface WorkerOptions {
+    readonly stdout?: boolean
+    readonly stderr?: boolean
+    readonly resourceLimits?: { readonly stackSizeMb: number }
+  }
 }

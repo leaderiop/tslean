@@ -1,6 +1,5 @@
-import childProcess from "node:child_process"
-import * as nodeModule from "node:module"
 import { join } from "node:path"
+import { MessageChannel } from "node:worker_threads"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { withProject } from "../src/project.ts"
@@ -10,14 +9,9 @@ import { WrittenFiles } from "./support/written-files.ts"
 
 /** T-P6-860: Node is asked once about a project that one process opens again, and again as soon as anything is another that the JavaScript of its files is made from. */
 
-const { syncBuiltinESMExports } = nodeModule as unknown as { syncBuiltinESMExports(): void }
-// Counted in the module of Node itself: the front end can be loaded before this file, by another one in the same process.
-const starts = vi.spyOn(childProcess, "spawnSync")
-syncBuiltinESMExports()
-afterAll(() => {
-  starts.mockRestore()
-  syncBuiltinESMExports()
-})
+// Each question goes to the reader that stays first (T-P6-871).
+const questions = vi.spyOn(Object.getPrototypeOf(new MessageChannel().port1) as { postMessage(value: unknown): void }, "postMessage")
+afterAll(() => questions.mockRestore())
 
 shareChecker()
 
@@ -28,9 +22,9 @@ describe("Node is asked about a project", () => {
   const files = new WrittenFiles("tsl-node-reads-once-")
   /** The errors of the project, and how often Node was asked for them. */
   const open = (name: string): readonly [errors: readonly string[], asked: number] => {
-    starts.mockClear()
+    questions.mockClear()
     const errors = withProject({ repoRoot: join(files.root, name), tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, span }) => `${span.file}:${span.line} ${code}`))
-    return [errors, starts.mock.calls.length]
+    return [errors, questions.mock.calls.length]
   }
   const write = (name: string, texts: Readonly<Record<string, string>>): void => {
     for (const [file, text] of Object.entries(texts)) files.write(`${name}/${file}`, text)

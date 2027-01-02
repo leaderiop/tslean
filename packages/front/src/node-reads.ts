@@ -7,11 +7,16 @@
  * project, in the form in which Node loads the file (the body of a function for CommonJS, a module else), without running it. JavaScript of the project can also be given to
  * Node itself, so there the file is asked about too.
  *
+ * A process that opens many projects asks one reader about all of them (`readsAll`), a thread of its own that stays (T-P6-871). Only its "every file is read" counts.
+ * All else, a file that is not read above all, is asked of a Node that is started for it, and that one's answer or error is the answer.
+ *
  * It is asked last: what our own reading refuses (`node-syntax.ts`) says more, and holds for the oldest Node that ts-lean supports. This Node can be a newer one and read more.
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { fileURLToPath } from "node:url"
+import { MessageChannel, Worker, isMainThread, receiveMessageOnPort } from "node:worker_threads"
+import type { MessagePort } from "node:worker_threads"
 
 export interface Question {
   /** The project, and each one that it references: the compiler writes the files of each with its own options. */
@@ -48,9 +53,69 @@ export function unreadByNode(question: Question, from: string | undefined): Read
   return answer
 }
 
+const READER = fileURLToPath(new URL("./node-reads-child.ts", import.meta.url))
+
+/** What the kept reader gets from here. */
+export interface Kept {
+  readonly port: MessagePort
+  /** The number of the last question that it has answered, or -1: it has ended. */
+  readonly turn: Int32Array
+}
+
+/** So long the kept reader has for a question; the compiler in it has half of that. A larger project is asked about once more, and not refused. */
+const KEPT_LIMIT_MS = 60_000
+
+/** The reader of this process, started at the first question. Null: it cannot be had, or it once gave no answer. */
+let reader: (Kept & { asked: number }) | null | undefined
+
+/** Why a thread, and not this process as it is: Node gives `SourceTextModule`, its parser for an ES module, only with `--experimental-vm-modules`, which a thread can have
+ * for itself. Why no process that stays: whoever starts ts-lean would wait for it or find it left over, and a thread ends with its process, however that ends.
+ *
+ * A thread shares the options of V8 with the process, and some of them change what is read (`--js-defer-import-eval`). Those that NODE_OPTIONS may hold do not. Where ts-lean
+ * is a thread itself, it does not see the options of the process. Of the options of Node the reader has its own, and none that this process loads a file with. */
+function startReader(): Kept | null {
+  const { execArgv, allowedNodeEnvironmentFlags } = process as unknown as { readonly execArgv: readonly string[]; readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }
+  if (!isMainThread || execArgv.some((option) => option.startsWith("-") && !allowedNodeEnvironmentFlags.has(option))) return null
+  const { port1: port, port2 } = new MessageChannel()
+  const turn = new Int32Array(new SharedArrayBuffer(4))
+  const thread = new Worker(READER, {
+    workerData: { port: port2, turn } satisfies Kept,
+    transferList: [port2],
+    execArgv: ["--no-warnings", "--experimental-strip-types", "--experimental-vm-modules"],
+    env: { ...process.env, NODE_OPTIONS: "" },
+    stdout: true,
+    stderr: true,
+    // The stack of a process, and of a thread four times as much, decides how deep a text can be nested. Node keeps 192 KiB of this for itself: 984 KiB are left, as in a process.
+    resourceLimits: { stackSizeMb: 1176 / 1024 },
+  })
+  // It is told by `turn`. Without a listener the error would end this process.
+  thread.on("error", () => {})
+  thread.unref()
+  return { port, turn }
+}
+
+/** Whether the kept reader says that Node reads every file. False: it does not, or there is no answer. */
+function readsAll(question: Question): boolean {
+  if (reader === undefined) {
+    const started = startReader()
+    reader = started === null ? null : { ...started, asked: 0 }
+  }
+  if (reader === null) return false
+  const { port, turn } = reader
+  const asked = ++reader.asked
+  port.postMessage({ asked, question })
+  Atomics.wait(turn, 0, asked - 1, KEPT_LIMIT_MS)
+  const answer = receiveMessageOnPort(port)?.message as { readonly asked?: unknown; readonly isRead?: unknown } | null | undefined
+  if (answer?.asked === asked && typeof answer.isRead === "boolean") return answer.isRead
+  // It is not asked again: what it says later would be about this question. It ends by itself when its port is closed.
+  port.close()
+  reader = null
+  return false
+}
+
 function ask(question: Question): ReadonlyArray<Unread> {
-  const child = fileURLToPath(new URL("./node-reads-child.ts", import.meta.url))
-  const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--no-warnings", "--experimental-strip-types", "--experimental-vm-modules", child], {
+  if (readsAll(question)) return []
+  const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--no-warnings", "--experimental-strip-types", "--experimental-vm-modules", READER], {
     input: JSON.stringify(question),
     encoding: "utf8",
     maxBuffer: 2 ** 28,

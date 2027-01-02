@@ -3,7 +3,8 @@
  * parses a text when it makes a module or a function of it, every function in it included, and runs it only when it is asked to. (Node 22 finds an `eval` that is
  * written with an escape where it may not stand only when the function is called; `node-syntax.ts` refuses it.)
  *
- * It is a program of its own, because Node gives `SourceTextModule`, its parser for an ES module, only to a process with `--experimental-vm-modules`.
+ * It is a program of its own, which answers one question, or a thread that stays and answers many (T-P6-871). One question leaves nothing for the next one: no text runs, each
+ * has a folder of its own, and what Node remembers of a text that it has read is that it reads it. The thread only says whether every file is read, and ends nothing in an error.
  */
 import { spawnSync } from "node:child_process"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
@@ -13,13 +14,16 @@ import { SourceMap } from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { SourceTextModule, compileFunction } from "node:vm"
+import { isMainThread, workerData } from "node:worker_threads"
 
 import { compilerRun, writtenTo } from "./compiler-runs.ts"
-import type { Question, Unread } from "./node-reads.ts"
+import type { Kept, Question, Unread } from "./node-reads.ts"
 
 /** What Node gives to the function that it makes of a CommonJS file: a `const` at the top of the file cannot have one of these names. */
 const WRAPPER = ["exports", "require", "module", "__filename", "__dirname"]
 
+/** In the thread that stays: who waits for its answer does not wait for ever, and a thread does not end while it waits for a program. */
+const COMPILER_LIMIT_MS = 30_000
 const MAP = "\n//# sourceMappingURL=data:application/json;base64,"
 
 /** The error of Node for a text that it does not read, with the place that it names. */
@@ -34,7 +38,7 @@ function errorOf(written: string, isEsModule: boolean): { readonly message: stri
     const { name, message: what, stack } = error as Error
     const message = `${name}: ${what}`
     // For a module `SourceTextModule` names no place; `--check`, which only reads too, does.
-    const said = isEsModule ? spawnSync(process.execPath, ["--check", "--input-type=module", "-"], { input: text, encoding: "utf8" }).stderr : (stack ?? "")
+    const said = isEsModule && isMainThread ? spawnSync(process.execPath, ["--check", "--input-type=module", "-"], { input: text, encoding: "utf8" }).stderr : (stack ?? "")
     const [, line, before] = /^.*:(\d+)\n.*\n(\s*)\^/.exec(said) ?? []
     return line === undefined || before === undefined ? { message } : { message, line: Number(line) - 1, column: before.length }
   }
@@ -43,7 +47,7 @@ function errorOf(written: string, isEsModule: boolean): { readonly message: stri
 /** Lets the compiler write the files of `tsconfig` below `out`. It gives what the compiler said. */
 function write(tsconfig: string, out: string, keepsJsx: boolean): string {
   const { program, args } = compilerRun({ for: "parser", tsconfig, out, keepsJsx })
-  const { error, stdout } = spawnSync(program, args, { encoding: "utf8", maxBuffer: 2 ** 28 })
+  const { error, stdout } = spawnSync(program, args, { encoding: "utf8", maxBuffer: 2 ** 28, ...(isMainThread ? {} : { timeout: COMPILER_LIMIT_MS }) })
   if (error !== undefined) throw error
   return stdout
 }
@@ -80,10 +84,33 @@ function answer({ tsconfigs, files, keepsJsx }: Question, folder: string): Reado
 }
 
 const { version } = process as unknown as { readonly version: string }
-const question = JSON.parse(readFileSync(0, "utf8")) as Question
-const folder = mkdtempSync(join(tmpdir(), "ts-lean-reads-"))
-try {
-  console.log(JSON.stringify(answer(question, folder)))
-} finally {
-  rmSync(folder, { recursive: true, force: true })
+
+function answerOf(question: Question): ReadonlyArray<Unread> {
+  const folder = mkdtempSync(join(tmpdir(), "ts-lean-reads-"))
+  try {
+    return answer(question, folder)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+if (isMainThread) console.log(JSON.stringify(answerOf(JSON.parse(readFileSync(0, "utf8")) as Question)))
+else {
+  const { port, turn } = workerData as Kept
+  const tell = (now: number): void => {
+    Atomics.store(turn, 0, now)
+    Atomics.notify(turn, 0)
+  }
+  process.on("exit", () => tell(-1))
+  port.on("message", (message) => {
+    const { asked, question } = message as { readonly asked: number; readonly question: Question }
+    let isRead = false
+    try {
+      isRead = answerOf(question).length === 0
+    } catch {
+      // The Node that is asked next says what it is.
+    }
+    port.postMessage({ asked, isRead })
+    tell(asked)
+  })
 }

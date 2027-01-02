@@ -237,6 +237,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/imported-files.test.ts",
   "packages/front/test/node-file.test.ts",
   "packages/front/test/node-reads-once.test.ts",
+  "packages/front/test/node-reads-kept.test.ts",
   "packages/front/test/node-reads.test.ts",
   "packages/front/test/another-program.test.ts",
   "packages/front/test/node-syntax.test.ts",
