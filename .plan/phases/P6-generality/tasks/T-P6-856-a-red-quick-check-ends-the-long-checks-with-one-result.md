@@ -16,6 +16,7 @@ touches:
   - "scripts/lib/gate-words.mjs"
   - "scripts/lib/gate-places.mjs"
   - "scripts/lib/plan-paths.mjs"
+  - "tests/check-plan.test.ts"
   - "tests/ci-scope.test.ts"
   - "tests/gate-stages.test.ts"
   - "tests/gate-table.test.ts"
