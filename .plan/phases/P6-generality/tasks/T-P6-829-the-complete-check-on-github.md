@@ -78,7 +78,7 @@ No value that Lean gives was found to differ between Node 22.22.0 and 26.13.0. T
 3. A proposal, not built here: how the result of the last complete run reaches the history of the sentinel, and the smallest check under Node 22.22.0 before a push.
 
 ## Acceptance criteria
-- [ ] A complete run on GitHub has none of these files red, `lean-wall` excepted
+- [x] A complete run on GitHub has none of these files red, `lean-wall` excepted
 - [ ] The proposal is with the coordinator
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -128,3 +128,8 @@ No value that Lean gives was found to differ between Node 22.22.0 and 26.13.0. T
 - **The gate of place 1 is green:** 41 checks on a71272443, the same patches above T-P6-474 before that one was on main, and then on c2371bc6a, where the checks that main had changed ran again. Outside of `.plan/` the two differ only in spec/CHANGES.md. Its records: front 416 files, 24,266 tests; translate 470 files, 5,930; drt 52 files, 1,144; cli 133 files, 3,256. Many files were reused by their records from runs just before.
 - **Not proven yet:** a complete run on GitHub with the last two repairs (8d6889e8b, and T-P6-865 for the row that passed its limit). The first run of main after the merge shows it; the box stays open until then.
 - Not run: `pnpm check` (the sentinel's, §9.2); mutation tests.
+
+### 2027-01-02T04:12Z · obj-O1 (reviewer) · done → done (the complete run on GitHub)
+- Run 53223225566 on e673fc266, which has dc20e4223 in it, ended with success at 2027-01-02T04:10Z. I read the conclusion of the run and of its job `check` with `gh`. By the report of a7fb9eca0ca867727, who read the log: 1,365 of 1,365 test files passed, 42,123 rows passed and 14 were skipped.
+- Skipped there by the owner's rule for CI, from the same report: step 68-test-time-budget, six test files on the mutation runner, and tests/mutation-gate.test.ts.
+- The box of `pnpm check` stays open: this is no run on the machine of the owner.
