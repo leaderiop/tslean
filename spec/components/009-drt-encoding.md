@@ -1334,7 +1334,8 @@ value Node is called with, an ill-typed case's placeholder `undefined`), and
 `outside` how many of them the validator rejected. A domain drawn from its
 type, and every domain of a declaration that was not run, records `cases: 0`
 and `outside: 0`. A schema whose module or check gives no answer (it does not load, it ends its
-thread, it throws, it gives up, or it says nothing for 60 s) leaves nobody who can say what the domain
+thread, it throws, it gives up, or its thread works or stands still for 60 s without an answer; the
+first is processor time, so a busy machine takes nothing from it, and 10 minutes end every wait) leaves nobody who can say what the domain
 is. Then no case of the declaration runs: it stands in `notRun` with the reason, and in `harness` with
 `caseIndex: -1`, so the verdict is `fail` (T-P6-868); the other declarations run. The record is raw evidence and names no level (D-08):
 whether it discharges the input-domain assumption is judged where the report

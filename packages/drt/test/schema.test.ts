@@ -315,14 +315,29 @@ describe("the module of a schema has a thread of its own (T-P6-868)", () => {
     ["ends the process", "process.exit(0)", "", /^its module ended its thread before it answered \(exit code 0\)$/],
     ["waits for what never comes", "await new Promise(() => {})", "", /^its module ended its thread before it answered \(exit code 13\)$/],
     ["does not load", "throw new Error('no such luck')", "", /^its module does not load: no such luck$/],
-    ["never returns", "for (;;) {}", "", /^its module gave no answer within \d+ ms$/],
+    ["never returns", "for (;;) {}", "", /^its module worked for 3000 ms without an answer$/],
+    ["stands still for ever", "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)", "", /^its module stood still for 3000 ms without an answer$/],
+    ["works a little now and then", "setInterval(() => { for (const at = performance.now(); performance.now() < at + 60;); }, 300); await new Promise(() => {})", "", /^its module gave no answer within 7000 ms$/],
   ] as const)("one that %s gives no schema, and says why", (_, first, check, why) => inDir(async (dir) => {
-    const own = new SchemaModules(first.startsWith("for") ? 3000 : undefined)
+    const own = new SchemaModules(3000, first.startsWith("setInterval") ? 7000 : undefined)
     try {
       const file = moduleOf(dir, "m", first, check)
       expect(await failureOf(own.load(file, "S"))).toMatch(why)
       // It is not asked again.
       expect(await failureOf(own.load(file, "S"))).toMatch(why)
+    } finally {
+      own.close()
+    }
+  }), 120_000)
+
+  it("the limit is time in which the thread works or stands still, not the time of the clock: an honest module that the machine runs late is waited for", () => inDir(async (dir) => {
+    const own = new SchemaModules(3000)
+    const spin = (ms: number): string => `for (const at = performance.now(); performance.now() < at + ${ms};);`
+    try {
+      const began = performance.now()
+      const file = moduleOf(dir, "m", `${spin(900)} Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000); ${spin(900)}`)
+      expect(await own.load(file, "S")).toBeDefined()
+      expect(performance.now() - began).toBeGreaterThan(3000)
     } finally {
       own.close()
     }

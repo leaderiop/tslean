@@ -1,3 +1,4 @@
+import { readlinkSync } from "node:fs"
 import { parentPort, workerData } from "node:worker_threads"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { inSchemaDomain, isSchema, sampleSchema } from "./schema-draw.ts"
@@ -17,6 +18,16 @@ const messageOf = (failure: unknown): string => {
     return "a value that has no text"
   }
 }
+
+/** The system's number of this thread, by which the other side reads its processor time; 0: the system has none. */
+function numberOfThread(): number {
+  try {
+    return Number(readlinkSync("/proc/thread-self").split("/").pop())
+  } catch {
+    return 0
+  }
+}
+post({ thread: numberOfThread() })
 
 let exported: Readonly<Record<string, unknown>> | undefined
 try {

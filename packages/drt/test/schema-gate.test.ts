@@ -231,7 +231,7 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
 
     it.each([
       ["a module that ends the process", "process.exit(0)", "", undefined, "type", "its module ended its thread before it answered (exit code 0)"],
-      ["a module that never returns", "for (;;) {}", "", 3000, "type", "its module gave no answer within 3000 ms"],
+      ["a module that never returns", "for (;;) {}", "", 3000, "type", "its module worked for 3000 ms without an answer"],
       ["a check that ends the process", "", ".check(Schema.makeFilter(() => process.exit(0)))", undefined, "schema", "its module ended its thread before it answered (exit code 0)"],
     ] as const)("%s is no result: the run fails and says why at the declaration, and the others run", async (_, first, check, limitMs, drawn, why) => {
       const report = await reportOf(first, check, limitMs)

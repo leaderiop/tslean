@@ -6,7 +6,7 @@ import type { EncodeResult, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/
 import { arbitraryFor, type ArbitraryOptions } from "./arbitrary.ts"
 import { withoutNodeOptions, workerFlags } from "./clean-start.ts"
 import { declsOf } from "./handed.ts"
-import { stopBusy } from "./left-threads.ts"
+import { stopBusy, timeOfThread } from "./left-threads.ts"
 
 /** Effect Schema as input domains (T-P5-07, EL-COMP-011 §6, ADR-EL-014).
  *
@@ -35,6 +35,7 @@ export type SchemaQuestion = { readonly id: number; readonly name: string } & (
   | { readonly ask: "draw"; readonly seeds: readonly number[]; readonly type: TsirType; readonly decls: readonly TsirTypeDecl[] }
 )
 export type SchemaAnswer =
+  | { readonly thread: number }
   | { readonly loaded: true }
   | { readonly loaded: false; readonly why: string }
   | { readonly id: number; readonly answer: unknown }
@@ -56,8 +57,11 @@ export class SchemaFailure extends Error {
   }
 }
 
-/** How long (ms) the module of a schema may take to load, and its checks for one value: as long as a module of the program for its load. */
+/** How long (ms) the module of a schema may work for its load, and its checks for one value: as long as a module of the program for its load. It is processor time of its
+ * thread, so a busy machine takes nothing from it. A thread that uses none for as long stands still, and no answer will come. */
 export const SCHEMA_LIMIT_MS = 60_000
+/** The end of every wait, by the clock, in limits: for a module that works a little now and then, and for a machine that does not run it. */
+const LONGEST = 10
 
 interface Waiting {
   readonly parts: number
@@ -73,15 +77,19 @@ class SchemaThread {
   private readonly worker: Worker
   private readonly path: string
   private readonly limitMs: number
+  private readonly longestMs: number
   private readonly waiting = new Map<number, Waiting>()
+  /** The system's number of the thread, once it has said it; 0: the system has none. */
+  private thread: number | undefined
   private asked = 0
   private timer: ReturnType<typeof setTimeout> | undefined
   /** Why it answers no more. */
   private over: SchemaFailure | null = null
 
-  constructor(path: string, limitMs: number) {
+  constructor(path: string, limitMs: number, longestMs: number) {
     this.path = path
     this.limitMs = limitMs
+    this.longestMs = longestMs
     this.worker = new Worker(new URL("./schema-thread.ts", import.meta.url), { execArgv: workerFlags(), env: withoutNodeOptions(self.env), workerData: { moduleUrl: pathToFileURL(path).href } })
     this.worker.on("message", (answer) => this.take(answer as SchemaAnswer))
     this.worker.on("error", (failure) => this.end(`its module failed: ${failure instanceof Error ? failure.message : String(failure)}`))
@@ -108,17 +116,46 @@ class SchemaThread {
     this.worker.terminate().catch(() => {})
   }
 
+  /** Waits for the next answer, from now on. */
   private watch(): void {
     clearTimeout(this.timer)
-    this.timer = this.waiting.size === 0 ? undefined : setTimeout(() => {
-      this.end(`its module gave no answer within ${this.limitMs} ms`)
-      stopBusy(this.path, this.worker, "the module of a schema")
-    }, this.limitMs)
+    this.timer = undefined
+    if (this.waiting.size === 0) return
+    const pause = Math.min(this.limitMs / 10, 1000)
+    const used = (): number | null => (this.thread === undefined ? null : timeOfThread(this.thread))
+    let first = used()
+    let last = first
+    let still = 0
+    let waited = 0
+    let since = performance.now()
+    const look = (): void => {
+      // This thread may have stood still itself: then an answer can be there that it has not read yet, and the time does not count.
+      const passed = Math.min(performance.now() - since, 2 * pause)
+      since = performance.now()
+      waited += passed
+      const now = used()
+      first ??= now
+      still = now !== null && now === last ? still + passed : 0
+      last = now
+      if (now !== null && now - first! >= this.limitMs) return this.giveUp(`worked for ${this.limitMs} ms without an answer`)
+      if (still >= this.limitMs) return this.giveUp(`stood still for ${this.limitMs} ms without an answer`)
+      // Where the system does not say what a thread has used, the clock is the only measure.
+      const longest = this.thread === 0 ? this.limitMs : this.longestMs
+      if (waited >= longest) return this.giveUp(`gave no answer within ${longest} ms`)
+      this.timer = setTimeout(look, pause)
+    }
+    this.timer = setTimeout(look, pause)
+  }
+
+  private giveUp(why: string): void {
+    this.end(`its module ${why}`)
+    stopBusy(this.path, this.worker, "the module of a schema", this.thread)
   }
 
   private take(answer: SchemaAnswer): void {
     if (this.over !== null) return
-    if ("loaded" in answer) {
+    if ("thread" in answer) this.thread = answer.thread
+    else if ("loaded" in answer) {
       if (!answer.loaded) return this.end(`its module does not load: ${answer.why}`)
     } else {
       const { id } = answer
@@ -151,15 +188,17 @@ class SchemaThread {
 export class SchemaModules {
   private readonly threads = new Map<string, SchemaThread>()
   private readonly limitMs: number
+  private readonly longestMs: number
 
-  constructor(limitMs: number = SCHEMA_LIMIT_MS) {
+  constructor(limitMs: number = SCHEMA_LIMIT_MS, longestMs: number = LONGEST * limitMs) {
     this.limitMs = limitMs
+    this.longestMs = longestMs
   }
 
   /** The schema that a module exports under `name`, by file path; undefined when the export is missing or is not an Effect Schema
    * (`Schema.isSchema`). Throws a {@link SchemaFailure} when the module does not say. */
   async load(modulePath: string, name: string): Promise<InputSchema | undefined> {
-    const thread = this.threads.get(modulePath) ?? new SchemaThread(modulePath, this.limitMs)
+    const thread = this.threads.get(modulePath) ?? new SchemaThread(modulePath, this.limitMs, this.longestMs)
     this.threads.set(modulePath, thread)
     const [found] = await thread.ask({ name, ask: "is a schema" }, 1)
     if (found !== true) return undefined

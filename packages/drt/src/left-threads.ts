@@ -123,7 +123,7 @@ const ALL_GO_ON_MS = 10_000
 const LONGEST_WAIT_MS = 60_000
 
 /** The processor time, in ms, that thread `id` of this process has used; null where the system does not say (T-P6-540). */
-function timeOfThread(id: number): number | null {
+export function timeOfThread(id: number): number | null {
   if (id === 0) return null
   try {
     // The name of the thread, in brackets, can hold spaces. Then `utime` and `stime`, in units of 10 ms.
