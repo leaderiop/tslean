@@ -48,6 +48,7 @@ import { ProjectRefused, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { leanCorpusTranslation } from "../packages/cli/src/pipeline/translation.ts"
 import { NO_RESULT_EXIT } from "../packages/cli/src/pipeline/defects.ts"
 import { realmRelianceFigure, scoreValidity, shareText } from "../packages/cli/src/tsl-c3.ts"
+import { compilerRun } from "../packages/front/src/compiler-runs.ts"
 import { hasCheckPragma } from "../packages/front/src/project.ts"
 import { withoutDefects } from "../packages/translate/src/index.ts"
 import { GENERALITY_GROUPS, censusCheck, EXTRACTION_FAILED, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
@@ -126,7 +127,7 @@ function typeInputOf(repoRoot, project) {
   const config = JSON.parse(fs.readFileSync(path.join(repoRoot, project), "utf8"))
   // The D-13 gate configs are self-contained: an `extends` would make the raw options lie.
   if (config.extends !== undefined) throw new Error(`tsl-census --corpus generality: ${project} uses extends; the type-input line reads the gate config's own compilerOptions`)
-  const tsc = spawnSync(path.join(repoRoot, "node_modules", ".bin", "tsc"), ["-p", project, "--noEmit", "--pretty", "false"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+  const tsc = spawnSync(...compilerRun({ for: "errors", tsconfig: project }), { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
   requireEnded(tsc, `${project}, tsc`)
   return { compilerOptions: config.compilerOptions ?? {}, tscErrors: tscErrorCount(`${tsc.stdout ?? ""}${tsc.stderr ?? ""}`, tsc.status, project) }
 }

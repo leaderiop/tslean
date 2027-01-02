@@ -15,6 +15,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { deserialize } from "node:v8"
 import type { DrtFunction } from "@ts-lean/drt"
+import { AS_COMMONJS, compilerRun } from "@ts-lean/front"
 
 /** The most different argument lists that are kept of one function. */
 export const MOST = 200
@@ -289,15 +290,14 @@ const atParameters = (fn: DrtFunction, args: readonly unknown[]): unknown[] =>
   fn.params.map((_, i) => (fn.rest === true && i === fn.params.length - 1 ? args.slice(i) : args[i]))
 
 /** The calls that the tests under `sources` make of `functions`. `work`: an empty folder. A member of a class is not among them. */
-export async function ownCalls({ tsconfig, sources, repository, work, functions, limitMs = LIMIT_MS }: { readonly tsconfig: string; readonly sources: string; readonly repository: string; readonly work: string; readonly functions: readonly DrtFunction[]; readonly limitMs?: number }): Promise<OwnCalls> {
+export async function ownCalls({ tsconfig, sources, work, functions, limitMs = LIMIT_MS }: { readonly tsconfig: string; readonly sources: string; readonly work: string; readonly functions: readonly DrtFunction[]; readonly limitMs?: number }): Promise<OwnCalls> {
   const tests = testsIn(sources).sort()
   if (tests.length === 0) return { calls: new Map(), inexact: new Set(), lost: new Map(), files: 0, unread: [], standIns: [], stopped: 0 }
   const root = join(work, "js")
   const config = join(work, "tsconfig.json")
-  const compilerOptions = { noEmit: false, noCheck: true, outDir: root, rootDir: sources, module: "commonjs", moduleResolution: "bundler", rewriteRelativeImportExtensions: true, target: "es2024", types: [] }
-  writeFileSync(config, JSON.stringify({ extends: tsconfig, compilerOptions, files: tests.map((file) => join(sources, file)), include: [], exclude: [] }))
+  writeFileSync(config, JSON.stringify({ extends: tsconfig, compilerOptions: { types: [] }, files: tests.map((file) => join(sources, file)), include: [], exclude: [] }))
   // Unchecked: the packages that the tests import are not there. A file that was not written shows below as one that cannot be read.
-  const emitted = await exec(join(repository, "node_modules/.bin/tsc"), ["-p", config, "--pretty", "false"], { cwd: repository })
+  const emitted = await exec(...compilerRun({ for: "node", tsconfig: config, sources, out: root, form: AS_COMMONJS }), { cwd: work })
   const inCopy = (path: string): string => path.replace(/\.ts$/, ".js")
   if (tests.every((file) => textOf(join(root, inCopy(file))) === undefined)) throw new Error(`the tests of ${tsconfig} were not emitted: ${emitted.text.split("\n")[0] ?? ""}`)
   writeFileSync(join(root, "package.json"), '{"type":"commonjs"}\n')

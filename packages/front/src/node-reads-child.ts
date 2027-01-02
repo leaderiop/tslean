@@ -14,21 +14,12 @@ import { tmpdir } from "node:os"
 import { join, parse } from "node:path"
 import { SourceTextModule, compileFunction } from "node:vm"
 
-import { LEFT_OUT_OF_JAVASCRIPT } from "./compiler-options.ts"
+import { compilerRun } from "./compiler-runs.ts"
 import type { Question, Unread } from "./node-reads.ts"
 
 /** What Node gives to the function that it makes of a CommonJS file: a `const` at the top of the file cannot have one of these names. */
 const WRAPPER = ["exports", "require", "module", "__filename", "__dirname"]
 
-/** The JavaScript of a project as its own options ask for it, and nothing beside it: each option of the project that is not about JavaScript is taken away
- * (`null`), so none makes the compiler write another file, such as `generateTrace` into the folder of the project. No type decides what is written, so nothing is checked
- * and no library is read. */
-const WRITES = Object.entries({
-  ...Object.fromEntries(LEFT_OUT_OF_JAVASCRIPT.map((name) => [name, "null"])),
-  noEmit: "false", noCheck: "true", noLib: "true", inlineSourceMap: "true",
-  // `force` puts an `export {}` into JavaScript that is CommonJS by hand.
-  moduleDetection: "auto",
-}).flatMap(([name, value]) => [`--${name}`, value])
 const MAP = "\n//# sourceMappingURL=data:application/json;base64,"
 
 /** The error of Node for a text that it does not read, with the place that it names. */
@@ -49,18 +40,17 @@ function errorOf(written: string, isEsModule: boolean): { readonly message: stri
   }
 }
 
-/** Lets the compiler write the files of `tsconfig` below `out`. Each goes to its whole path there, so none lands elsewhere. It gives what the compiler said. */
-function write(compiler: string, tsconfig: string, out: string, keepsJsx: boolean): string {
-  // JSX that is left for a bundler is written as calls: Node is not asked about it.
-  const { error, stdout } = spawnSync(compiler, ["-p", tsconfig, ...WRITES, "--rootDir", parse(tsconfig).root, "--outDir", out, ...(keepsJsx ? ["--jsx", "react"] : [])], { encoding: "utf8", maxBuffer: 2 ** 28 })
+/** Lets the compiler write the files of `tsconfig` below `out`. It gives what the compiler said. */
+function write(tsconfig: string, out: string, keepsJsx: boolean): string {
+  const { error, stdout } = spawnSync(...compilerRun({ for: "parser", tsconfig, out, keepsJsx }), { encoding: "utf8", maxBuffer: 2 ** 28 })
   if (error !== undefined) throw error
   return stdout
 }
 
-function answer({ compiler, tsconfigs, files, keepsJsx }: Question, folder: string): ReadonlyArray<Unread> {
+function answer({ tsconfigs, files, keepsJsx }: Question, folder: string): ReadonlyArray<Unread> {
   const outs = tsconfigs.map((tsconfig, index) => {
     const out = join(folder, String(index))
-    return { out, said: write(compiler, tsconfig, out, keepsJsx) }
+    return { out, said: write(tsconfig, out, keepsJsx) }
   })
   const placeOf = (file: string): string | undefined => {
     const name = file.slice(parse(file).root.length).replace(/\.([cm]?)[jt]sx?$/, ".$1js")
@@ -71,7 +61,7 @@ function answer({ compiler, tsconfigs, files, keepsJsx }: Question, folder: stri
   if (left.length > 0) {
     const [tsconfig, out] = [join(folder, "tsconfig.json"), join(folder, "left")]
     writeFileSync(tsconfig, JSON.stringify({ extends: tsconfigs[0], files: left, include: [], references: [] }))
-    outs.push({ out, said: write(compiler, tsconfig, out, keepsJsx) })
+    outs.push({ out, said: write(tsconfig, out, keepsJsx) })
   }
   return files.flatMap(({ file, isEsModule, asWritten }): ReadonlyArray<Unread> => {
     const own = asWritten === undefined ? undefined : errorOf(readFileSync(file, "utf8"), asWritten)

@@ -1021,7 +1021,7 @@ async function analyzeRun(
   // A project with files that are no ES modules for TypeScript runs from the output of its compiler, made at the first replay (T-P6-627).
   let form: Promise<EmittedForm> | undefined
   let sourcesRan: EmittedForm["sourcesRan"]
-  const formOf = (): Promise<EmittedForm> => (form ??= emittedForm({ tsconfig: resolve(repoRoot, tsconfig), sources: repoRoot, notEs, work: workspace("tslean-form-"), repository, signal: guard.signal }).then((made) => {
+  const formOf = (): Promise<EmittedForm> => (form ??= emittedForm({ tsconfig: resolve(repoRoot, tsconfig), sources: repoRoot, notEs, work: workspace("tslean-form-"), signal: guard.signal }).then((made) => {
     sourcesRan = made.sourcesRan
     if (sourcesRan !== undefined) console.error(`analyze: ${sourcesRanLine(sourcesRan)}`)
     return made

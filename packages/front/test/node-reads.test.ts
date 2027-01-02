@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { withProject } from "../src/project.ts"
-import { compilerProgram } from "../src/tsapi.ts"
+import { compilerProgram } from "../src/tsapi/compiler-program.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { Programs } from "./support/many-programs.ts"
 import { programConfig } from "./support/program-config.ts"

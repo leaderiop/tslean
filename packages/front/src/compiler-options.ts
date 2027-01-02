@@ -16,14 +16,16 @@ export type OptionClass =
   | { readonly class: "refused"; readonly byTypeScript: true }
 
 /**
- * What the option has to do with the JavaScript that the compiler writes, when `node-reads-child.ts` lets it write a project of the user (T-P6-860).
+ * What the option has to do with the JavaScript that the compiler writes of a project of the user. `compiler-runs.ts` takes away what a run is not about (T-P6-860, T-P6-867).
  *
  * - `kept`: with another value the JavaScript of a file can be another text, or the program can hold other files.
- * - `left out`: anything else, and so every option that makes the compiler write another file. That run has none of them, whatever the project says. Some change a name that
- *   stands for a type in the metadata of a decorator (`String` or `Object`), which Node reads either way.
+ * - `names of types`: it can change a name that stands for a type in the metadata of a decorator (`String` or `Object`), and nothing else: another value for a program that runs, and
+ *   the same for a parser.
+ * - `always written`: with it the compiler writes a file also under `noEmit`, and it is not about JavaScript.
+ * - `left out`: anything else, such as the other options that make the compiler write another file.
  * - `no option`: not in a tsconfig, or nothing that can be taken away there.
  */
-type InJavaScript = "kept" | "left out" | "no option"
+export type InJavaScript = "kept" | "names of types" | "always written" | "left out" | "no option"
 
 const OWN_LIBRARY = "the checker reads other declarations of the standard library than TypeScript's, and what it says of a text or a list may not be what JavaScript does"
 
@@ -52,22 +54,24 @@ const TABLE: ReadonlyArray<readonly [names: string, inJavaScript: InJavaScript, 
   ],
   // What the compiler writes, which nobody reads here.
   [
-    `composite declaration declarationDir declarationMap emitDeclarationOnly incremental inlineSourceMap inlineSources mapRoot noEmit
-     noEmitOnError outDir rootDir sourceMap sourceRoot stripInternal tsBuildInfoFile assumeChangesOnlyAffectDirectDependencies`,
+    `declaration declarationDir declarationMap emitDeclarationOnly inlineSourceMap inlineSources mapRoot noEmit
+     noEmitOnError outDir rootDir sourceMap sourceRoot stripInternal assumeChangesOnlyAffectDirectDependencies`,
     "left out",
     OUTPUT,
   ],
+  ["composite incremental tsBuildInfoFile", "always written", OUTPUT],
   ["emitBOM importHelpers newLine noEmitHelpers preserveConstEnums removeComments rewriteRelativeImportExtensions", "kept", OUTPUT],
   ["suppressOutputPathCheck", "no option", OUTPUT],
   // How the compiler runs and prints.
   [
     `diagnostics disableReferencedProjectLoad disableSizeLimit disableSolutionSearching explainFiles
-     extendedDiagnostics generateCpuProfile generateTrace ignoreDeprecations listEmittedFiles listFiles
+     extendedDiagnostics generateCpuProfile ignoreDeprecations listEmittedFiles listFiles
      noErrorTruncation pprofDir plugins preserveWatchOutput pretty quiet singleThreaded checkers
      stableTypeOrdering traceResolution`,
     "left out",
     RUN,
   ],
+  ["generateTrace", "always written", RUN],
   ["all init project version configFilePath", "no option", RUN],
   [
     `help ignoreConfig listFilesOnly locale showConfig watch allowNonTsExtensions build builders clean dry
@@ -79,21 +83,22 @@ const TABLE: ReadonlyArray<readonly [names: string, inJavaScript: InJavaScript, 
   // The checker itself.
   [
     `noImplicitAny noImplicitThis strictBindCallApply strictBuiltinIteratorReturn strictFunctionTypes
-     strictNullChecks strictPropertyInitialization useUnknownInCatchVariables`,
+     strictPropertyInitialization useUnknownInCatchVariables`,
     "left out",
     STRICT,
   ],
+  ["strictNullChecks", "names of types", STRICT],
   // These can put a `"use strict"` into a CommonJS file.
   ["strict alwaysStrict", "kept", STRICT],
   ["allowJs checkJs", "kept", { class: "required", where: "`uncheckedJavaScriptErrors` in project.ts, which reads the files and not the setting (TSL-E007)" }],
   ["noCheck", "left out", { class: "refused", when: true, why: "the checker reports no type error in any file and its types are not evidence" }],
-  ["noLib libReplacement", "left out", { class: "refused", when: true, why: OWN_LIBRARY }],
+  ["noLib libReplacement", "names of types", { class: "refused", when: true, why: OWN_LIBRARY }],
   // A file of the program that nobody is told about, and what it writes.
   ["noResolve", "kept", { class: "refused", when: true, why: MISSING_FILE }],
   ["noUncheckedSideEffectImports", "left out", { class: "refused", when: false, why: MISSING_FILE }],
   ["preserveSymlinks", "kept", { class: "refused", when: true, why: "a file that is reached under two names is two files for the checker and one for Node, so a write through one name is not seen through the other" }],
   ["noUncheckedIndexedAccess exactOptionalPropertyTypes", "left out", { class: "modelled", where: "`flagEvidence` in lower/context.ts" }],
-  ["lib", "left out", { class: "modelled", where: "chooses among the library files of TypeScript; a use of what is left out is a type error (TSL-E001)" }],
+  ["lib", "names of types", { class: "modelled", where: "chooses among the library files of TypeScript; a use of what is left out is a type error (TSL-E001)" }],
   // Which files the program holds: the extracted program is the one that the checker put together.
   [
     `allowArbitraryExtensions customConditions deduplicatePackages maxNodeModuleJsDepth moduleDetection moduleResolution moduleSuffixes paths
@@ -118,8 +123,8 @@ const byName = <T>(valueOf: (row: (typeof TABLE)[number]) => T): ReadonlyMap<str
 
 export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = byName(([, , entry]) => entry)
 
-/** The options that the run has not in which the compiler writes the JavaScript of a project for Node (`InJavaScript`). */
-export const LEFT_OUT_OF_JAVASCRIPT: ReadonlyArray<string> = [...byName(([, inJavaScript]) => inJavaScript)].flatMap(([name, inJavaScript]) => (inJavaScript === "left out" ? [name] : []))
+/** The names of the options of these kinds. */
+export const optionsThatAre = (...kinds: readonly InJavaScript[]): readonly string[] => [...byName(([, inJavaScript]) => inJavaScript)].flatMap(([name, inJavaScript]) => (kinds.includes(inJavaScript) ? [name] : []))
 
 /** Whether these options define class fields (ECMA-262 class fields, `useDefineForClassFields`): the explicit value, else
  * `true` from the target ES2022 on (TypeScript's default); `undefined` when the options set neither (T-P6-09). */

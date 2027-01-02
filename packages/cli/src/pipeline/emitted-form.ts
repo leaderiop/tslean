@@ -6,6 +6,7 @@ import { execFile } from "node:child_process"
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { SourcesRan } from "@ts-lean/drt"
+import type { CompilerRun } from "@ts-lean/front"
 
 export interface EmittedForm {
   /** The file that Node runs for a source file: the emitted one, or the source where there is none. */
@@ -22,8 +23,6 @@ export interface EmittedFormOptions {
   readonly notEs: readonly string[]
   /** An empty folder of the caller's. */
   readonly work: string
-  /** Where the compiler of ts-lean lies, for a project that has none. */
-  readonly repository: string
   readonly signal?: AbortSignal
 }
 
@@ -119,42 +118,33 @@ function layModules(from: string, to: string, sources: string, out: string): voi
 
 /** Compiles the project where it has a file that is no ES module, and says which file Node runs for each source. Never throws: a project whose compiler
  * gives nothing is run from its sources, as before, and the report names the files that then run in another form (T-P6-626). */
-export async function emittedForm({ tsconfig, sources: root, notEs, work, repository, signal }: EmittedFormOptions): Promise<EmittedForm> {
+export async function emittedForm({ tsconfig: ofProject, sources: root, notEs, work, signal }: EmittedFormOptions): Promise<EmittedForm> {
   if (notEs.length === 0) return SOURCE_FORM
   const sources = resolve(root)
   const out = join(resolve(work), "js")
   const none = (why: string): EmittedForm => ({ ...SOURCE_FORM, sourcesRan: { why: `the project was not compiled to CommonJS: ${why}`, files: [...notEs].sort() } })
   try {
-    const config = resolve(tsconfig)
+    const config = resolve(ofProject)
     const folder = dirname(config)
-    const compiler = nearest(folder, "node_modules/.bin/tsc") ?? join(repository, "node_modules/.bin/tsc")
-    const ask = (...args: readonly string[]): Promise<Said> => run(compiler, args, folder, signal)
-    const said = await ask("--version")
+    const { compilerOf, compilerRun } = await import("@ts-lean/front")
+    const own = compilerOf(above(folder), existsSync)
+    const [compiler] = compilerRun({ for: "version" }, own)
+    const ask = (asked: CompilerRun): Promise<Said> => run(...compilerRun(asked, own), folder, signal)
+    const said = await ask({ for: "version" })
     const version = /Version (\d+)\.(\d+)/.exec(said.text)
     if (version === null) return none(`${compiler} says no version: ${firstLine(said)}`)
     const atLeast = (major: number, minor: number): boolean => Number(version[1]) > major || (Number(version[1]) === major && Number(version[2]) >= minor)
     // The files by their names: an `include`, a missing one and `${configDir}` count from the folder of the config that is read, which is ours.
-    const shown = await ask("--showConfig", "-p", config)
+    const shown = await ask({ for: "config", tsconfig: config })
     const roots = rootsOf(shown.text, folder)
     if (roots === undefined) return none(`${compiler} does not say the files of ${config}: ${firstLine(shown)}`)
-    const { importsTs, ...inputs } = roots
+    const { options, ...inputs } = roots
     // The output would import files that it does not have.
-    if (importsTs && !atLeast(5, 7)) return none(`TypeScript ${version[1]}.${version[2]} does not rewrite the \`.ts\` ending of an import (\`allowImportingTsExtensions\`)`)
-    const own = join(resolve(work), "tsconfig.json")
-    writeFileSync(own, JSON.stringify({
-      extends: config,
-      ...inputs,
-      compilerOptions: {
-        noEmit: false, emitDeclarationOnly: false, declaration: false, declarationMap: false, composite: false, incremental: false, noEmitOnError: false,
-        sourceMap: false, inlineSourceMap: false, inlineSources: false, outDir: out, rootDir: sources,
-        // The two would write into the project. With the first three the compiler says an error about the options above, and before TypeScript 7 `outFile` leaves no output.
-        generateTrace: null, generateCpuProfile: null, outFile: null, declarationDir: null, tsBuildInfoFile: null,
-        // The program is type-valid: it was extracted.
-        ...(atLeast(5, 6) ? { noCheck: true } : {}),
-        ...(atLeast(5, 7) ? { rewriteRelativeImportExtensions: true } : {}),
-      },
-    }))
-    const listed = await ask("-p", own, "--listFilesOnly")
+    if (options.allowImportingTsExtensions === true && !atLeast(5, 7)) return none(`TypeScript ${version[1]}.${version[2]} does not rewrite the \`.ts\` ending of an import (\`allowImportingTsExtensions\`)`)
+    const tsconfig = join(resolve(work), "tsconfig.json")
+    writeFileSync(tsconfig, JSON.stringify({ extends: config, ...inputs }))
+    const output = { for: "node", tsconfig, sources, out, set: Object.keys(options), form: { ...(atLeast(5, 6) ? { noCheck: true } : {}), ...(atLeast(5, 7) ? { rewriteRelativeImportExtensions: true } : {}) } } as const
+    const listed = await ask({ ...output, listsFiles: true })
     const program = listed.text.split("\n").filter((line) => /^(?:\/|[A-Za-z]:[\\/]).*\.(?:[cm]?[jt]sx?|json)$/.test(line) && !line.includes("/node_modules/")).map((line) => resolve(line))
     const isInside = (path: string): boolean => path.startsWith(`${sources}/`)
     // The output of such a file would lie beside the output folder: for one, beside the source itself. The compiler writes it all the same.
@@ -162,7 +152,7 @@ export async function emittedForm({ tsconfig, sources: root, notEs, work, reposi
     if (outside !== undefined) return none(`${outside} is outside of ${sources}`)
     const files = program.filter((path) => isInside(path) && isCode(path)).map((path) => path.slice(sources.length + 1))
     if (files.length === 0) return none(`${compiler} does not say the files of the program: ${firstLine(listed)}`)
-    const emitted = await ask("-p", own, "--pretty", "false")
+    const emitted = await ask(output)
     const outputOf = (file: string): string => join(out, emittedName(file))
     // One file without an output would be loaded from its source beside the output of the others, and a file that both load would be there twice.
     const missing = [...notEs.filter(isCode), ...files].find((file) => !existsSync(outputOf(file)))
@@ -181,13 +171,13 @@ const JS_OF_DECLARATION = [".js", ".cjs", ".mjs"]
 const firstLine = (said: Said): string => said.text.split("\n")[0] ?? ""
 /** The files of a config by full paths, from `tsc --showConfig`. TypeScript 7 names each file; an older one leaves out those that a pattern it shows finds.
  * `exclude` has the output folder too, where the config has none. A line with an error of the config can stand before the object. */
-function rootsOf(text: string, folder: string): { readonly files: readonly string[]; readonly include: readonly string[]; readonly exclude: readonly string[]; readonly importsTs: boolean } | undefined {
+function rootsOf(text: string, folder: string): { readonly files: readonly string[]; readonly include: readonly string[]; readonly exclude: readonly string[]; readonly options: Readonly<Record<string, unknown>> } | undefined {
   try {
     const { files = [], include = [], exclude = [], compilerOptions = {} } = JSON.parse(text.slice(text.search(/^\{/m), text.lastIndexOf("}") + 1)) as {
-      readonly files?: readonly string[]; readonly include?: readonly string[]; readonly exclude?: readonly string[]; readonly compilerOptions?: { readonly allowImportingTsExtensions?: boolean }
+      readonly files?: readonly string[]; readonly include?: readonly string[]; readonly exclude?: readonly string[]; readonly compilerOptions?: Readonly<Record<string, unknown>>
     }
     const full = (paths: readonly string[]): readonly string[] => paths.map((path) => resolve(folder, path))
-    return files.length + include.length === 0 ? undefined : { files: full(files), include: full(include), exclude: full(exclude), importsTs: compilerOptions.allowImportingTsExtensions === true }
+    return files.length + include.length === 0 ? undefined : { files: full(files), include: full(include), exclude: full(exclude), options: compilerOptions }
   } catch {
     return undefined
   }

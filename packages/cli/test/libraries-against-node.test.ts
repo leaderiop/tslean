@@ -1,7 +1,7 @@
 // T-P6-314 (EL-COMP-009 §8.8): a foreign project is compared with Node, value by value. Real `tsc`, real Lean, a real library.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import { compareProjectWithNode, exportInner, innerName, troubleOf, verdictsOf } from "../src/pipeline/against-node.ts"
@@ -49,12 +49,12 @@ const withMistake = (module: string, from: string, to: string): OracleBuilder =>
     return buildProgramOracle(tc, program, dir)
   }
 }
-/** A project in `dir` with these files under `src/`; its tsconfig. */
+/** A project in `dir` with these files under `src/`; its tsconfig, which asks the compiler for files that no run here may leave in it (T-P6-867). */
 const projectIn = (dir: string, files: Readonly<Record<string, string>>): string => {
   mkdirSync(join(dir, "src"), { recursive: true })
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, "src", name), text)
   const tsconfig = join(dir, "tsconfig.json")
-  writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
+  writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [], incremental: true, generateTrace: "trace" }, include: ["src"] }))
   return tsconfig
 }
 
@@ -159,7 +159,7 @@ describe("lib", () => {
     const [sources, work] = [fresh(), fresh()]
     const tsconfig = projectIn(sources, { "lib.ts": LIBRARY, "lib.test.ts": TEST, "broken_test.ts": 'import "./nowhere"\n' })
     const of = (name: string, over: Partial<DrtFunction> = {}) => fn({ key: `v:src/lib.ts#${name}`, module: "src/lib.ts", name, exported: name !== "inner", params: [NUM], ...over })
-    return ownCalls({ tsconfig, sources, repository: REPO, work, functions: [of("minutes"), of("inner", { params: [NUM, NUM] }), of("last", { params: [NUM, NUM], rest: true }), of("at", { params: [NUM, NUM] }), of("maybe"), of("never")] })
+    return ownCalls({ tsconfig, sources, work, functions: [of("minutes"), of("inner", { params: [NUM, NUM] }), of("last", { params: [NUM, NUM], rest: true }), of("at", { params: [NUM, NUM] }), of("maybe"), of("never")] })
   }
 
   it("are taken as they were made, by the tests and by another function, each once and in their order", { timeout: 120000 }, async () => {
@@ -179,7 +179,7 @@ describe("lib", () => {
     const [sources, work] = [fresh(), fresh()]
     if (effect) symlinkSync(join(REPO, "node_modules"), join(sources, "node_modules"))
     const tsconfig = projectIn(sources, { "lib.ts": "export const n = (x: unknown): number => (x === 0 ? 0 : 1)\n", "lib.test.ts": test })
-    return { sources, own: ownCalls({ tsconfig, sources, repository: REPO, work, functions: [fn({ key: "v:src/lib.ts#n", module: "src/lib.ts", name: "n", exported: true, params: [NUM] })], ...(limitMs === undefined ? {} : { limitMs }) }) }
+    return { sources, own: ownCalls({ tsconfig, sources, work, functions: [fn({ key: "v:src/lib.ts#n", module: "src/lib.ts", name: "n", exported: true, params: [NUM] })], ...(limitMs === undefined ? {} : { limitMs }) }) }
   }
 
   it("no clock ends the recording: a late call is kept, a test that waits for ever loses nothing, and one that never rests is an error", { timeout: 120000 }, async () => {
@@ -365,7 +365,7 @@ it("x", async () => {
       "lib.test.ts": 'import { it } from "vitest"\nimport { through } from "./lib"\nit("x", () => { through(4) })\n',
     })
     const names = ["inner", "outer", "through"]
-    const { calls } = await ownCalls({ tsconfig, sources, repository: REPO, work, functions: names.map((name) => fn({ key: name, module: "src/lib.ts", name, exported: name !== "inner", params: [NUM] })) })
+    const { calls } = await ownCalls({ tsconfig, sources, work, functions: names.map((name) => fn({ key: name, module: "src/lib.ts", name, exported: name !== "inner", params: [NUM] })) })
     expect(names.map((name) => calls.get(name))).toEqual([[[8]], [[4]], [[4]]])
   })
 
@@ -396,6 +396,8 @@ it("x", () => {
       "lib.test.ts": `import { it } from "vitest"\nimport { seconds } from "./lib"\nit("x", () => { seconds("${text}"); seconds("${text}"); seconds(1 as never) })\n`,
     })
     const r = await compare(tsconfig)
+    // Neither the run that makes the private copy nor the one for the tests wrote into the project.
+    expect(readdirSync(dirname(tsconfig), { withFileTypes: true }).map((entry) => entry.name).sort()).toEqual(["src", "tsconfig.json"])
     expect([r.trouble, r.tests]).toEqual([[], { files: 1, unread: [], standIns: ["vitest"], stopped: 0 }])
     expect(of(r, "seconds")).toMatchObject({ verdict: "equal", cases: 101, returned: 101, own: { cases: 1, returned: 1, left: { "not of the parameters' types": 1 } } })
     const wrong = of(await compare(tsconfig, withMistake("TsLeanProject/Src/Lib.lean", "(TsLean.JsNum.int 9)", "(TsLean.JsNum.int 8)")), "seconds")

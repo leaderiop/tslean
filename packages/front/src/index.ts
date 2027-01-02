@@ -4,6 +4,8 @@ export const VERSION = "0.0.0" as const
 export { extractProgram, assertTypeValid, extractTypeValid, loaderRefusals, ProjectErrors, type DeclarationOutcome, type ExtractResult } from "./extract.ts"
 /** The TypeScript process was ended from outside: the run has no result (T-P6-578). */
 export { CheckerEndedError } from "./tsapi.ts"
+/** Every run of the compiler on a project of the user (T-P6-867). */
+export { AS_COMMONJS, compilerOf, compilerRun, type CompilerRun, type JavaScriptForm } from "./compiler-runs.ts"
 /** Effect Schema input domains (T-P5-07): the parameters declared with a schema's decoded type, read from syntax. */
 export { schemaInputDomains, type SchemaInputDomain, type SchemaRef } from "./adapters/effect.ts"
 /** Statement lowering (T-P0-07): blocks, control flow, declarations. */

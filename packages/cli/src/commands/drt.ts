@@ -366,7 +366,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     const work = mkdtempSync(join(tmpdir(), "tsl-drt-form-"))
     temporary.push(work)
     guard.track(work)
-    form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, repository: defaultRepositoryRoot(), signal: guard.signal })
+    form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, signal: guard.signal })
   }
   // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
   const functions = (await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot), form.fileOf)).map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))

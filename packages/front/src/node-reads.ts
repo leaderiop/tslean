@@ -13,11 +13,7 @@ import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { fileURLToPath } from "node:url"
 
-import { compilerProgram } from "./tsapi.ts"
-
 export interface Question {
-  /** The program of the compiler. */
-  readonly compiler: string
   /** The project, and each one that it references: the compiler writes the files of each with its own options. */
   readonly tsconfigs: ReadonlyArray<string>
   /** `asWritten`: of JavaScript that Node can be given itself, whether it reads that as an ES module. */
@@ -43,7 +39,7 @@ export interface Unread {
 const answers = new Map<string, ReadonlyArray<Unread>>()
 
 /** `from` is all that the JavaScript of the files is made from, besides the question. Undefined: not known, and Node is asked each time. */
-export function unreadByNode(question: Omit<Question, "compiler">, from: string | undefined): ReadonlyArray<Unread> {
+export function unreadByNode(question: Question, from: string | undefined): ReadonlyArray<Unread> {
   if (question.files.length === 0) return []
   if (from === undefined) return ask(question)
   const key = createHash("sha256").update(JSON.stringify([question, from])).digest("hex")
@@ -52,10 +48,10 @@ export function unreadByNode(question: Omit<Question, "compiler">, from: string 
   return answer
 }
 
-function ask(question: Omit<Question, "compiler">): ReadonlyArray<Unread> {
+function ask(question: Question): ReadonlyArray<Unread> {
   const child = fileURLToPath(new URL("./node-reads-child.ts", import.meta.url))
   const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--no-warnings", "--experimental-strip-types", "--experimental-vm-modules", child], {
-    input: JSON.stringify({ ...question, compiler: compilerProgram() } satisfies Question),
+    input: JSON.stringify(question),
     encoding: "utf8",
     maxBuffer: 2 ** 28,
     // Options for the program that runs ts-lean are not for this one: they can load a file first, which can write to the output.

@@ -76,7 +76,6 @@
  *   typeParameterDefault          mono.ts (T-CHK-14): a type parameter's declared default (the AST names it `defaultType`)
  *   bindingKind                   lower/stmt.ts (`let`/`const`), lower/module.ts and lower/module-init.ts (module bindings)
  */
-import { createRequire } from "node:module"
 
 import {
   API,
@@ -1285,15 +1284,6 @@ export function startCheckersWith(start: typeof checkerStart): void {
 const newChecker = (cwd: string): CheckerProcess => {
   const start = (): CheckerProcess => new API({ cwd }) as unknown as CheckerProcess
   return checkerStart === undefined ? start() : checkerStart(cwd, start)
-}
-
-/** The program of the installed compiler, which the API starts for itself. It is the one of the package `typescript` that is imported here. */
-export function compilerProgram(): string {
-  const { platform, arch } = process as unknown as { readonly platform: string; readonly arch: string }
-  const typescript = createRequire(import.meta.url).resolve("typescript/package.json")
-  // The package gives no other file of its own by name.
-  const program = createRequire(typescript).resolve(`@typescript/typescript-${platform}-${arch}/package.json`)
-  return program.replace(/package\.json$/, platform === "win32" ? "lib/tsc.exe" : "lib/tsc")
 }
 
 /** Start the checker process with {@link CHECKER_GOGC}, unless the caller has set `GOGC` (an empty value included). The API has

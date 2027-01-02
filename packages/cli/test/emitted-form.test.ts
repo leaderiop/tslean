@@ -28,7 +28,7 @@ function projectOf(files: Files, options: object = { module: "commonjs", moduleR
   }
   return dir
 }
-const formOf = (sources: string, notEs: readonly string[]): Promise<EmittedForm> => emittedForm({ tsconfig: join(sources, "tsconfig.json"), sources, notEs, work: folder("tsl-form-work-"), repository: REPOSITORY })
+const formOf = (sources: string, notEs: readonly string[]): Promise<EmittedForm> => emittedForm({ tsconfig: join(sources, "tsconfig.json"), sources, notEs, work: folder("tsl-form-work-") })
 /** What the call of `f` in the file gives: its value, or why it could not be asked. */
 async function answer(file: string, exportName = "f"): Promise<unknown> {
   const runner = openTsRunner(file, { timeoutMs: 5000, isolation: "per-call", settleMs: 5 })
@@ -123,7 +123,7 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
   })
 
   it("a project of ES modules is not compiled", async () => {
-    const form = await emittedForm({ tsconfig: "/nowhere/tsconfig.json", sources: "/nowhere", notEs: [], work: "/nowhere/work", repository: "/nowhere" })
+    const form = await emittedForm({ tsconfig: "/nowhere/tsconfig.json", sources: "/nowhere", notEs: [], work: "/nowhere/work" })
     expect([form.sourcesRan, form.fileOf("/nowhere/a.ts")]).toEqual([undefined, "/nowhere/a.ts"])
   })
 

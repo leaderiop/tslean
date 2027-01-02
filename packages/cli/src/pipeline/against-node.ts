@@ -3,7 +3,7 @@
  * that the translator emits for it, on the same generated inputs, and gets one of five verdicts. The generality census runs it over the
  * scored libraries (`scripts/tsl-census-against-node.mjs`) and prints the counts beside the end-to-end number.
  *
- * Node runs a private copy of the project, emitted as CommonJS by the repository's `tsc`: a foreign project imports without extensions and
+ * Node runs a private copy of the project, emitted as CommonJS by the compiler of ts-lean: a foreign project imports without extensions and
  * has enums, which Node's own type stripping does not take. The copy also exports what a module keeps to itself, under names that no
  * source can hold ({@link innerName}), so that a function is compared whether or not its module exports it.
  */
@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { lastChanges, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport, DrtZone } from "@ts-lean/drt"
+import { AS_COMMONJS, compilerRun } from "@ts-lean/front"
 import type { FormOutcome, TsirType, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { corpusFunctions } from "./drt-corpus.ts"
 import { extractTypeValid } from "./extract.ts"
@@ -64,7 +65,7 @@ export interface ProjectAgainstNode {
 export interface AgainstNodeOptions {
   /** The project's tsconfig. */
   readonly tsconfig: string
-  /** This repository: its `tsc`, and the `TsLean` library that the oracle is built on. */
+  /** This repository: the `TsLean` library that the oracle is built on. */
   readonly repository: string
   /** An empty folder of the caller's, for the JavaScript and the Lean workspace. */
   readonly work: string
@@ -84,11 +85,10 @@ export const innerName = (module: string, local: string): string => `tsl:inner:$
 
 const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u
 
-/** The project as CommonJS under `out`. The gate config has type-checked: an error of this run is one of the emission. */
+/** The project as CommonJS under `out`. The gate config has type-checked, and no type is checked here: an error of this run is one of the emission. */
 async function emitJavaScript(options: AgainstNodeOptions, sources: string, out: string): Promise<void> {
-  const flags = ["--noEmit", "false", "--outDir", out, "--rootDir", sources, "--module", "commonjs", "--moduleResolution", "bundler", "--rewriteRelativeImportExtensions", "true", "--target", "es2024", "--pretty", "false"]
   await new Promise<void>((done, fail) => {
-    execFile(join(options.repository, "node_modules/.bin/tsc"), ["-p", options.tsconfig, ...flags], { cwd: options.repository, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(...compilerRun({ for: "node", tsconfig: options.tsconfig, sources, out, form: AS_COMMONJS }), { cwd: options.repository, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error === null) done()
       else fail(new Error(`the JavaScript of ${options.tsconfig} was not emitted: ${`${stdout}${stderr}`.trim().split("\n")[0] ?? error.message}`))
     })
@@ -196,7 +196,7 @@ export async function compareProjectWithNode(options: AgainstNodeOptions): Promi
   const corpus = corpusFunctions(program.modules, js, { effects: "run", declared: declaredValues })
   const own = join(options.work, "own")
   mkdirSync(own)
-  const { calls, inexact, lost, files, unread, standIns, stopped } = await ownCalls({ tsconfig: resolve(options.tsconfig), sources, repository: options.repository, work: own, functions: corpus.functions })
+  const { calls, inexact, lost, files, unread, standIns, stopped } = await ownCalls({ tsconfig: resolve(options.tsconfig), sources, work: own, functions: corpus.functions })
   const functions = exportInner(corpus.functions)
   const oracle = await (options.buildOracle ?? processProgramOracleAsync)({ modules: program.modules, repository: options.repository }, join(options.work, "lean"))
   if ("unavailable" in oracle) throw new Error(oracle.unavailable)
