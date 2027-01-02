@@ -52,6 +52,7 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/front/src/adapters/effect-copies.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -137,3 +138,6 @@ This fails in one file. The front end accepts all four, the translator refuses `
 - **Count:** 864 programs, 52,665 declarations: nothing is newly refused in qadi, in the five outside projects or in `fixtures/`; 10 declarations in test fixtures are, and each of those files fails in Node.
 - **Limits:** `wiring` of `schema-wiring-origin/endless.ts` stays "typeOnly" though the file never loads, which realm assumption 5 covers; T-P6-863 writes that down. `jsx: preserve` is not covered.
 - **Mutants:** every one that changes an answer is killed after about 17 new rows; the equal ones, with their reasons, are with the reviewer.
+
+### 2027-01-02T03:29Z · obj-landing-1 · note, the call from T-P6-859
+- `touches` + `packages/front/src/adapters/effect-copies.ts`: T-P6-859 calls `filesFor` there, whose result this task changes, so the two calls read `.files` of it. The reviewer has read it (fca107b0f). The gate of the landing was red in `plan-state` by it.
