@@ -93,3 +93,14 @@ An assumption that reads as checked must be checked for the code that runs.
 - Probes, on the new code: 11 by hand and three again after the last rows. One lives, the skip of the imports inside Effect's own files: a matter of speed.
 - The cost on qadi core, in two pairs, before the last simplification: 23.9 and 23.3 processor seconds before the repair, 24.0 and 24.2 with it.
 - Next: the review reads the difference.
+
+### 2027-01-02T00:51Z · obj-O9 · the second finding of the review is repaired
+- The finding, by a92d7a85af4dcdf1b: declarations can have Effect from a name that every file sees (`declare global`), and no import tells who uses it, so the code of such a package was not followed.
+- Did: where a package that leads to `effect` declares such a name, the code of every import is followed. Such a name comes from `declare global`, a file that is no module, `declare module "…"` or `export as namespace`. The reason for the skip of Effect's own files is a comment at its line.
+- Rows, seven placements, each run in Node: the global by a reference, by `types` of the options and from a file of the program; a file that is no module; `export as namespace`; a member that another package adds to an interface; a global of such an interface.
+- The study: the row of t30 stands in NAMED with `a:installed-effect.1`. Its run with Node 22.22.0 has no red line: 2 PROVEN, 1 of them false in Node and named.
+- Tree: 8c65345389e4255d217e6a1f2cf18e0a4d607a8b; head 23c4c399d6d4ed80b60bee5cc3c940622428c191; base dcd5c0bd06f4b3b52012d12d6359bf0d264f56e8
+- Runs at this head: the generators, no file changed; 10 near test files, 270 rows green; the quick checks, all green.
+- Probes, 8 by hand on the new lines: 7 were noticed at once, the last one after the seventh placement was added.
+- The cost: in five packages of qadi (core, audit, http, react, predicate-sql) no such name is declared, so nothing more is read; the walk takes 0.15 to 0.43 processor seconds there, before and after.
+- Next: the review reads the last three commits.
