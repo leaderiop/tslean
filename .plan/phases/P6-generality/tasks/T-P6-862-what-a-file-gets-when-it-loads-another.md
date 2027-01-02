@@ -22,6 +22,7 @@ touches:
   - "packages/front/src/lower/effect-loads.json"
   - "packages/front/test/support/effect-loads.ts"
   - "packages/front/src/lower/load-order.ts"
+  - "packages/front/src/node-file.ts"
   - "packages/front/src/lower/loads-the-project.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/module.ts"
