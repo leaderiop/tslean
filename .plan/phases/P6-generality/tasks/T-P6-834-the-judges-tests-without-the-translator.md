@@ -21,6 +21,10 @@ touches:
   - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/library-takes-no-part.test.ts"
+  - "packages/cli/test/support/compiled-files.ts"
+  - "packages/cli/test/lean-compiled-files.test.ts"
+  - "packages/cli/test/lean-compiled-cli.test.ts"
+  - "vitest.config.ts"
   - "scripts/check-report-claims.mjs"
 kpis: []
 adrs: []
@@ -43,6 +47,12 @@ They never call the translator, and import all of it, 145 files. So each change 
 ## Plan
 
 Imports only. `servicesOf`, one line about a type of TSIR, goes to packages/tsir. `readTsirGoldens` and the part of `corpusTarget` that names places and builds go into modules of their own. The two tests give the steps that extract and translate themselves, as they do now.
+
+## The same once more, for the tests of a compiled file
+
+`lean-compiled-refused` and three of the four rows of `lean-compiled-files` never translate: they give the two steps themselves. Their common helper took `corpusTarget` for the rest, and so the whole translator. It takes `corpusPlace` now. The fourth row runs `ts-lean verify`, so it needs the translator, and it goes to a file of its own. In the 24 hours before 2027-01-02T02:05 the two files ran 65 times, 19,525 s together.
+
+`libraries-against-node` stays as it is: 124 of its 145 s are rows that translate a project.
 
 ## Acceptance
 
