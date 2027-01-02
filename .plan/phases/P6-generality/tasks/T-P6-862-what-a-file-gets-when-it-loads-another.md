@@ -3,7 +3,7 @@ id: T-P6-862
 title: "What a file gets when it loads another: the value that an ES module gives to require, and a require that never loads"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2027-01-01T20:25Z
 size: L
@@ -79,3 +79,18 @@ Measured in Node 22.22.0 and 26.13.0, with the front end of T-P6-847:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T08:47Z · obj-O5 · to review, head d1bb56ba8
+- **Did:** a file that loads an ES module by `require` is refused at the import (TSL-E242) where Node gives it another value (an export "module.exports", an `__esModule` of its own, `export *` of CommonJS code) or never loads it (a top-level `await`, a cycle back to the file). New: `packages/front/src/lower/required-modules.ts`, `scripts/await-against-engine.mjs`. Branch tsl/T-P6-862-R162 = d1bb56ba8, on T-P6-876 (ba3b54d8d).
+- **The rule stands in the code and the spec:** `packages/front/test/what-a-load-gives.test.ts` runs every one of its programs in Node, the refused and the accepted ones.
+- **Checked against the engine,** on 9901b9e4e: 5,229 and 33,591 installed files, a CommonJS qadi, and 7,887 declarations of real projects, no difference. No second run on the present head: what came later changes only how a text with an `=>` without a body or a stray `#` is read, and there the older code threw or never ended.
+- **Random texts:** 342,862 texts cut at a word, no exception and none without an end. That probe found both faults above.
+- **Study, Node 22.22.0:** t39, t40 and t42 are refused; their rows moved from OPEN to REFUSED in this branch.
+- **The table of T-P6-876** has three more things per file here: whether it is an ES module, whether a load stands in a function, and where it waits. It is 343 KB, before 205 KB.
+- **Mutants:** 96 at first, 78 killed. Of the 18 survivors, 4 conditions changed nothing and are gone, 12 have a row now, and 2 are equal:
+  - `waiting commonjs`: each import of a CommonJS file is a `require`, which that walk skips, and such a file cannot wait itself.
+  - `computed name in a function`: the same nodes are visited twice and give the same answer.
+  - Of 16 more on the later commits 14 were killed; the other 2 were conditions that are gone now. 4 on the last ones, all killed.
+  - The ones that the reviewer named are killed: `a file is a folder`, `RUNNING: vm`, `repl`, `node:repl`, `below: of the whole text`, `nextWord: two steps`.
+- **Found by the first of these:** `require("p")` also takes a file `node_modules/p`, `p.js`, `p.json` or `p.node` where no folder `p` stands. `packages/front/src/node-file.ts` looked at folders only, on main too. Repaired here, with rows that Node confirms.
+- **Checks on d1bb56ba8:** documents, static-steps, guards, source-readers, source-rows, test-lists, outcomes, drt-pr and check-test-types exit 0. plan-state is green above ba3b54d8d; against main it is red until T-P6-876 is there. node-file 40, cycle-outside 97, what-a-load-gives 150, src-memo-order 2 passed. Derived files made anew, nothing moved. lower-panic files: 4 files, 707 tests passed in 827 s.
