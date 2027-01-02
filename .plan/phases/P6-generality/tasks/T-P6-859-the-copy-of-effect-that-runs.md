@@ -113,3 +113,10 @@ An assumption that reads as checked must be checked for the code that runs.
 - Not run by the author, for the gate of landing place 1 runs them for T-P6-859 and T-P6-860 together: `outcomes`, the two rows of the panic sweep, the whole suites of `front` and `cli`. A run of `outcomes` and one of 14 files of `cli` were begun here and stopped without a result.
 - A limit: nobody has measured a project that declares a name of Effect for all files. There the code of every import is read, and what that costs is not known.
 - Take back: a revert of the commits of this branch; no form of a file changes.
+
+### 2027-01-02T02:06Z · obj-O9 · two reds of the panic tests, repaired
+- Place 1 found them on the joined head: the new question to the checker (`symbolsAt` in effect-copies.ts) was not in the list of the sweep, and it stands outside `certain` without a listed reason.
+- Did: the question is in SWEEP, and in BARE with its reason: without an answer the code of every import is read, so no copy is lost. A new row of effect-release.test.ts lets that question fail for all imports while a second copy is loaded, and the copy is still named. No source changed.
+- Head afd3106e8 on `tsl/T-P6-859-red`, on top of 6cf02c863 (`tsl/R152-859`). Yes of a92d7a85af4dcdf1b.
+- Runs: `outcomes` and the quick checks green on it; lower-panic, lower-panic-fixtures and effect-release whole, 572 rows green, begun one commit before, which changes only a title in stryker.config.skip.json.
+- Next: the gate of place 1 in its next round; `done` by the reviewer.
