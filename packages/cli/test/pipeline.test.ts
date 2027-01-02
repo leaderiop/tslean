@@ -1272,9 +1272,13 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
   it("the door loads the front end when it extracts, not when it is imported (T-P6-370)", () => {
     // Every command and every test of a report reaches the door through the pipeline: a load at the top would tie them all to
     // the front end. `writeProgram` (front/src/write.ts) is the one part of it a command imports, and it loads no compiler.
+    // `compiler-runs.ts` says how the compiler is started, and loads its API as little (T-P6-867).
     const value = (text: string): readonly string[] => [...withoutComments(text).matchAll(/^import\s+(?!type\b)[^;"']*?["']([^"']+)["']/gm)].map((m) => m[1]!)
     const loads = walk(SRC).flatMap((f) => value(readFileSync(f, "utf8")).filter((from) => from.startsWith("@ts-lean/front")).map((from) => `${rel(f)}: ${from}`))
-    expect(loads).toEqual(["commands/extract.ts: @ts-lean/front/write.ts"])
+    expect(loads).toEqual([
+      "commands/extract.ts: @ts-lean/front/write.ts",
+      ...["against-node", "emitted-form", "own-calls"].map((name) => `pipeline/${name}.ts: @ts-lean/front/compiler-runs.ts`),
+    ])
   })
 
   it("every command that extracts imports extractTypeValid from pipeline/extract.ts", () => {

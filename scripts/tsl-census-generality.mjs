@@ -127,7 +127,8 @@ function typeInputOf(repoRoot, project) {
   const config = JSON.parse(fs.readFileSync(path.join(repoRoot, project), "utf8"))
   // The D-13 gate configs are self-contained: an `extends` would make the raw options lie.
   if (config.extends !== undefined) throw new Error(`tsl-census --corpus generality: ${project} uses extends; the type-input line reads the gate config's own compilerOptions`)
-  const tsc = spawnSync(...compilerRun({ for: "errors", tsconfig: project }), { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+  const { program, args } = compilerRun({ for: "errors", tsconfig: project })
+  const tsc = spawnSync(program, args, { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
   requireEnded(tsc, `${project}, tsc`)
   return { compilerOptions: config.compilerOptions ?? {}, tscErrors: tscErrorCount(`${tsc.stdout ?? ""}${tsc.stderr ?? ""}`, tsc.status, project) }
 }

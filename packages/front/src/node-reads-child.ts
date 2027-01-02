@@ -42,7 +42,8 @@ function errorOf(written: string, isEsModule: boolean): { readonly message: stri
 
 /** Lets the compiler write the files of `tsconfig` below `out`. It gives what the compiler said. */
 function write(tsconfig: string, out: string, keepsJsx: boolean): string {
-  const { error, stdout } = spawnSync(...compilerRun({ for: "parser", tsconfig, out, keepsJsx }), { encoding: "utf8", maxBuffer: 2 ** 28 })
+  const { program, args } = compilerRun({ for: "parser", tsconfig, out, keepsJsx })
+  const { error, stdout } = spawnSync(program, args, { encoding: "utf8", maxBuffer: 2 ** 28 })
   if (error !== undefined) throw error
   return stdout
 }

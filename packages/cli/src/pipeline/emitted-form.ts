@@ -6,7 +6,7 @@ import { execFile } from "node:child_process"
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { SourcesRan } from "@ts-lean/drt"
-import type { CompilerRun } from "@ts-lean/front"
+import { compilerOf, compilerRun, writtenTo, type CompilerRun } from "@ts-lean/front/compiler-runs.ts"
 
 export interface EmittedForm {
   /** The file that Node runs for a source file: the emitted one, or the source where there is none. */
@@ -125,12 +125,11 @@ export async function emittedForm({ tsconfig: ofProject, sources: root, notEs, w
   try {
     const config = resolve(ofProject)
     const folder = dirname(config)
-    const { compilerOf, compilerRun, writtenTo } = await import("@ts-lean/front")
     const copy = join(resolve(work), "js")
     const out = writtenTo(copy, sources)
     const own = compilerOf(above(folder), existsSync)
-    const [compiler] = compilerRun({ for: "version" }, own)
-    const ask = (asked: CompilerRun): Promise<Said> => run(...compilerRun(asked, own), folder, signal)
+    const { program: compiler } = compilerRun({ for: "version" }, own)
+    const ask = (asked: CompilerRun): Promise<Said> => run(compiler, compilerRun(asked, own).args, folder, signal)
     const said = await ask({ for: "version" })
     const version = /Version (\d+)\.(\d+)/.exec(said.text)
     if (version === null) return none(`${compiler} says no version: ${firstLine(said)}`)

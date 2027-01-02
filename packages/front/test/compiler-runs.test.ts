@@ -26,7 +26,7 @@ function project(name: string, options: object, texts: Readonly<Record<string, s
   return { folder: join(files.root, name), tsconfig: join(files.root, name, "tsconfig.json") }
 }
 const said = (run: CompilerRun): { readonly code: number | null; readonly stdout: string } => {
-  const [program, args] = compilerRun(run)
+  const { program, args } = compilerRun(run)
   return runCommand(program, [...args])
 }
 
@@ -37,19 +37,19 @@ const EVERY = Object.assign({}, ...Object.values(ALWAYS), OTHERS) as object
 
 describe("the options that write also where nothing is to be written", () => {
   it("are those that the table names", () => {
-    expect([...optionsThatAre("always written")].sort()).toEqual(Object.keys(ALWAYS).sort())
+    expect([...optionsThatAre(["always written"])].sort()).toEqual(Object.keys(ALWAYS).sort())
   })
   it.each(Object.entries(ALWAYS))("%s does", (name, options) => {
     const { folder, tsconfig } = project(`always-${name}`, options)
     const before = below(folder)
-    const [program] = compilerRun({ for: "version" })
+    const { program } = compilerRun({ for: "version" })
     runCommand(program, ["-p", tsconfig, "--noEmit"])
     expect(below(folder)).not.toEqual(before)
   })
   it("no other one does", () => {
     const { folder, tsconfig } = project("others", OTHERS)
     const before = below(folder)
-    const [program] = compilerRun({ for: "version" })
+    const { program } = compilerRun({ for: "version" })
     expect(runCommand(program, ["-p", tsconfig, "--noEmit"]).code).toBe(0)
     expect(below(folder)).toEqual(before)
   })
@@ -102,7 +102,7 @@ describe("what a run gives", () => {
       expect(said(run).code).toBe(0)
         return readFileSync(writtenTo(run.out, join(folder, "a.js")), "utf8")
     }
-    const [program] = compilerRun({ for: "version" })
+    const { program } = compilerRun({ for: "version" })
     runCommand(program, ["-p", tsconfig, "--outDir", join(files.root, "metadata-own")])
     const own = readFileSync(join(files.root, "metadata-own/a.js"), "utf8")
     expect(own).toContain("design:paramtypes")

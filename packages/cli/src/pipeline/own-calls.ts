@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { deserialize } from "node:v8"
 import type { DrtFunction } from "@ts-lean/drt"
-import { AS_COMMONJS, compilerRun, writtenTo } from "@ts-lean/front"
+import { AS_COMMONJS, compilerRun, writtenTo } from "@ts-lean/front/compiler-runs.ts"
 
 /** The most different argument lists that are kept of one function. */
 export const MOST = 200
@@ -298,7 +298,8 @@ export async function ownCalls({ tsconfig, sources, work, functions, limitMs = L
   const config = join(work, "tsconfig.json")
   writeFileSync(config, JSON.stringify({ extends: tsconfig, compilerOptions: { types: [] }, files: tests.map((file) => join(sources, file)), include: [], exclude: [] }))
   // Unchecked: the packages that the tests import are not there. A file that was not written shows below as one that cannot be read.
-  const emitted = await exec(...compilerRun({ for: "node", tsconfig: config, out: copy, form: AS_COMMONJS }), { cwd: work })
+  const { program, args } = compilerRun({ for: "node", tsconfig: config, out: copy, form: AS_COMMONJS })
+  const emitted = await exec(program, args, { cwd: work })
   const inCopy = (path: string): string => path.replace(/\.ts$/, ".js")
   if (tests.every((file) => textOf(join(root, inCopy(file))) === undefined)) throw new Error(`the tests of ${tsconfig} were not emitted: ${emitted.text.split("\n")[0] ?? ""}`)
   // A file outside of the folder of the sources lies beside that folder in the copy.

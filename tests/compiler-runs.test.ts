@@ -61,5 +61,5 @@ it.each([
 })
 
 it("the functions of ts-lean for it, a message that names the command and a comment are none", () => {
-  expect(naming([["a.ts", 'spawnSync(...compilerRun({ for: "errors", tsconfig }))\n'], ["b.ts", "const hint = `Build the referenced projects first: tsc -b ${project}`\n"], ["c.ts", '/** As `npx tsc` says. */\n// spawnSync("tsc")\n']])).toEqual([])
+  expect(naming([["a.ts", 'spawnSync(compilerRun({ for: "errors", tsconfig }).program)\n'], ["b.ts", "const hint = `Build the referenced projects first: tsc -b ${project}`\n"], ["c.ts", '/** As `npx tsc` says. */\n// spawnSync("tsc")\n']])).toEqual([])
 })

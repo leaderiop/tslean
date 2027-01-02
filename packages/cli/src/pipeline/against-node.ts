@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { lastChanges, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport, DrtZone } from "@ts-lean/drt"
-import { AS_COMMONJS, compilerRun, writtenTo } from "@ts-lean/front"
+import { AS_COMMONJS, compilerRun, writtenTo } from "@ts-lean/front/compiler-runs.ts"
 import type { FormOutcome, TsirType, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { corpusFunctions } from "./drt-corpus.ts"
 import { extractTypeValid } from "./extract.ts"
@@ -88,7 +88,8 @@ const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u
 /** The project as CommonJS under `out`. The gate config has type-checked, and no type is checked here: an error of this run is one of the emission. */
 async function emitJavaScript(options: AgainstNodeOptions, out: string): Promise<void> {
   await new Promise<void>((done, fail) => {
-    execFile(...compilerRun({ for: "node", tsconfig: options.tsconfig, out, form: AS_COMMONJS }), { cwd: options.repository, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+    const { program, args } = compilerRun({ for: "node", tsconfig: options.tsconfig, out, form: AS_COMMONJS })
+    execFile(program, args, { cwd: options.repository, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error === null) done()
       else fail(new Error(`the JavaScript of ${options.tsconfig} was not emitted: ${`${stdout}${stderr}`.trim().split("\n")[0] ?? error.message}`))
     })

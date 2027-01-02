@@ -39,7 +39,7 @@ export type CompilerRun =
 
 const taken = (kinds: readonly InJavaScript[], set?: Iterable<string>): Readonly<Record<string, null>> => {
   const known = set === undefined ? undefined : new Set(set)
-  return Object.fromEntries(optionsThatAre(...kinds).filter((name) => known?.has(name) !== false).map((name) => [name, null]))
+  return Object.fromEntries(optionsThatAre(kinds).filter((name) => known?.has(name) !== false).map((name) => [name, null]))
 }
 /** Where the JavaScript goes: each file to its whole path below `out`, so none lands beside its source, also of a program with files outside of its own folder. */
 const below = (tsconfig: string, out: string): Readonly<Record<string, string>> => ({ rootDir: parse(resolve(tsconfig)).root, outDir: out })
@@ -72,7 +72,7 @@ function argumentsOf(run: CompilerRun): readonly string[] {
 }
 
 /** The command of a run, and its arguments. `compiler`: another one than ours ({@link compilerOf}). */
-export const compilerRun = (run: CompilerRun, compiler: string = compilerProgram()): readonly [program: string, args: readonly string[]] => [compiler, argumentsOf(run)]
+export const compilerRun = (run: CompilerRun, compiler: string = compilerProgram()): { readonly program: string; readonly args: readonly string[] } => ({ program: compiler, args: argumentsOf(run) })
 
 /** The compiler that a project has in one of these folders, the nearest first; `undefined`: none, and ours is taken. */
 export const compilerOf = (folders: readonly string[], isThere: (path: string) => boolean): string | undefined => folders.map((folder) => join(folder, "node_modules/.bin/tsc")).find(isThere)

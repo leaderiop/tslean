@@ -101,13 +101,21 @@ function faults(list: List, reaching: ReadonlySet<string>, present: (file: strin
 }
 
 const FRONT = "packages/front/src/"
+/** What says how the compiler is started (T-P6-867) reads no program: a file that loads it, and what it loads itself, is read on like one of another package. */
+const COMMANDS = `${FRONT}compiler-runs.ts`
+const LOADS_NO_FRONT_END: readonly string[] = [COMMANDS, `${FRONT}compiler-options.ts`, `${FRONT}tsapi/compiler-program.ts`]
 
 /** The first file of the front end reachable from `file` through relative imports and the package name, or undefined. */
 function reachesFront(file: string, read: (file: string) => string | undefined, seen = new Set<string>()): string | undefined {
-  if (file.startsWith(FRONT)) return file
+  if (file.startsWith(FRONT) && !LOADS_NO_FRONT_END.includes(file)) return file
   if (seen.has(file)) return undefined
   seen.add(file)
   for (const [, specifier] of (read(file) ?? "").matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`]([^"'`\n]+)["'`]/g)) {
+    if (specifier === "@ts-lean/front/compiler-runs.ts") {
+      const hit = reachesFront(COMMANDS, read, seen)
+      if (hit !== undefined) return hit
+      continue
+    }
     if (specifier!.startsWith("@ts-lean/front") || specifier!.includes(FRONT)) return specifier
     if (!specifier!.startsWith(".")) continue
     const base = path.posix.join(path.posix.dirname(file), specifier!)
@@ -182,7 +190,7 @@ describe("the tests of the translator leave the front end", () => {
       "t/cycle.ts": `import "./none.ts"`,
     }
     const of = (name: string) => reachesFront(`t/${name}.ts`, (file) => files[file]) !== undefined
-    expect(Object.fromEntries(["direct", "dynamic", "named", "helper", "deep", "none"].map((name) => [name, of(name)]))).toEqual({ direct: true, dynamic: true, named: true, helper: true, deep: true, none: false })
+    expect(Object.fromEntries(["direct", "dynamic", "named", "helper", "deep", "none"].map((name) => [name, of(name)]))).toEqual({ direct: true, dynamic: true, runs: false, named: true, helper: true, deep: true, none: false })
   })
 })
 
@@ -233,9 +241,12 @@ describe("the tests of the CLI and the DRT leave the front end (T-P6-370)", () =
       "packages/cli/test/support/project.ts": `export { door } from "../../src/pipeline/extract.ts"`,
       "packages/cli/test/door-through-helper.ts": `import { door } from "./support/project.ts"`,
       "packages/cli/test/direct.ts": `import { x } from "../../front/src/extract.ts"`,
+      "packages/front/src/compiler-runs.ts": `import { optionsThatAre } from "./compiler-options.ts"`,
+      "packages/cli/src/runs.ts": `import { compilerRun } from "@ts-lean/front/compiler-runs.ts"`,
+      "packages/cli/test/runs.ts": `import { runs } from "../src/runs.ts"`,
       "packages/cli/test/dynamic.ts": `const { x } = await import("../../front/src/extract.ts")`,
     }
     const of = (name: string): boolean => loadsFront(`packages/cli/test/${name}.ts`, (file) => files[file])
-    expect(Object.fromEntries(["report", "eager", "door", "door-through-helper", "direct", "dynamic"].map((name) => [name, of(name)]))).toEqual({ report: false, eager: true, door: true, "door-through-helper": true, direct: true, dynamic: true })
+    expect(Object.fromEntries(["report", "eager", "door", "door-through-helper", "direct", "dynamic", "runs"].map((name) => [name, of(name)]))).toEqual({ report: false, eager: true, door: true, "door-through-helper": true, direct: true, dynamic: true, runs: false })
   })
 })

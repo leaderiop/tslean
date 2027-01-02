@@ -124,7 +124,7 @@ const byName = <T>(valueOf: (row: (typeof TABLE)[number]) => T): ReadonlyMap<str
 export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = byName(([, , entry]) => entry)
 
 /** The names of the options of these kinds. */
-export const optionsThatAre = (...kinds: readonly InJavaScript[]): readonly string[] => [...byName(([, inJavaScript]) => inJavaScript)].flatMap(([name, inJavaScript]) => (kinds.includes(inJavaScript) ? [name] : []))
+export const optionsThatAre = (kinds: readonly InJavaScript[]): readonly string[] => [...byName(([, inJavaScript]) => inJavaScript)].flatMap(([name, inJavaScript]) => (kinds.includes(inJavaScript) ? [name] : []))
 
 /** Whether these options define class fields (ECMA-262 class fields, `useDefineForClassFields`): the explicit value, else
  * `true` from the target ES2022 on (TypeScript's default); `undefined` when the options set neither (T-P6-09). */
