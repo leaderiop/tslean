@@ -3,7 +3,7 @@ id: T-P6-855
 title: "The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T19:27Z
 size: M
@@ -65,15 +65,31 @@ The second run had the counter of the waits in it:
 
 ## Acceptance
 
-- [ ] Inside one run each record of today is compared with the new one: the eleven files of the study, then the whole front, translate and cli suites once. Any difference stops this task
-- [ ] The code says why a file that vanishes between the look and the call cannot make a record lie
-- [ ] A row: a file that a program outside the run puts into its folder is noticed, or the code says why it cannot be an input
-- [ ] A row: each kind of call that the recorder cannot follow leaves the run without a record
-- [ ] Rows: a name is moved, exchanged, replaced, or its folder is, or the open or the current folder is, while another thread opens it; each rule is taken out once, and its rows are red
-- [ ] A row: an open that waits, for a pipe or a lease, does not hold up a thread that moves a file
+- [x] Inside one run each record of today is compared with the new one: the eleven files of the study, then the whole front, translate and cli suites once. Any difference stops this task
+- [x] The code says why a file that vanishes between the look and the call cannot make a record lie
+- [x] A row: a file that a program outside the run puts into its folder is noticed, or the code says why it cannot be an input
+- [x] A row: each kind of call that the recorder cannot follow leaves the run without a record
+- [x] Rows: a name is moved, exchanged, replaced, or its folder is, or the open or the current folder is, while another thread opens it; each rule is taken out once, and its rows are red
+- [x] A row: an open that waits, for a pipe or a lease, does not hold up a thread that moves a file
 - [x] What the waiting costs, measured on two files that remove much
-- [ ] As many test files of the three suites get a key as with today's recorder, or each difference is explained
+- [x] As many test files of the three suites get a key as with today's recorder, or each difference is explained
 - [ ] The count of a day, clock and processor apart, with the price of the one full run beside it
 
 
 ## Handoff log
+
+### 2027-01-02T03:42Z · a091-successor-2 (obj-O3) · in-progress → review (code 0e89880d8, branch `tsl/O3-join`, on main e058fc58c)
+- **Three commits, each with a revert of its own:** b425e9652 (this task), d2fca35b9 (T-P6-864), 0e89880d8 (this task, second part).
+- **Second part, new since the plan.** Since T-P6-816 the wall starts through `nsenter`, which joins the users and the processes of another program. The recorder took each `setns` for another view of the files, so 36 test files had no key and ran in every check. Now a call is no reason when it names kinds, and only these two. One that names the mounts, or names no kind, stays one. Nine rows.
+- **Acceptance:**
+  - The records, compared inside one run: the eleven files of the study, the same; the 1,016 test files of front, translate and cli, 1,016 the same and none different; the 36 files with the second part, 36 the same. A log that misses a file was not seen.
+  - Keys over the same 1,016 files: 984 with today's recorder, 987 with the new one, none lost. The three more are another-program, changed-built-in-table and syntax-against-node, which were red alone in today's run and so have no record of it. That count is of the first two commits. With the second part all of the 36 files have a key.
+  - A file that is only read behind the wall: it is in the list, and a change of it changes the key. Tried with one test that is not in the repository.
+  - Each rule was taken out once. Without the waiting 41 to 64 files were missing in four rows; without "nothing is sure while something changes" 302 to 322 in three; without the two stops of an open that begins at an open folder 230 and 264 of 1,000. In the second part four rows are red with the old recorder, two when mounts are let through, and two when a call that says no kind is.
+  - Mounts, and another root, have no row of such a race.
+- **Green on 0e89880d8:** the nine quick checks; test-record, test-reuse-modules and declared-inputs, 354 passed, 1 skipped.
+- **Review** by a4acaf9379d5cf3d7: yes, with two conditions, the 36 files and the count of keys. Both are met.
+- **It saves processor time, and clock where a file runs alone.** By calculation: 15,000 to 35,000 s of processor time a day for the first part. For the second, 322 runs of the 36 files took 60,997 s since 1 January 17:00; 65 of them, 14,007 s in 9.5 hours, would have been answered from a record. The count of a day after the landing says what it is.
+- **What it costs once:** the recorder is in the key of every record, so the first round runs nearly everything again.
+- **Open:** the last box, the count of a day.
+- Not run: whole suites with the gate, `pnpm check`.
