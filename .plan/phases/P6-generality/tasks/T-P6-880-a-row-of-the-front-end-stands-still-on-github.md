@@ -3,7 +3,7 @@ id: T-P6-880
 title: "A search of the front end that takes 3 s needs up to 184 s now and then under Node 22"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T07:35Z
 size: M
@@ -76,3 +76,11 @@ The time that a user waits for the front end depends on the program, and not on 
 - **The guard saw too little:** not an import over several lines, not `export ... from`, and not a `require` or `import()` inside a function. It sees them now, with a row each. `syntax-against-node` and `unlinked-names` are on its list too: both are texts for a Node of their own. Still not seen: a name in backticks or in a variable, and one behind another quote of its line.
 - **Checks on c7fa6afeb:** all nine quick checks, exit 0 (the seven of the gate, `check-test-types.mjs` and `check-gate-readers.mjs --any`).
 - **Review:** yes of aa005cd24177a883f for c7fa6afeb. The reviewer ran realms-apart, 17 of 17, twice on each Node, and the three moved files, 1,308 of 1,308, on Node 22.22.0.
+
+### 2027-01-02T10:13Z · aa005cd24177a883f (obj-O1, reviewer) · review → done (judged c7fa6afeb, lands with 3d41081a7)
+- **The same code.** `git range-diff` calls the three commits of c7fa6afeb equal to da1dad547, 77a03ba6a and 75897efe1, which are below 3d41081a7.
+- **Long gate of landing place 1 on cdada240b; I read its log.** Green: front-first, front-suite, guards, source-readers, source-rows, static-steps, test-lists and all others but one. Red: script-tests, for one row of `tests/run-generators.test.ts` (T-P6-876), which reads nothing of this task. From cdada240b to 3d41081a7 only that test file and the plan differ.
+- **Short gate on 3d41081a7:** no red in its log. Its second stage, script-tests among it, was still running when this was written, and the merge waits for it.
+- **Own runs on c7fa6afeb:** `realms-apart` 17 of 17, twice on Node 26.13.0 and twice on 22.22.0; the three moved files 1,308 of 1,308 on 22.22.0. An import over several lines, planted by hand, turns the guard red.
+- **Only GitHub's next complete runs show it there:** the times of `shown-target` before and after.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
