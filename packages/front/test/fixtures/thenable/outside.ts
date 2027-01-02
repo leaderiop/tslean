@@ -77,6 +77,8 @@ export async function assumedShownAs(f: (o: Rec) => void): Promise<Rec> { const 
 export async function assumedShownInside(f: (o: { readonly of: Rec }) => void): Promise<Rec> { const r = { id: 1 }; f({ of: r }); return r }
 export async function assumedShownBack(f: (g: () => Rec) => void): Promise<Rec> { const r = { id: 1 }; f(() => r); return r }
 export async function assumedShownList(xs: readonly number[], f: (x: number, i: number, all: readonly number[]) => number): Promise<readonly number[]> { const r = [...xs]; const n = r.map(f); return n.length > 99 ? n : r }
+// The type of the callback does not say so, and Node gives it the list all the same.
+export async function assumedShownUnsaid(n: number, f: (x: number) => number): Promise<readonly number[]> { const r = [n]; const c = r.map(f); return c.length > 3 ? [c.length] : r }
 export async function assumedGeneric<T>(o: T): Promise<T> { return o }
 export async function useGeneric(o: Rec): Promise<number> { const r = await assumedGeneric(o); return r.id }
 export async function assumedSecond(n: number, o: Rec): Promise<Rec> { if (n === 0) return { id: 0 }; if (n === 1) return o; return { id: n } }
@@ -107,6 +109,7 @@ export async function knownWalked(n: number): Promise<readonly number[]> { const
 export async function knownMergedFrom(n: number): Promise<Rec> { const r = { id: n }; const c = { ...r, ...(n > 1 ? { id: 2 } : {}) }; return c.id > 9 ? { id: c.id } : r }
 export async function knownInField(o: Rec): Promise<{ readonly of: Rec }> { return { of: o } }
 export async function knownInList(o: Rec): Promise<readonly Rec[]> { return [o] }
+export async function widerReduced(n: number): Promise<readonly number[]> { const r = [n]; const c = r.reduce((sum, x, i) => sum + x + i, 0); return c > 99 ? [c] : r }
 export async function widerOwnCopy(n: number): Promise<Rec> { const r = { id: n }; return { ...r } }
 export async function knownCopiedFields(o: Rec): Promise<Rec> { return { id: o.id } }
 export async function knownMapped(xs: readonly Rec[]): Promise<readonly number[]> { const ids = xs.map((x) => x.id); return ids }

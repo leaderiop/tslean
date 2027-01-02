@@ -1892,7 +1892,8 @@ function is the only such place in an accepted program: an `await` of anything b
 *What the program makes is refused* (`TSL-E407`, `packages/front/src/hidden-then.ts`) in a program where an async function can give back an
 object that is not in sight. In sight is only what this list names: a primitive; a list, a function, an object, `new` of a class of the program and a container that a
 built-in makes, each made by the function itself with no `then` that can be called; and a local that holds one of them, is not written to, and is handed to nobody. A spread, the result of another function
-or of an `await`, and a value read out of something are not. An async function that is not in the accepted program counts too, whatever it
+or of an `await`, and a value read out of something are not. Nor is `new` of a class with a method or
+an accessor `then`, its own, an inherited one or a refused one: the fields of the object do not show it. An async function that is not in the accepted program counts too, whatever it
 gives back: one that is refused, one inside another function, a method. The refusal names the async function and its `return`. An object
 with a member `then`, a class with a method or an accessor of that name, and a dictionary made by `Object.fromEntries` that has the key `then`, or may have it
 since a key is not known there, are refused where they are made. So is each declaration with a value whose type shows such an object. Whether the

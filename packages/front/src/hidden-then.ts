@@ -63,17 +63,17 @@ function bodiesOf(program: TsirProgram): readonly { readonly id: string; readonl
 const asyncFunctions = (program: TsirProgram): readonly TsirFunction[] => program.modules.flatMap((module) => module.functions.filter((fn) => fn.effects.async))
 
 /** Words for an async function that can give back an object which is not all in sight, and for its `return`; `undefined`: there is none. */
-function giverOf(program: TsirProgram, decls: DeclTable, others: (accepted: readonly SourceSpan[]) => readonly { readonly name: string; readonly span: SourceSpan }[]): string | undefined {
+function giverOf(program: TsirProgram, decls: DeclTable, owners: ReadonlySet<string>, others: (accepted: readonly SourceSpan[]) => readonly { readonly name: string; readonly span: SourceSpan }[]): string | undefined {
   const fns = asyncFunctions(program)
-  const [open] = openReturns(program, decls)
+  const [open] = openReturns(program, decls, owners)
   if (open !== undefined) return `\`${nameOf(open.fn.id)}\` (${open.fn.span.file}, line ${open.fn.span.line}) by its \`return\` in line ${open.value.span.line}`
   const [other] = others(fns.map((fn) => fn.span))
   return other === undefined ? undefined : `${other.name} (${other.span.file}, line ${other.span.line}), of which nobody knows what it gives back since it is not in the accepted program`
 }
 
 /** Each value that an async function of `program` gives back and that can be an object which is not all in sight. */
-function openReturns(program: TsirProgram, decls: DeclTable): readonly { readonly fn: TsirFunction; readonly value: TsirExpr }[] {
-  const own = ownObjects(program, decls)
+function openReturns(program: TsirProgram, decls: DeclTable, owners: ReadonlySet<string>): readonly { readonly fn: TsirFunction; readonly value: TsirExpr }[] {
+  const own = ownObjects(program, decls, owners)
   return asyncFunctions(program).flatMap((fn) => returned(fn).flatMap((value) => (own(fn, value) ? [] : [{ fn, value }])))
 }
 
@@ -83,11 +83,12 @@ function openReturns(program: TsirProgram, decls: DeclTable): readonly { readonl
  * `others`: the async functions of the source that stand at none of the places it is given. */
 export function thenRefusals(
   program: TsirProgram,
-  methods: readonly { readonly decl: string; readonly span?: SourceSpan }[],
+  methods: readonly Member[],
   others: (accepted: readonly SourceSpan[]) => readonly { readonly name: string; readonly span: SourceSpan }[],
 ): readonly LateRefusal[] {
   const decls = declsOf(program)
-  const giver = giverOf(program, decls, others)
+  const owners = ownersOf(methods)
+  const giver = giverOf(program, decls, owners, others)
   if (giver === undefined) return []
   const why = `Node calls it when an async function gives the object back, such as ${giver}, and takes what it hands on for the result: give the member another name`
   const found: LateRefusal[] = []
@@ -100,7 +101,7 @@ export function thenRefusals(
     })
   }
   for (const { decl, span } of methods) refuse(decl, span, `the class \`${nameOf(ownerOf(decl))}\` has a method or an accessor \`then\`, and an accessor is refused whatever it gives`)
-  const classes = new Set(methods.map(({ decl }) => ownerOf(decl).replace(/^v:/, "t:")))
+  const classes = new Set([...owners].map((owner) => owner.replace(/^v:/, "t:")))
   const shows = (type: TsirType): boolean => showsThen(type, decls, classes)
   if (!typesOf(program).some(({ id }) => shows({ k: "ref", decl: id }))) return found
   const holds = new Map<TsirType, boolean>()
@@ -117,8 +118,12 @@ export function thenRefusals(
   return found
 }
 
+/** A method or an accessor of a class, by its id. */
+interface Member { readonly decl: string; readonly span?: SourceSpan }
+
 /** The class of a method or an accessor `then`. */
 const ownerOf = (method: string): string => method.slice(0, -".then".length)
+const ownersOf = (methods: readonly Member[]): ReadonlySet<string> => new Set(methods.map(({ decl }) => ownerOf(decl)))
 
 const makesDictionary = (call: Extract<TsirExpr, { readonly k: "libCall" }>): boolean => formOfValue(call.form)?.makesPlainObject === true
 
@@ -158,9 +163,9 @@ function returned(fn: TsirFunction): readonly TsirExpr[] {
   return out
 }
 
-/** The assumptions of `program` about a hidden `then`, by module path. */
-export function thenAssumptions(program: TsirProgram): ReadonlyMap<string, readonly Assumption[]> {
-  return entriesOf(program, THEN_PREFIX, openReturns(program, declsOf(program)).map(({ fn, value }) => ({ decl: fn.id as string, span: value.span, note: NOTE })))
+/** The assumptions of `program` about a hidden `then`, by module path. `methods` as for `thenRefusals`. */
+export function thenAssumptions(program: TsirProgram, methods: readonly Member[]): ReadonlyMap<string, readonly Assumption[]> {
+  return entriesOf(program, THEN_PREFIX, openReturns(program, declsOf(program), ownersOf(methods)).map(({ fn, value }) => ({ decl: fn.id as string, span: value.span, note: NOTE })))
 }
 
 const NOTE =
@@ -172,10 +177,11 @@ const OBJECTS: ReadonlySet<TsirExpr["k"]> = new Set(["object", "spreadUpdate", "
 const isNoFunction = (value: TsirExpr, decls: DeclTable): boolean => identitySources(value, { acrossRetyping: true }).every((leaf) => OBJECTS.has(leaf.k) || isNeverCalled(leaf.type, decls))
 
 /** Whether `value`, in the function, can be no object but one that the function itself makes, writes nothing to and gives to nobody, with members that are
- * all written there. The list is closed: a primitive, a list, a function, an object with its fields, `new` of a class of the program, a container that a
+ * all written there. The list is closed: a primitive, a list, a function, an object with its fields, `new` of a class of the program that is not
+ * among `owners` (those with a method or an accessor `then`, which no field of the object shows), a container that a
  * built-in makes, and a local that holds one of them. What no case names is from outside: a spread, what another function or an `await` gave, what is read
  * out of something else. */
-function ownObjects(program: TsirProgram, decls: DeclTable): (fn: TsirFunction, value: TsirExpr) => boolean {
+function ownObjects(program: TsirProgram, decls: DeclTable, owners: ReadonlySet<string>): (fn: TsirFunction, value: TsirExpr) => boolean {
   const functions = new Map(program.modules.flatMap((module) => module.functions.map((fn) => [fn.id as string, fn] as const)))
   const given = givenLocals(functions)
   const definitions = new Map<string, ReturnType<typeof localDefinitions>["defs"]>()
@@ -202,7 +208,7 @@ function ownObjects(program: TsirProgram, decls: DeclTable): (fn: TsirFunction, 
           met.add(key)
         } else if (leaf.k === "call") {
           const callee = functions.get(String(leaf.callee))
-          if (callee === undefined || !callee.id.endsWith(".constructor")) return false
+          if (callee === undefined || !callee.id.endsWith(".constructor") || owners.has(callee.id.slice(0, -".constructor".length))) return false
           if (!met.has(callee.id)) pushAll(open, returned(callee).map((of): [TsirFunction, TsirExpr] => [callee, of]))
           met.add(callee.id)
         } else if (leaf.k !== "libCall" || leaf.type.k === "lib" || !isFreshStorage(leaf) || (makesDictionary(leaf) && thenKey(leaf, decls, isNeverCalled) !== undefined)) return false
@@ -246,7 +252,7 @@ function givenIn(fn: TsirFunction): ReadonlySet<string> {
     expr: (expr) => {
       const reads = readBy(expr)
       const same = new Set(identitySources(expr, { acrossRetyping: true }).filter((leaf) => leaf !== expr))
-      for (const part of exprParts(expr)) if (!isBlock(part) && !reads.has(part) && !(expr.k !== "lambda" && passesOn(part, same))) give(part)
+      for (const part of exprParts(expr)) if (!isBlock(part) && !reads.has(part) && !passesOn(part, same)) give(part)
     },
   })
   const open = [...given]

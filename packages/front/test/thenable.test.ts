@@ -1,5 +1,6 @@
 import type { ExternalId, LocalId, Place, SourceSpan, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
 import { Effect, Option } from "effect"
+import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it } from "vitest"
 import * as elsewhere from "./fixtures/thenable/elsewhere.ts"
 import * as inside from "./fixtures/thenable/inside.ts"
@@ -8,6 +9,8 @@ import { otherAsyncFunctions } from "../src/adapters/async.ts"
 import { extractProgram } from "../src/extract.ts"
 import { thenRefusals } from "../src/hidden-then.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { WrittenFiles } from "./support/written-files.ts"
 
 /** T-P6-844 (EL-COMP-007 §10): Node calls the member `then` of what an async function gives back, and takes what it hands on. TypeScript lets a caller's object
  * have one that no type shows: nothing here is cast, and this file is type-checked. */
@@ -99,6 +102,7 @@ const ASSUMED: Readonly<Record<string, () => Promise<unknown>>> = {
   assumedShownInside: () => outside.assumedShownInside(({ of }) => void hiding(of)),
   assumedShownBack: () => outside.assumedShownBack((given) => void hiding(given())),
   assumedShownList: () => outside.assumedShownList([1], (x, _i, all) => (hiding(all), x)),
+  assumedShownUnsaid: () => outside.assumedShownUnsaid(1, (x: number, _i?: number, all?: readonly number[]) => (hiding(all ?? []), x)),
   // Whoever imports the constant gets it. The last row: it stays changed.
   assumedConstant: () => { hiding(outside.shared); return outside.assumedConstant() },
 }
@@ -123,6 +127,7 @@ describe("an async function that can give back an object from outside has an ent
       expect([name, codes("outside.ts", name), entries(name).length]).toEqual([name, [], 1])
       expect(await comesTo(outside[name](4))).toEqual([{ id: 4 }])
     }
+    expect([codes("outside.ts", "widerReduced"), entries("widerReduced").length, await comesTo(outside.widerReduced(4))]).toEqual([[], 1, [[4]]])
     expect([codes("outside.ts", "widerEffect"), entries("widerEffect").length, (await comesTo(outside.widerEffect(4))).map(Effect.isEffect)]).toEqual([[], 1, [true]])
     expect([codes("outside.ts", "widerNoop"), entries("widerNoop").length, await comesTo(outside.widerNoop(4))]).toEqual([[], 1, [undefined]])
   })
@@ -219,6 +224,41 @@ describe("an object with a `then` that the program makes is refused where there 
   it("without an async function nothing is refused", async () => {
     const { outcomes: alone } = await extractCached(`${DIR}/no-async/tsconfig.json`, ROOT)
     expect(alone.flatMap((o) => (o.decl.startsWith("v:") ? [[o.decl.replace(/^.*#/, ""), o.codes]] : []))).toEqual([["build", []], ["Step.then", []], ["Step.constructor", []], ["run", []]])
+  })
+})
+
+/** Each function beside no other async function of its file: what another one gives back must not be the only reason for a refusal. */
+describe("the same with one async function in the program", () => {
+  const files = new WrittenFiles("tsl-thenable-")
+  const isAsync = (line: string): boolean => line.startsWith("export async function ")
+  /** What becomes of the async function `name` in a program with the other lines of its file. */
+  const alone = async (file: string, name: string) => {
+    const lines = readFileSync(`${ROOT}/${DIR}/${file}`, "utf8").split("\n")
+    const kept = lines.filter((line) => !isAsync(line) || line.startsWith(`export async function ${name}(`) || (name === "byConstant" && line.startsWith("export async function give(")))
+    expect(kept.filter(isAsync)).toHaveLength(name === "byConstant" ? 2 : 1)
+    files.write("input.ts", kept.join("\n"))
+    files.write("tsconfig.json", programConfig({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, target: "esnext", module: "nodenext", types: [] }, files: ["input.ts"] }))
+    const { program: small, outcomes: all } = await extractProgram(`${files.root}/tsconfig.json`, { repoRoot: files.root })
+    return { codes: Object.fromEntries(all.map((o) => [o.decl.replace(/^.*#/, ""), o.codes])), entries: small.modules.flatMap((m) => m.assumptions).filter(({ id }) => id.startsWith("a:then.")).map(({ id }) => id) }
+  }
+
+  it.each(Object.keys(INSIDE))("%s is refused", async (name) => {
+    expect((await alone("inside.ts", name)).codes[name]).toContain("TSL-E407")
+  })
+  it("so are the classes of each `new` with a `then`, and their constructors", async () => {
+    for (const [name, of] of [["byMethod", "WithMethod"], ["byGetter", "WithGetter"], ["byRefusedMethod", "WithRefused"]] as const) {
+      const { codes: of1 } = await alone("inside.ts", name)
+      expect([name, of1[`${of}.constructor`], of1[`${of}.then`]?.includes("TSL-E407")]).toEqual([name, ["TSL-E407"], true])
+    }
+  })
+  it("a `then` that can never be called leaves the others accepted, and one of a caller has the entry", async () => {
+    const number = await alone("inside.ts", "thenNumber")
+    expect([number.codes["thenNumber"], number.codes["WithMethod.constructor"], number.codes["wide"], number.entries]).toEqual([[], [], [], []])
+    const record = await alone("inside.ts", "thenRecordOrNone")
+    expect([record.codes["thenRecordOrNone"], record.codes["WithMethod.constructor"], record.entries]).toEqual([[], ["TSL-E407"], ["a:then.thenRecordOrNone.1"]])
+  })
+  it("the other ways are refused", async () => {
+    for (const [name, [code]] of Object.entries(ELSEWHERE)) expect([name, (await alone("elsewhere.ts", name)).codes[name]]).toEqual([name, expect.arrayContaining([code])])
   })
 })
 

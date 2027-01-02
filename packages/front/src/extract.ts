@@ -224,7 +224,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       // A list with further own keys that the program makes and could ask for its keys (T-P6-839).
       refuseAfterLowering(program, outcomes, ownKeyRefusals(program))
       // A member `then` that the program makes, and Node calls when an async function gives the object back (T-P6-844).
-      refuseAfterLowering(program, outcomes, thenRefusals(program, outcomes.filter(({ decl }) => decl.endsWith(".then")), (accepted) => otherAsyncFunctions(projectCode(project.sourceFiles), accepted, options.repoRoot)))
+      const thenMethods = outcomes.filter(({ decl }) => decl.endsWith(".then"))
+      refuseAfterLowering(program, outcomes, thenRefusals(program, thenMethods, (accepted) => otherAsyncFunctions(projectCode(project.sourceFiles), accepted, options.repoRoot)))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const files = new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file]))
@@ -348,7 +349,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       // And every one whose own keys are asked (T-P6-839).
       const ownKeys = ownKeyAssumptions(program)
       // And every one that an async function can give back (T-P6-844).
-      const hiddenThen = thenAssumptions(program)
+      const hiddenThen = thenAssumptions(program, thenMethods)
       // Every use of a constructor that a package of the project was given, and of what a write changes whose target the source does not show (T-P6-490).
       const { unshown } = builtIns
       const stateful = unshown.receiving.length === 0 && unshown.loading.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, placesOf(unshown))
