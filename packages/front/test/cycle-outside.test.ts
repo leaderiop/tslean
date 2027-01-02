@@ -253,6 +253,20 @@ describe("an import cycle through code that is not of the program (T-P6-847)", (
     expect(JSON.parse(outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script], { processorMs: 30_000 }))).toEqual([[], [["./w", 10]], [["./w", 10]]])
   })
 
+  it("the comments of a file with a `#` that begins no name are read to its end", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-stray-sign-"))
+    try {
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", strict: true, types: [] }, files: ["a.ts"] }))
+      writeFileSync(join(dir, "a.ts"), "// @ts-ignore\nexport const f = (n: number): number => n + 1\n# \n// @ts-expect-error\n")
+      const script = `import { withProject } from ${JSON.stringify(new URL("../src/project.ts", import.meta.url).href)}
+import { commentsOf } from ${JSON.stringify(new URL("../src/comments.ts", import.meta.url).href)}
+withProject({ repoRoot: ${JSON.stringify(dir)}, tsconfig: "tsconfig.json" }, ({ sourceFiles }) => console.log(JSON.stringify([...commentsOf(sourceFiles.find(({ fileName }) => fileName.endsWith("/a.ts"))).lines])))`
+      expect(JSON.parse(outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script], { processorMs: 60_000 }))).toEqual([0, 63])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   // Space and comments are passed over in one step, and a comment that does not end is no comment to it.
   it.each([
     ["/* require('a') */ require('b') // require('c')\n/** import('d')\n */ import('e')", ["b", "e"]],

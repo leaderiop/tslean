@@ -1,15 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { scanSpecAnnotations } from "../src/specs.ts"
 import { InfiniteLiteralTypeError, SyntaxKind, certain } from "../src/tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
-import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-326. Two refusals of programs that have nothing wrong: a comment that carries the tag of another tool was read as a
  * specification (`//@ts-ignore`, `TSL-E260`/`TSL-E261`), and the TypeScript 7.0.2 checker panics on the type of an empty array
@@ -24,21 +19,6 @@ async function outcomesOf(file: string): Promise<Record<string, string>> {
   const prefix = `v:${DIR}/${file}#`
   return Object.fromEntries(outcomes.filter((o) => o.decl.startsWith(prefix)).map((o) => [o.decl.slice(prefix.length), [o.status, ...o.codes].join(" ")]))
 }
-
-// The scanner of TypeScript stays at such a sign for ever, so this is asked in a process with a limit.
-it("the comments of a file with a `#` that begins no name are read to its end", () => {
-  const dir = mkdtempSync(join(tmpdir(), "tsl-stray-sign-"))
-  try {
-    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", strict: true, types: [] }, files: ["a.ts"] }))
-    writeFileSync(join(dir, "a.ts"), "// @ts-ignore\nexport const f = (n: number): number => n + 1\n# \n// @ts-expect-error\n")
-    const script = `import { withProject } from ${JSON.stringify(new URL("../src/project.ts", import.meta.url).href)}
-import { commentsOf } from ${JSON.stringify(new URL("../src/comments.ts", import.meta.url).href)}
-withProject({ repoRoot: ${JSON.stringify(dir)}, tsconfig: "tsconfig.json" }, ({ sourceFiles }) => console.log(JSON.stringify([...commentsOf(sourceFiles.find(({ fileName }) => fileName.endsWith("/a.ts"))).lines])))`
-    expect(JSON.parse(outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script], { processorMs: 60_000 }))).toEqual([0, 63])
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
 
 describe("only the documented tags are read as a specification", () => {
   const read = (line: string): string => {
