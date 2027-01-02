@@ -11,8 +11,8 @@
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 6 |
-| `done` | 1179 |
+| `review` | 5 |
+| `done` | 1180 |
 | `dropped` | 37 |
 | **total** | **1399** |
 
@@ -1340,7 +1340,7 @@ Sizes: S = 666, M = 561, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-868](phases/P6-generality/tasks/T-P6-868-the-schema-of-an-input-is-loaded-in-a-thread-of-its-own.md) | The module of a schema that inputs are drawn from runs in a thread of its own, with a clean start | process | M | ★ | T-P6-867 |  | `done` | obj-O1 |
 | [T-P6-869](phases/P6-generality/tasks/T-P6-869-a-command-of-a-test-is-stopped-by-its-processor-time.md) | A test stops a command by its processor time or by its standing still, not by the clock of a busy machine | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-870](phases/P6-generality/tasks/T-P6-870-one-compiler-and-one-node-for-the-programs-of-a-test-file.md) | The small programs of a test file are compiled by one compiler and run by one Node | process | S |  | T-P6-860, T-P6-869 |  | `done` | obj-O1 |
-| [T-P6-871](phases/P6-generality/tasks/T-P6-871-the-node-that-reads-the-files-stays.md) | The Node that is asked whether it reads the files of a project stays for the next project of the process | process | M |  | T-P6-870 |  | `review` | obj-O1 |
+| [T-P6-871](phases/P6-generality/tasks/T-P6-871-the-node-that-reads-the-files-stays.md) | The Node that is asked whether it reads the files of a project stays for the next project of the process | process | M |  | T-P6-870 |  | `done` | obj-O1 |
 | [T-P6-872](phases/P6-generality/tasks/T-P6-872-clean-up-not-by-the-clock.md) | The clean-up after a test file is not red because the disk is busy | process | S |  | T-P6-869 |  | `review` | obj-O6 |
 | [T-P6-873](phases/P6-generality/tasks/T-P6-873-a-theorem-is-about-values-that-node-has.md) | A theorem that is proven with a value Node cannot have says so: a dictionary with a key twice, a number that no Number is, a text outside its union | lean | L | ★ | T-P6-840 |  | `claimed` | obj-O7 |
 | [T-P6-874](phases/P6-generality/tasks/T-P6-874-a-union-of-texts-holds-its-members-only.md) | The Lean type of a union of texts or numbers, and of a literal type, holds its members and nothing else | lean | L | ★ | T-P6-873 |  | `claimed` | obj-O1-gate0 |
