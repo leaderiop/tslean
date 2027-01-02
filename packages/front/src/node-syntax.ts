@@ -822,18 +822,20 @@ export function unreadSyntax(file: SourceFile, options: object, isEsModule: bool
   })
 }
 
-/** Only the nodes around the text are read, in the order of the source. */
+/** Only the nodes around the text are read, in the order of the source. Each goes on at the first place that is its own: from the first of the file, n
+ * statements would pass over n places each. */
 function firstOf(file: SourceFile, text: RegExp, is: (node: Node) => boolean): Node | undefined {
   const places = [...file.text.matchAll(new RegExp(text, "g"))].map(({ index }) => index)
-  const queue: Node[] = places.length === 0 ? [] : [file]
-  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+  const queue: Array<readonly [Node, number]> = places.length === 0 ? [] : [[file, 0]]
+  for (let item = queue.pop(); item !== undefined; item = queue.pop()) {
+    const [node, from] = item
     if (isErased(node)) continue
     if (is(node)) return node
-    const inside: Node[] = []
-    let next = 0
+    const inside: Array<readonly [Node, number]> = []
+    let next = from
     node.forEachChild((child) => {
       while (next < places.length && places[next]! < child.pos) next++
-      if (next < places.length && places[next]! < child.end) inside.push(child)
+      if (next < places.length && places[next]! < child.end) inside.push([child, next])
     })
     pushAll(queue, inside.reverse())
   }

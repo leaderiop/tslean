@@ -255,6 +255,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/silenced-type-errors.test.ts",
   "packages/front/test/written-name.test.ts",
   "packages/front/test/files-of-the-program.test.ts",
+  "packages/front/test/work-count.test.ts",
   "packages/translate/test/closure-at-its-place.test.ts",
   "packages/translate/test/absence-routes.test.ts",
   "packages/translate/test/alias-groups.test.ts",
