@@ -3,7 +3,7 @@ id: T-P6-876
 title: "What the files of a compared Effect release load is kept with ts-lean, and not read in each process"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2027-01-02T05:20Z
 size: S
@@ -65,3 +65,11 @@ T-P6-847 reads the code of the packages behind an import. For Effect that is 203
 - **After a conflict in `effect-loads.json`,** take one of the two whole files first and then run the command: the reader loads the table when it starts, and the command uses the reader.
 - **Checks on ba3b54d8d:** documents, static-steps, guards, source-readers, source-rows, test-lists and check-test-types, exit 0; the 27 front files that reach the reader, 2,181 rows, green. `plan-state` is red in the gate command as long as T-P6-847 is not on main, for `touches-diff` counts its files too; place 1 ran it above aa61f6354 and reports it green.
 - **T-P6-862 comes on top** and makes the table anew with three more things for each file.
+
+### 2027-01-02T10:13Z · obj-O1-rev-430 (reviewer) · review → done (3d41081a7)
+- **Read:** all six commits. By range-diff the five up to ba3b54d8d, which had my landing yes, are equal in 3d41081a7. The sixth, 62e16dab5, came from the gate: the first row of `tests/run-generators.test.ts` did not expect `gen-effect-loads` in front. The order is the one that this task set in `MAKERS`, and the row is as strict as before; 11 of 11 in my own run. Neither the handoff nor my review had run that file.
+- **Long gate of landing place 1 on cdada240b, by its report:** 10:22 to 11:09, all green but `tests/run-generators.test.ts:93`, which 62e16dab5 repairs. `lower-panic` ran, 174 of 174, and `lower-panic-fixtures`, 372 of 372; `effect-loads` 4 of 4, `what-a-load-gives` 150 of 150. Ran too: generality-census, generality-proofs, outcomes, recorded-tsir, report-claims, features and lean-scenarios. Of the front end 413 of 429 files ran, of translate 377 of 470, of cli 123 of 136, of drt 9 of 53; the others were reused.
+- **Short gate on 3d41081a7, by its report:** 12 checks green and none red when this was written; script-tests, which has the repaired row, and gate-readers were still to come. The merge waits for it. `plan-state` is green against main with both tasks in it.
+- **Own checks:** 955 installed files were asked, all 493 of Effect among them. The 493 came from the table, and each answer equals what the reader says of the text. An old answer cannot survive: the digest is of the same text that is asked about, and path, name and version count nowhere.
+- **Cost, by the author's numbers:** the first extraction of `panic-match` takes 0.63 s of processor time against 0.54 and 0.57 s, within the 0.1 s of the criterion. Who uses another release of Effect pays the whole reading, about 1.15 s.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
