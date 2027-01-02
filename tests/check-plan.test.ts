@@ -1671,6 +1671,21 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
   })
 })
 
+it("each row that PROTOCOL names with `-t` is there: with a row of another name vitest runs fewer, or none, and is green", () => {
+  const protocol = readFileSync(path.join(repoRoot, ".plan", "PROTOCOL.md"), "utf8")
+  const named = [...protocol.matchAll(/vitest run ((?:\S+\.test\.ts )+)-t "([^"]+)"/g)].map(([, files, names]) => [files!.trim().split(" "), names!] as const)
+  expect(named).toContainEqual([["packages/front/test/lower-panic-fixtures.test.ts", "packages/front/test/lower-panic.test.ts"], "the sweep's list|every contained read"])
+  // Beside each such command the number of rows that have to run.
+  const said = [...protocol.matchAll(/vitest run (?:\S+\.test\.ts )+-t "[^"]+"`[^`]*`(\d+) passed`/g)].map(([, count]) => Number(count))
+  expect(said).toHaveLength(named.length)
+  for (const [at, [files, names]] of named.entries()) {
+    const titles = files.map((file) => [...readFileSync(path.join(repoRoot, file), "utf8").matchAll(/^\s*it\b.*?\("([^"]+)"/gm)].map((match) => match[1]!))
+    for (const name of names.split("|")) expect(titles.flat().some((title) => new RegExp(name).test(title)), name).toBe(true)
+    for (const [i, of] of titles.entries()) expect(of.some((title) => new RegExp(names).test(title)), files[i]).toBe(true)
+    expect(titles.flat().filter((title) => new RegExp(names).test(title)), names).toHaveLength(said[at]!)
+  }
+})
+
 describe("D-19 (T-TRK-42): PROTOCOL §8.1 shared hubs and the exported list", () => {
   const protocol = readFileSync(path.join(repoRoot, ".plan", "PROTOCOL.md"), "utf8")
   const section81 = protocol.slice(protocol.indexOf("### 8.1"), protocol.indexOf("## 9. "))
