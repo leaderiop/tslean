@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/handed-on.ts"
   - "packages/front/src/lower/shown-exports.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/tsapi.ts"
   - "fixtures/provenance/packages_front_test_fixtures_effect-releases_4.0.0-rc.117.json_4.1.2.json_4.2.3.json.md"
   - "packages/front/src/imported-files.ts"
   - "fixtures/provenance/packages_front_test_fixtures_effect-releases.md"
