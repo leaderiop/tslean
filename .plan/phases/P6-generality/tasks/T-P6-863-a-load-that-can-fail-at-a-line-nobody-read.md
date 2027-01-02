@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-862]
 human_gate: null
 touches:
+  - "packages/front/test/fixtures/schema-wiring-origin/endless.ts"
   - "packages/front/src/adapters/effect-ends.ts"
   - "packages/front/src/adapters/effect-release.ts"
   - "tests/t-p5-08-adapter-boundary.test.ts"
