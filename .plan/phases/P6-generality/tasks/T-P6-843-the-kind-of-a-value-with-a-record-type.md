@@ -3,7 +3,7 @@ id: T-P6-843
 title: "A value with a record type can be a list, a function or a boxed primitive: `Array.isArray(o)` and `typeof o` are proven false of Node, and nothing in the report says so"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2027-01-01T16:54Z
 size: M
@@ -127,12 +127,12 @@ What has happened to the value since does not matter for its kind: nothing makes
 4. Count how many of the 956 recorded theorems and of the accepted declarations of qadi get the new entry.
 
 ## Acceptance criteria
-- [ ] The two theorems above carry the entry, each in a row that runs Node → exit 0
-- [ ] The table is complete and stands in a test
-- [ ] Each flow of step 2 stands in a test
-- [ ] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
-- [ ] Both counts stand in the handoff
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] The two theorems above carry the entry, each in a row that runs Node → exit 0
+- [x] The table is complete and stands in a test
+- [x] Each flow of step 2 stands in a test
+- [x] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
+- [x] Both counts stand in the handoff
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -143,3 +143,14 @@ What has happened to the value since does not matter for its kind: nothing makes
 
 ### 2027-01-01T16:54Z · obj-O1 · claim
 - EL-COMP-007 is held by T-P6-839 (obj-O7). Agreed with its author by message: that task has `no-prototype.ts`, `own-keys.ts` and the entry `a:prototype.*`; this one has `ownership/exact.ts`, `ownership/realm.ts` and the entry `a:realm.6.*`. `touches` gets EL-COMP-007 when that task has landed.
+
+### 2027-01-02T00:46Z · obj-O1 · claimed → review
+- **State:** the code is 71fb2fe20 on T-P6-474 and T-P6-852, as 5af0e7747 at landing place 2, whose gate is green by the word of the reviewer.
+- **Done:** a question about the kind of a value (`typeof`, `Array.isArray`, `instanceof`, what narrowing makes of them) has the entry `a:realm.6.<name>.<n>` at the theorem where one source of the value is not on the closed list of `ownership/made-by-program.ts`. A flow of another kind of value into a record inside the program stays refused. drt calls each such function with a list, a function and a boxed primitive as well.
+- **Count, theorems:** of the 956 recorded theorems, all PROVEN, 40 have a longer list of assumptions: 27 of SimplifyPolicy, 13 of FieldPathProject.
+- **Count, qadi:** in core, http, react and audit 0 accepted declarations get the entry and 0 are refused now. The same holds for the five outside projects.
+- **Mutants by hand:** 112 of front and 39 of drt, 5 survived; then 60 on the closed list, 5 survived; then 5 on the last lines, 0 survived. Each survivor got a row, was needless code that is gone, or is equal (one: no modelled static call is named `flat` or `concat`).
+- **Mutation report of drt:** 717 mutants: 674 killed, 36 survived and registered as equivalent, 5 outside only, 2 unreachable. Measured before the rebase onto T-P6-474, which changed shared Lean inputs, so the next complete run repeats them (D-35). **Correction:** the title of 9252165b3 says "none survived"; it means none without an explanation.
+- **Ran by me on b81bef331:** 132 near test files, 5,693 tests, green; the types. The weight rows: 3 of 4 green, the fourth red once by its time limit at a load of 129 and green alone. 71fb2fe20 differs by one word in `scripts/lib/gate-rules.mjs`.
+- **Not run by me:** whole suites to their end, `pnpm check` (the sentinel has it).
+- **Open:** kinds of an Effect, and entries on `yield*`: T-P6-846. A hidden `then`: T-P6-844.
