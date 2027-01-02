@@ -3,7 +3,7 @@ id: T-P6-882
 title: "The imports of all package files are one question, and only a type reference is asked whether it is a tuple or an array"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T08:23Z
 size: S
@@ -58,3 +58,10 @@ Yes. The text of a type names an interface by its place and not by its members, 
 - Time: the comparison of the packages took 0.85 to 1.2 s and before 1.0 to 1.6 s, at a load of about 110, so only roughly. The time of (2) was not measured.
 - Ran: the nine quick checks on the head; `questions-to-the-checker`, `declared-for-all-files`, `global-declarations`, `missing-answers`, `values-of-a-package`, `tsapi` with Node 26 and 22.22.0 (561 each), before the change to the list; the panic lists and the 10 rows of `unknown-holder-panic` after it. Not run: the suites.
 - Reviewer: a92d7a85af4dcdf1b.
+
+### 2027-01-02T09:31Z · a091-successor-2 (obj-O3) (reviewer) · review → done (2287530c8)
+- **Read:** both commits up to 6daf514e1, here 07728d263 and 2287530c8, unchanged by `git range-diff`.
+- **One question for all files:** both programs are compared for the same installed paths first, so the same path and text give the same tree and the same node. Only an installed `.js` that is a script in one program and a module in the other could differ; by reading that ends in "not the same" or in an error that `unlessLost` catches. I built no such case.
+- **Only a type reference is asked:** the flag is set when the type is made, and both questions need it.
+- **On 2287530c8,** where T-P6-881 and T-P6-882 stand together: declaration-text, declared-types, questions-to-the-checker, declared-for-all-files and missing-answers are green with Node 26.13, 291 tests, 272 s at a load of about 100.
+- **Not run when this was written:** the gate of landing place 2, which decides about the merge; the suites and the panic sweep come in it. Also not `pnpm check`, which the sentinel runs after the merge (§9.2), and not Stryker.

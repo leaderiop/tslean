@@ -3,7 +3,7 @@ id: T-P6-881
 title: "Whether a declaration file adds to the global scope is told by its text, and only the rest is fetched from the checker"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T07:54Z
 size: S
@@ -55,3 +55,9 @@ It asks the checker for the tree of every declaration file that the program load
 - What a file says is read from the disk, as the checker read it a moment before. A file that changes in between could be judged by another text than the checker had.
 - Ran: the nine quick checks; `declaration-text`, `declared-types`, `declared-types-report`, `reliance-id-collision`, `import-layers`, `mutation-scope` with Node 26 and 22.22.0 (197 each), before the last change, which is in the test file only; after it `declaration-text`, `program-config`, the two checks that were red for it, and the panic lists (3 passed). Not run: the suites.
 - Reviewer: a92d7a85af4dcdf1b.
+
+### 2027-01-02T09:31Z · a091-successor-2 (obj-O3) (reviewer) · review → done (2287530c8)
+- **Read:** the three commits up to ccd9b5b75, here 8fe4bd06a to 02ca0f2cc, unchanged by `git range-diff`. The second one repairs what I had found: a broken beginning, an odd space and a comment behind a word are unclear now and go to the checker.
+- **Text against tree:** 26,353 different random texts, real and damaged export and import lines with odd spaces and a `declare module` or `declare global` behind most. The text was called sure 2,237 times, and the tree never disagreed. Limits: one line and one declaration a file, `.d.ts` under nodenext, one seed. The trial is not kept.
+- **On 2287530c8,** where T-P6-881 and T-P6-882 stand together: declaration-text, declared-types, questions-to-the-checker, declared-for-all-files and missing-answers are green with Node 26.13, 291 tests, 272 s at a load of about 100.
+- **Not run when this was written:** the gate of landing place 2, which decides about the merge; the suites and the panic sweep come in it. Also not `pnpm check`, which the sentinel runs after the merge (§9.2), and not Stryker.
