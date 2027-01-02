@@ -5,8 +5,9 @@
  * `{ id: 1, then: … }` has the type `{ id: number }` too. The result of an async function is the only place where the model and Node part: an `await` of
  * anything but a call, `Promise.resolve`, `p.then(…)` and `for await` are refused (EL-COMP-011 §11).
  *
- * What the PROGRAM makes is refused where the member is written, in a program that has an async function: an object, a class or a dictionary. No flow is
- * followed, so none is missed.
+ * What the PROGRAM makes is refused where the member is written: an object, a class or a dictionary. How it gets to an async function is not asked, so no
+ * way is missed. Only where each async function gives back nothing but primitives, lists and objects that are made on the way there, with members that
+ * are all in sight and none of them a `then`, is there nothing to refuse.
  *
  * What comes from OUTSIDE is assumed: one located `external` entry, `a:then.<declaration>.<n>`, for each `return` of an async function that can give back
  * an object which the program did not make, or which somebody else was given. A copy, `{ ...o }`, is made by the program and has the members of `o`. */
@@ -32,7 +33,8 @@ function isAlways(type: TsirType, decls: DeclTable, is: (own: TsirType) => boole
   return decl?.k === "enum" || (decl?.k === "typeofUnion" && decl.members.every((member) => isAlways(member, decls, is)))
 }
 
-const PRIMITIVES: ReadonlySet<TsirType["k"]> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
+/** `void` is none: a caller's `() => void` can give back anything. */
+const PRIMITIVES: ReadonlySet<TsirType["k"]> = new Set(["num", "bigint", "str", "bool", "undef", "null", "lit"])
 const isPrimitive = (type: TsirType, decls: DeclTable): boolean => isAlways(type, decls, ({ k }) => PRIMITIVES.has(k))
 
 /** Whether no value of `type` can be called, wherever it comes from. */
@@ -64,9 +66,11 @@ const asyncFunctions = (program: TsirProgram): readonly TsirFunction[] => progra
  * place where the type loses the member is an entry against the words of that type.
  * `methods`: the methods and accessors of the classes of the program, the refused ones too, by id. */
 export function thenRefusals(program: TsirProgram, methods: readonly { readonly decl: string; readonly span?: SourceSpan }[]): readonly LateRefusal[] {
-  const [first] = asyncFunctions(program)
-  if (first === undefined) return []
   const decls = declsOf(program)
+  const own = ownObjects(program, decls)
+  // The program has no way to give a list a further member.
+  const first = asyncFunctions(program).find((fn) => returned(fn).some((value) => !isNeverCalled(value.type, decls) && !own(fn, value)))
+  if (first === undefined) return []
   const why = `Node calls it when an async function gives the object back, such as \`${nameOf(first.id)}\` (${first.span.file}, line ${first.span.line}), and takes what it hands on for the result: give the member another name`
   const found: LateRefusal[] = []
   const refuse = (decl: string, span: SourceSpan | undefined, what: string): void => void found.push({ decl, code: "TSL-E407", message: `${span === undefined ? "" : `line ${span.line}: `}${what}. ${why}`, ...(span === undefined ? {} : { span }) })

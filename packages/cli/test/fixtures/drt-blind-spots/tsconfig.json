@@ -20,6 +20,7 @@
     "members.ts",
     "numbers.ts",
     "orders.ts",
-    "own-keys.ts"
+    "own-keys.ts",
+    "thens.ts"
   ]
 }

@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { TsirType, TypeTable } from "@ts-lean/tsir"
 
 /* T-P6-843: a value of another kind than the model takes it for. TypeScript gives a record type to a function, a list or a text that has the fields, and
@@ -40,6 +41,22 @@ export function disguises(records: Iterable<object>, dictionaries: Iterable<obje
   // A `{}` has the type of a dictionary, and the empty text, which has no key either, is a `{}`.
   const ofDictionaries = [...dictionaries].flatMap((of): readonly DisguisedAs[] => (Object.keys(of).length > 0 ? asHolder(of) : isPlain(result) ? [{ of, as: "text" }] : []))
   return [...ofRecords, ...ofDictionaries]
+}
+
+/** The objects that stand under a key `then` in `args`. Node would call one that is a function when an async function gives back what holds it, and the entry
+ * `a:then.<name>.<n>` excludes that (EL-COMP-007 §10, T-P6-844). */
+export function underThen(args: readonly unknown[]): ReadonlySet<unknown> {
+  const found = new Set<unknown>()
+  const met = new Set<unknown>()
+  const open = [...args]
+  while (open.length > 0) {
+    const value = open.pop()
+    if (value === null || typeof value !== "object" || met.has(value)) continue
+    met.add(value)
+    if (Object.hasOwn(value, "then")) found.add((value as { readonly then: unknown }).then)
+    pushAll(open, value instanceof Map || value instanceof Set ? [...value.values()] : Object.values(value))
+  }
+  return found
 }
 
 /** The dictionaries in `args`, each once: a function and a list with the keys have that type as well. Only the parameter itself is looked at, or what a list holds. */

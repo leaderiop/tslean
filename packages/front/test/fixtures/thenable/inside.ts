@@ -44,6 +44,8 @@ export async function byTypeInList(xs: readonly WithThen[]): Promise<Rec> { retu
 export async function byTypeGiven(f: () => WithThen): Promise<Rec> { const r: Rec = f(); return r }
 export const readOnly = (o: WithThen): number => o.id
 
+export async function byVoid(g: () => void): Promise<object> { const r: object = { then: g() }; return r }
+
 /** A dictionary with other keys, and the types of a `then` that can never be called: each is accepted. */
 export async function otherKeys(): Promise<Calls> { const r: Calls = { once: call, thenable: call }; return r }
 export async function thenNumber(then: number): Promise<object> { const r: object = { then }; return r }
@@ -52,6 +54,9 @@ export async function thenBoolean(then: boolean): Promise<object> { const r: obj
 export async function thenBigint(then: bigint): Promise<object> { const r: object = { then }; return r }
 export async function thenNull(then: number | null): Promise<object> { const r: object = { then }; return r }
 export async function thenUndefined(then: string | undefined): Promise<object> { const r: object = { then }; return r }
+export async function thenOnlyNull(then: null): Promise<object> { const r: object = { then }; return r }
+export async function thenOnlyUndefined(then: undefined): Promise<object> { const r: object = { then }; return r }
+export async function thenLiteral(then: "a"): Promise<object> { const r: object = { then }; return r }
 export async function thenLiterals(then: "a" | "b"): Promise<object> { const r: object = { then }; return r }
 export async function thenList(then: readonly number[]): Promise<object> { const r: object = { then }; return r }
 export async function thenTuple(then: readonly [number, string]): Promise<object> { const r: object = { then }; return r }

@@ -894,6 +894,7 @@ located:
 | an async lambda, an async method (its receiver is shared state), an async generator, `for await`, a top-level `await` | `TSL-E406` |
 | a `Promise` static other than `all` (`race`, `any`, `allSettled`, `resolve`, `reject`, `withResolvers`, `try`), `new Promise`, `then`/`catch`/`finally` | `TSL-E407` |
 | `setTimeout`, `setInterval`, `setImmediate`, `queueMicrotask`, `requestAnimationFrame`, `requestIdleCallback` (a global that is no local and no declaration of the program), `addEventListener`/`removeEventListener`/`dispatchEvent` | `TSL-E407` |
+| in a program where an async function can give back an object that is not made for that `return`: an object, a class or a dictionary with a member `then` that can be called, and a value whose type shows one (EL-COMP-007 §10, *A hidden `then`*, T-P6-844) | `TSL-E407` |
 | a function that awaits and reads or writes a module-level `let`/`var` (realm assumption 4 of EL-COMP-007 §10, enforced) | `TSL-E308` |
 
 The second is not secured by refusals. The program writes no value that another

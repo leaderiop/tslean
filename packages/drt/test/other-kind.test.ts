@@ -48,16 +48,31 @@ describe("which records are handed in as another kind of value (T-P6-843)", () =
     const record = { k: "ref", decl: "t:a.ts#R" } as TsirType
     const codec = valueCodec(typeTable([{ k: "record", id: "t:a.ts#R", name: "R", typeParams: [], fields: [{ name: "id", type: NUM, optional: false, readonly: true }], span: { file: "a.ts", start: 0, end: 0, line: 1, column: 1 } } as unknown as TsirTypeDecl]))
     const args = [codec.encode({ id: 1 }, record)]
-    const asked = (more: object, index = 2) => calledWith({ name: "f", params: [record], mutatesParams: [], result: NUM, ...more }, { index, args } as unknown as DrtCase, codec)
+    const asked = (more: object, index = 2) => calledWith({ name: "f", params: [record], mutatesParams: [], result: NUM, async: false, ...more }, { index, args } as unknown as DrtCase, codec)
     expect(asked({})).toMatchObject({ disguised: [{ of: { id: 1 }, as: "function" }], situations: expect.arrayContaining(["other-kind"]) })
     for (const more of [{ kindsKept: true }, { onObject: true }, { schemaDomains: [{}] }, { made: { args: 1 } }, { mutatesParams: [0] }, { callbacks: [{ param: 1, optional: true }] }]) expect(asked(more).disguised, JSON.stringify(more)).toBeUndefined()
     for (const index of [0, 1, 3, 4]) expect(asked({}, index).disguised, String(index)).toBeUndefined()
+  })
+  it("what stands under a key `then` stays as it is for an async function, which would have it called (T-P6-844)", () => {
+    const inner: TsirType = { k: "ref", decl: "t:a.ts#R" } as TsirType
+    const field = (name: string, type: TsirType) => ({ name, type, optional: false, readonly: true })
+    const codec = valueCodec(typeTable([{ k: "record", id: "t:a.ts#R", name: "R", fields: [field("id", NUM)] }, { k: "record", id: "t:a.ts#P", name: "P", fields: [field("then", inner), field("of", inner)] }] as unknown as TsirTypeDecl[]))
+    const pair: TsirType = { k: "ref", decl: "t:a.ts#P" } as TsirType
+    const held: TsirType = { k: "map", key: { k: "str" }, value: pair }
+    const asked = (type: TsirType, arg: unknown, async: boolean) =>
+      (calledWith({ name: "f", params: [type], mutatesParams: [], result: NUM, async }, { index: 2, args: [codec.encode(arg, type)] } as unknown as DrtCase, codec).disguised ?? []).map(({ of }) => of)
+    const value = { then: { id: 1 }, of: { id: 2 } }
+    expect(asked(pair, value, false)).toEqual(expect.arrayContaining([{ id: 1 }, { id: 2 }, value]))
+    for (const [type, arg] of [[pair, value], [{ k: "array", elem: pair, readonly: true }, [value]], [held, new Map([["a", value]])]] as const) {
+      expect(asked(type, arg, true)).not.toContainEqual({ id: 1 })
+      expect(asked(type, arg, true)).toEqual(expect.arrayContaining([{ id: 2 }, value]))
+    }
   })
   it("a dictionary stays one where the declaration is called with no hidden key, since a function and a list have some", () => {
     const dict: TsirType = { k: "map", key: { k: "str" }, value: NUM, plain: true }
     const codec = valueCodec(typeTable([]))
     const args = [codec.encode({ a: 1 }, dict)]
-    const asked = (more: object) => calledWith({ name: "f", params: [dict], mutatesParams: [], result: NUM, ...more }, { index: 2, args } as unknown as DrtCase, codec).disguised
+    const asked = (more: object) => calledWith({ name: "f", params: [dict], mutatesParams: [], result: NUM, async: false, ...more }, { index: 2, args } as unknown as DrtCase, codec).disguised
     expect([asked({ hiddenNames: ["a"] }), asked({})]).toEqual([[{ of: { a: 1 }, as: "function" }], undefined])
   })
 })

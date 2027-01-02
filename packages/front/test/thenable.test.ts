@@ -57,6 +57,8 @@ const ASSUMED: Readonly<Record<string, () => Promise<unknown>>> = {
   assumedOptional: () => outside.assumedOptional(rec()),
   assumedOrNumber: () => outside.assumedOrNumber(rec()),
   assumedUnknown: () => outside.assumedUnknown(rec()),
+  assumedVoid: () => outside.assumedVoid(rec),
+  assumedVoidHeld: () => outside.assumedVoidHeld(rec),
   assumedOption: () => outside.assumedOption(hiding(Option.some(1))),
   assumedArrow: () => outside.assumedArrow(rec()),
   assumedTry: () => outside.assumedTry(rec()),
@@ -134,6 +136,7 @@ const INSIDE: Readonly<Record<string, readonly [string, () => Promise<unknown>, 
   byMerge: [WRITTEN, () => inside.byMerge(true)],
   byOptional: [WRITTEN, () => inside.byOptional(call)],
   byUnknown: [WRITTEN, () => inside.byUnknown(call)],
+  byVoid: [WRITTEN, () => inside.byVoid(() => call)],
   byDictionary: [KEY, inside.byDictionary],
   byConstantKey: [KEY, inside.byConstantKey],
   byKey: [ANY_KEY, () => inside.byKey("then", call)],
@@ -168,8 +171,14 @@ describe("an object with a `then` that the program makes is refused where there 
   })
 
   it("a dictionary with other keys is accepted, and a `then` of each type that can never be called", () => {
-    const names = ["otherKeys", "thenNumber", "thenText", "thenBoolean", "thenBigint", "thenNull", "thenUndefined", "thenLiterals", "thenList", "thenTuple", "thenNumberOrText"]
+    const names = ["otherKeys", "thenNumber", "thenText", "thenBoolean", "thenBigint", "thenNull", "thenOnlyNull", "thenUndefined", "thenOnlyUndefined", "thenLiteral", "thenLiterals", "thenList", "thenTuple", "thenNumberOrText"]
     for (const name of names) expect([name, codes("inside.ts", name), entries(name)]).toEqual([name, [], []])
+  })
+
+  it("nor where each async function gives back a primitive, a list, or an object that is made for it", async () => {
+    const { program: small, outcomes: all } = await extractCached(`${DIR}/no-object/tsconfig.json`, ROOT)
+    expect(all.filter((o) => o.codes.length > 0)).toEqual([])
+    expect(small.modules.flatMap((m) => m.functions.filter((fn) => fn.effects.async)).map((fn) => fn.name).sort()).toEqual(["counts", "list", "made", "nothing", "pair", "size", "text"])
   })
 
   it("without an async function nothing is refused", async () => {

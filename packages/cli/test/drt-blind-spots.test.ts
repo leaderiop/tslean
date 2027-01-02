@@ -27,6 +27,7 @@ const DRAWN: Readonly<Record<string, readonly string[]>> = {
   callbacks: ["aliases", "callback", "callback-reads-more", "callback-value-for-void", "class-member", "key-order", "list-with-keys", ...NUMBERS], keys: ["key-order", "other-kind", "undefined-key", ...NUMBERS],
   kinds: ["aliases", "hidden-key", "key-order", "list-with-keys", "other-kind", ...NUMBERS],
   "own-keys": ["aliases", "hidden-key", "list-with-keys", "other-kind", "undefined-key", ...NUMBERS],
+  thens: ["aliases", "key-order", "other-kind", ...NUMBERS],
 }
 
 /** The members that no case can call (T-P6-610). */
@@ -185,6 +186,15 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
       for (const situation of situations) expect(open[name]!.called, name).toContain(CALL_SITUATIONS[situation])
     }
     for (const name of ["length", "answered", "keys", "sum"]) expect(open[name], name).toEqual(none)
+  })
+
+  it("a member `then` of an object that an async function gives back (T-P6-844) is never a function: a case of another kind leaves it a record", { timeout: 900000 }, async () => {
+    for (const assumed of [true, false]) {
+      const seen = await found("thens", assumed)
+      for (const name of ["field", "key", "inside"]) expect(seen[name], name).toEqual(none)
+      // Where nothing is awaited a function stands there as before, and its kind shows.
+      if (!assumed) expect(seen["plain"]!.divergences).toBeGreaterThan(0)
+    }
   })
 
   it("a function, a list or a text in the place of a record (T-P6-843): each function that asks for the kind rests on an entry, and differs without it", { timeout: 900000 }, async () => {

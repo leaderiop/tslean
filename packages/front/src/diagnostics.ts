@@ -446,7 +446,7 @@ export const CODES = {
   "TSL-E407": {
     block: "adapters",
     title: "A scheduling operation the sequential model does not run",
-    hint: "Await calls of async functions instead of `Promise.race`/`any`/`allSettled`/`resolve`, `then`/`catch`/`finally`, `new Promise`, timers or event listeners: only `await` and `Promise.all` are modelled.",
+    hint: "Await calls of async functions instead of `Promise.race`/`any`/`allSettled`/`resolve`, `then`/`catch`/`finally`, `new Promise`, timers or event listeners: only `await` and `Promise.all` are modelled. Give a member of an object that can be a function another name than `then`: Node calls it when an async function gives the object back.",
   },
   // The Effect version policy (T-P5-15, CCR-EL-336; EL-COMP-001 pin policy, EL-COMP-011 §1).
   "TSL-E408": {

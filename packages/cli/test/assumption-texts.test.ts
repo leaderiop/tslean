@@ -257,6 +257,10 @@ export const go = () => { const s = new Session(); s.connect(); s.post("Debugger
     files: one('export const f = (v: unknown): boolean => (typeof v === "object" && v !== null ? Object.keys(v).length === 1 : true)'), holds: 'return M.f(["a"])',
     breaks: 'return M.f("a".match(/a/))', words: "no own key but its elements and `length`", why: "the list has the keys of a match too",
   },
+  then: {
+    files: one("export const f = async (o: { readonly id: number }): Promise<{ readonly id: number }> => o"), holds: "return (await M.f({ id: 1 })).id === 1",
+    breaks: "return (await M.f({ id: 1, then: (give) => give({ id: 2 }) })).id === 1", words: "no member `then` that can be called, of its own or inherited", why: "the object has a `then`, and Node takes what it hands on",
+  },
   "keyed-reads": {
     files: {
       "a.ts": "export const S: { readonly v: number } = { v: 1 }\nexport const f = (): number => S.v\n",

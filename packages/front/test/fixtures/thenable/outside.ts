@@ -26,6 +26,17 @@ export async function assumedOption(o: Option.Option<number>): Promise<Option.Op
 export async function knownNumber(o: number): Promise<number> { return o }
 export async function knownText(o: string): Promise<string> { return o }
 export async function knownTexts(o: "a" | "b"): Promise<"a" | "b"> { return o }
+export async function knownText1(o: "a"): Promise<"a"> { return o }
+export async function knownNull(o: null): Promise<null> { return o }
+export async function knownUndefined(o: undefined): Promise<undefined> { return o }
+export async function knownBoolean(o: boolean): Promise<boolean> { return o }
+export async function knownBigint(o: bigint): Promise<bigint> { return o }
+export async function knownNothing(): Promise<void> { return }
+const noop = (n: number): void => { if (n > 0) return }
+export async function knownNoop(n: number): Promise<void> { return noop(n) }
+// A caller's function that gives nothing back by its type gives back what it likes.
+export async function assumedVoid(g: () => void): Promise<void> { return g() }
+export async function assumedVoidHeld(g: () => void): Promise<void> { const v = g(); return v }
 export async function knownNumberOrText(o: number | string | undefined): Promise<number | string | undefined> { return o }
 
 // The places of a `return`.

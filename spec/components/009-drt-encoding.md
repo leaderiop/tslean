@@ -1569,6 +1569,9 @@ failure, §8.1):
   member of its own. No case hands in an object of a subclass or one made by hand, and none a value that contains itself. Node answers such
   a value otherwise, and the report says so by the entries that exclude it: `a:realm.7.<name>.<n>` at each place that asks a library object
   (EL-COMP-007 §10), and `c:callers` for a list and for a value that contains itself (EL-COMP-013 §4).
+- **No member `then` is a function (T-P6-844).** Where a case hands in a function or a list in the place of a record, a record that stands under a key
+  `then` stays a record if the function is async: Node would call the function (EL-COMP-007 §10). So no case breaks an entry `a:then.<name>.<n>`, and a
+  missing one does not show here. The rows of `packages/front/test/thenable.test.ts` run Node on such objects.
 - **Functions that a caller hands in (T-P6-610).** A function value has no form (§7.3). For
   a parameter that is a function, or a function or `undefined`, the request holds three answers and a text,
   which are an ordinary value (a tuple). Both sides call the declaration with a function that gives one of them.

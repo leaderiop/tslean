@@ -1883,6 +1883,36 @@ read by key is in `a:prototype.<name>.<n>`. A list that is handed in as `[...xs]
 > console.log(typedKeys("a".match(/a/) ?? [])) // JS: 4; the caller breaks a:own-keys.typedKeys.1
 > ```
 
+*A hidden `then`* (T-P6-844). Node asks the object that an async function gives back for a member `then`, its own or an inherited one, and calls it
+(Promise Resolve Functions, ECMA-262 §27.2.1.3.2). What that `then` hands on is the result; one that hands on nothing makes the call never
+end. In the model the result is the object. TypeScript takes an object with a further member for its type, so it does not show one. The result of an async
+function is the only such place in an accepted program: an `await` of anything but a call, `Promise.resolve`, `p.then(…)`, `new Promise` and
+`for await` are refused (EL-COMP-011 §11). Node asks the object itself only, not one in a list or in a field of it, and a `then` that is no function is left alone.
+
+*What the program makes is refused* (`TSL-E407`, `packages/front/src/hidden-then.ts`) in a program where an async function can give back
+an object whose members are not all in sight. In sight are they where the program makes the object on the way to that `return`, hands it to nobody else, and writes
+no `then` that can be called; a primitive, a list and a tuple are no such object either. An object
+with a member `then`, a class with a method or an accessor of that name, and a dictionary made by `Object.fromEntries` that has the key `then`, or may have it
+since a key is not known there, are refused where they are made. So is each declaration with a value whose type shows such an object. Whether the
+object gets to an async function is not asked. Admitted are the types whose values can never be called: number, text, boolean,
+`bigint`, `null`, `undefined`, lists and tuples; also a record, a union of records, a `Map`, a `Set` and a dictionary, since no function of the program has such a type
+(`TSL-E305`). Any other type, one that a later version adds too, counts as one that can be called. So does `void`:
+a caller's `() => void` can give back a function or an object.
+
+*What comes from outside is assumed.* Each `return` of an async function that can give back an object has one `external` assumption,
+`a:then.<name>.<n>`, unless the program makes that object and hands it to nobody else. It says that the object has no member `then` that can be called, of its
+own or inherited. A copy, `{ ...o }`, has the members of `o`, and so has the entry. An object that the program made and then gave to a function has it: that function can
+add a `then` without a cast. So has the result of an `await`, for Node asks again at the next `return`, and a getter can answer otherwise then. A
+constant of a module has it, since every importer gets the object.
+
+> Counterexample: JS gives `2`; the model proves `o.n`.
+>
+> ```ts
+> const give = async (o: { readonly n: number }): Promise<{ readonly n: number }> => o
+> const wide = { n: 1, then: (k: (v: { n: number }) => void) => k({ n: 2 }) } // TSL-E407 where the program makes it
+> console.log((await give(wide)).n) // JS: 2; the caller breaks a:then.give.1
+> ```
+
 Every TSIR module carries the ten as `realm` assumptions `a:realm.1`…`a:realm.10` (T-P3-08,
 T-P3-11, T-P6-52, T-P6-54, T-P6-322, T-P6-514); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
 

@@ -77,7 +77,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "installed-effect", kinds: ["external"], id: /^a:installed-effect\.1$/, isModuleWide: true },
   { name: "code that nobody read", kinds: ["external"], id: /^a:unread-code(?:\.(?<decl>.+)\.1)?$/, entry: UNREAD_ID },
   { name: "the debugger of the host", kinds: ["external"], id: /^a:unread-code\.debugger$/, isModuleWide: true },
-  ...["function-input", "unwritten", "held-early", "prototype", "own-keys", "keyed-reads"].map((name): AssumptionFamily => ({ name, kinds: ["external"], id: new RegExp(`^a:${name}\\.(?<decl>.+)\\.\\d+$`) })),
+  ...["function-input", "unwritten", "held-early", "prototype", "own-keys", "keyed-reads", "then"].map((name): AssumptionFamily => ({ name, kinds: ["external"], id: new RegExp(`^a:${name}\\.(?<decl>.+)\\.\\d+$`) })),
   { name: "port", kinds: ["external"], id: /^a:external\.\d+$/ },
   { name: "cast", kinds: ["cast"], id: /^a:cast\.\d+$/ },
   { name: "nonNull", kinds: ["nonNull"], id: /^a:nonNull\.\d+$/ },

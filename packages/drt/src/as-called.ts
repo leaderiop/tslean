@@ -2,7 +2,7 @@ import { deeper, encodeDate, isDate, walked } from "@ts-lean/tsir"
 import type { TslValue, ValueCodec, Walk } from "@ts-lean/tsir"
 import { giveListKeys, hiddenKeys } from "./own-keys.ts"
 import type { HiddenKeys } from "./own-keys.ts"
-import { dictionariesIn, disguises } from "./other-kind.ts"
+import { dictionariesIn, disguises, underThen } from "./other-kind.ts"
 import type { DisguisedAs } from "./other-kind.ts"
 import type { DrtCase, DrtFunction } from "./run.ts"
 
@@ -95,7 +95,7 @@ const ALONE = "\0alone"
 /** The arguments of `c`, read back from its request. In every second case the equal objects among them are one object. In two of every four
  * cases every second record has its keys in the opposite order: the first, third and so on in one of them, the others in the other. So a record
  * alone is in both orders, and two that are equal but for the order stand side by side. */
-export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "name" | "callbacks" | "assumes" | "made" | "listKeysAssumed" | "hiddenNames" | "onObject" | "schemaDomains" | "kindsKept" | "result">, c: DrtCase, codec: ValueCodec): CalledWith {
+export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "name" | "callbacks" | "assumes" | "made" | "listKeysAssumed" | "hiddenNames" | "onObject" | "schemaDomains" | "kindsKept" | "result" | "async">, c: DrtCase, codec: ValueCodec): CalledWith {
   // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
   if (c.illTyped) return { args: c.args.map(() => undefined), situations: [] }
   const records = new Map<object, { readonly open: boolean }>()
@@ -113,7 +113,8 @@ export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "n
   // What a function that is handed in gets and keeps is not read back, nor is what a call writes or an object of the program holds.
   const asOther = !asRequested && fn.kindsKept !== true && c.index % 5 === 2 && fn.made === undefined && (fn.callbacks ?? []).length === 0 && fn.mutatesParams.length === 0
   // A function or a list that stands for a dictionary has hidden keys of its own.
-  const disguised = asOther ? disguises(records.keys(), fn.hiddenNames === undefined ? [] : dictionariesIn(args, fn.params, codec.types), fn.result, Math.floor(c.index / 5)) : []
+  const called = asOther && fn.async ? underThen(args) : undefined
+  const disguised = asOther ? disguises([...records.keys()].filter((record) => called?.has(record) !== true), fn.hiddenNames === undefined ? [] : dictionariesIn(args, fn.params, codec.types), fn.result, Math.floor(c.index / 5)) : []
   return { args, ...(hidden.length > 0 ? { hidden } : {}), ...(disguised.length > 0 ? { disguised } : {}), situations: [...(disguised.length > 0 ? ["other-kind" as const] : []), ...(hidden.length > 0 ? ["hidden-key" as const] : []), ...(listed ? ["list-with-keys" as const] : []), ...(shared ? ["aliases" as const] : []), ...callbackSituations(fn, args, c.index), ...(self !== undefined ? ["fields-filled" as const] : fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : []), ...([...records.values()].some(({ open }) => open) ? ["untagged-union" as const] : [])] }
 }
 
