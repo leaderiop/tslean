@@ -40,6 +40,17 @@ describe("a removal", () => {
     expect([folder, file, path.join(other, "f0")].map((place) => existsSync(place))).toEqual([false, false, true])
   })
 
+  it("a place that is a link itself goes, and what it names stays", async () => {
+    const folder = newFolder()
+    const named = path.join(folder, "named")
+    const link = path.join(folder, "link")
+    mkdirSync(named)
+    writeFileSync(path.join(named, "kept"), "")
+    symlinkSync(named, link)
+    await removed([link])
+    expect([readdirSync(folder), readdirSync(named)]).toEqual([["named"], ["kept"]])
+  })
+
   it("that is slow and goes on is waited for, also when each step takes the whole time in which one has to come", async () => {
     const folder = filled(20)
     let [beats, ended] = [0, 0]
