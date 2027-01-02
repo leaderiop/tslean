@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFileSync, realpathSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
 import type { TsirProgram } from "@ts-lean/tsir"
@@ -255,16 +256,26 @@ export interface Said {
 /** By the path of the file, with the text that was read: a package is read as words once in a process, and a file that has changed once more. */
 const SAID = new Map<string, { readonly read: string; readonly said: Said }>()
 
+/** What {@link saysOf} gives for each file of the release of Effect that scripts/gen-effect-loads.mjs reads, by the {@link digestOf} its text (T-P6-876). No name and no
+ * version counts: a file that somebody changed is read. */
+const KEPT = JSON.parse(readFileSync(new URL("./effect-loads.json", import.meta.url), "utf8")) as Readonly<Record<string, Said>>
+export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex")
+
 /** What `text` says, which stands in the file `path`. */
 export function saidIn(path: string, text: string): Said {
   const known = SAID.get(path)
   if (known?.read === text) return known.said
+  const said = KEPT[digestOf(text)] ?? saysOf(text)
+  SAID.set(path, { read: text, said })
+  return said
+}
+
+/** What the words of `text` say. */
+export function saysOf(text: string): Said {
   WORK.texts++
   const words = wordsOf(text)
   const given = namesModule(words) ? words.filter((word, i) => isText(word) && words[i - 1]?.kind === SyntaxKind.OpenParenToken).map(({ text: name, start }) => ({ name, start })) : []
-  const said = { loads: loadsIn(words), runsText: runsText(words), given }
-  SAID.set(path, { read: text, said })
-  return said
+  return { loads: loadsIn(words), runsText: runsText(words), given }
 }
 
 /** Whether the file is a module of ES, by a statement that only such a file can have. There `module` and `arguments` are names like any other. */
