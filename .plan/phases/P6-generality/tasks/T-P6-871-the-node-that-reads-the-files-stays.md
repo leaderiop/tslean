@@ -3,7 +3,7 @@ id: T-P6-871
 title: "The Node that is asked whether it reads the files of a project stays for the next project of the process"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T04:21Z
 size: M
@@ -80,3 +80,11 @@ A process that opens many projects starts one reader for all of them (T-P6-860),
 - **From the review (now 3256edd85):** a process that may start no thread (`--permission`) had an error, and now asks a fresh Node; so does one with other data about characters (`--icu-data-dir`). A row for each.
 - **Own finding, e8e61da8f:** node-reads-once was red after node-reads-kept in one process (five rows, 18 of 23 green). The last row of node-reads-kept left a front end whose reader it had ended, and the next test file loaded that one. With the order forced it is red with Node 26.13.0 and 22.22.0, and in the other order green. Now node-reads-kept empties the module registry at its end. The answers were right all the time; only the count of questions showed it.
 - The thread stands in the table of EL-COMP-009 §8.3 and of `tests/program-runs.test.ts` (T-P6-867), with CCR-EL-870.
+
+### 2027-01-02T07:09Z · a091-successor-2 (obj-O3) (reviewer) · review → done (abe7ffbc7)
+- **Read:** all commits up to abe7ffbc7. My yes for 3256edd85 was withdrawn for the order of two test files in one process, and is given for this head, which repairs it.
+- **Gate of landing place 2; I read its log.** On abe7ffbc7 (tree 67befdc5f), 07:24 to 08:08: 26 checks green, none red. Among them front-first 738 s, front-suite 1,365 s, cli-suite 1,852 s, outcomes 514 s, script-tests 372 s, and translate-suite, drt-suite, features and generality-census. lean-build was kept from an earlier green run.
+- **Two files of the cli suite were red once** and green in the repeat of the gate; place 2 also had them green alone on abe7ffbc7 and on main 4e15ec6a9, 78 of 78 rows each. I read both kept outputs. In both the extraction had passed and the build of the proofs had not, which is behind the thread that this task keeps.
+  - `own-keys`: bwrap could not bind `/`, because of a mount of a container program under /tmp that went away in that moment.
+  - `premises-on-the-screen`: the build behind the wall says "1 error(s)" and no text of it. **The cause is open.** Containers were started and ended in these minutes too; that is no proof.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
