@@ -3,7 +3,7 @@ id: T-P6-877
 title: "What a command had started has ended when `runCommand` comes back, and not only lost its mark"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2027-01-02T06:27Z
 size: S
@@ -40,9 +40,9 @@ A killed process gives up its memory before it ends. Then `/proc/<pid>/environ` 
 3. Rows through a seam that gives the states of a process in order. No sleep and no higher number.
 
 ## Acceptance criteria
-- [ ] A row that fails every time without step 1
-- [ ] A row for what is left at the limit
-- [ ] Step 2 has its answer in the handoff entry, and a row where the code changes
+- [x] A row that fails every time without step 1
+- [x] A row for what is left at the limit
+- [x] Step 2 has its answer in the handoff entry, and a row where the code changes
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -50,3 +50,16 @@ A killed process gives up its memory before it ends. Then `/proc/<pid>/environ` 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T07:02Z · obj-O7-rev-421 · claimed → review (b8ba46090)
+- Did: branch `tsl/T-P6-877`, one commit. After `SIGKILL`, `endFamily` waits for each process that it stopped: gone, `Z`, `X`, or another start time under its number. The limit is as before, 500 looks with 10 ms between them. What is left then is named with its pid in the message of `runCommand`.
+- **The first loop** had a hole of the same kind: in the middle of `exec` a process has no environment for a moment, so one with the mark could be passed over and live on. The loop looks again now at each process of this user that has neither environment nor command, until it has one or is gone. It follows only those of the first look that found nobody new, and names what stays so until the limit without ending it. One that is ending by itself is waited for in the same way.
+- **Not closed:** a process whose environment was emptied and whose parent has ended or is ending. Nothing says whose it is (out of scope above).
+- **Other helpers:** `endMarked` in `scripts/lib/leftovers.mjs` waits by its mark too, and says so: a process that is ending is nobody's leftover there, and its test asks `/proc/<pid>/exe`, which goes at the same moment. It already looks again at one in the middle of `exec`. So it is not changed. I searched tests, scripts and the test support of the packages and found no third one.
+- **Reproduced:** 60 killed Nodes a run, looked at right after `endFamily`, three runs each. In a namespace with few processes, as in the box: 24 of 180 alive with the old code, none with the new. Beside all processes of this machine: none with either, probably since one look through `/proc` takes longer than the window.
+- Acceptance, on b8ba46090: the nine quick checks → exit 0 (static-steps with `TSL_PARTIAL_OK=1`); run-command (44 rows), blocking-calls-guard, recorded-tsir-faults, run-check-known-failures and gate-table → 195 rows green.
+- Tree: 5dbc4ef46391f8a3d97075cc6e0158f1bfc07313; base cfc2d2e33.
+- Probes: 18 mutants by hand, before the last change; 16 killed. One that lived showed a question that was not needed (removed), the other a row that did not ask what it said (corrected, killed now). Waiting by the mark again turns three rows red every time.
+- Regenerated artifacts: none. Flakes: none seen. Deviations: none.
+- Not run: `pnpm check`, whole suites, Stryker, and the Ubuntu box itself.
+- Next: review by a92d7a85af4dcdf1b, then a round that is free.
