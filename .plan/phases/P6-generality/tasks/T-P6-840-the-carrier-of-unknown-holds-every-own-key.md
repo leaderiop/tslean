@@ -3,9 +3,9 @@ id: T-P6-840
 title: "`TsLean.Unknown` holds what is there: the further own keys of a list, and which keys of an object are hidden"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T18:30Z
 size: L
 priority: critical-path
 depends_on: [T-P6-839]
@@ -15,7 +15,10 @@ touches:
   - "packages/translate/src/convert.ts"
   - "packages/drt/test/**"
   - "packages/front/src/no-prototype.ts"
-  - "proof/TsLeanProofs/**"
+  - "proof/TsLeanProofs/IterativeJsonDepthGuard.lean"
+  - "proof/TsLeanProofs/JsonDepthGuard.lean"
+  - "proof/TsLeanProofs/JsonGetByPath.lean"
+  - "proof/TsLeanProofs/JsonPredicates.lean"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-849.md"
@@ -26,7 +29,8 @@ touches:
   - "packages/front/src/own-keys.ts"
   - "packages/cli/test/own-keys.test.ts"
   - "lean/TsLean/Oracle.lean"
-  - "lean/TsLean/Tests/**"
+  - "lean/TsLean/Tests/MinusZero.lean"
+  - "lean/TsLean/Tests/Unknown.lean"
   - "lean/TsLean/Lib/Json.lean"
   - "lean/TsLeanCorpus/Apps/**"
   - "packages/cli/src/caller-inputs.ts"
@@ -51,6 +55,12 @@ touches:
   - "fixtures/golden/tsir/**"
   - ".reports/tsl/**"
   - "packages/cli/test/golden/**"
+  - "lean/TsLean/String.lean"
+  - "packages/front/src/unknown-holders.ts"
+  - "packages/tsir/src/merged-values.ts"
+  - "packages/cli/src/lean/repository-built.ts"
+  - "packages/cli/test/merged-values.test.ts"
+  - "packages/cli/test/assumption-texts.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []

@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 144 |
-| `claimed` | 15 |
+| `todo` | 143 |
+| `claimed` | 16 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1309,7 +1309,7 @@ Sizes: S = 660, M = 556, L = 170 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-836](phases/P6-generality/tasks/T-P6-836-a-stand-in-for-lake-waits-for-nobody.md) | A stand-in for lake waits for no build of the gate: each row has a repository, and so a lock, of its own | process | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-838](phases/P6-generality/tasks/T-P6-838-a-moved-source-file-stays-asked-for.md) | A source file that leaves a named file stays asked for by the gate | process | M | ★ | T-P6-834 |  | `done` | obj-O3 |
 | [T-P6-839](phases/P6-generality/tasks/T-P6-839-own-keys-that-the-model-does-not-hold.md) | The result of `match` and an object with a hidden key have own keys that the model does not hold: `Object.keys`, `values`, `hasOwn`, `in` and a read by key are proven false of Node | front | L | ★ | — |  | `done` | obj-O7 |
-| [T-P6-840](phases/P6-generality/tasks/T-P6-840-the-carrier-of-unknown-holds-every-own-key.md) | `TsLean.Unknown` holds what is there: the further own keys of a list, and which keys of an object are hidden | front | L | ★ | T-P6-839 |  | `todo` | — |
+| [T-P6-840](phases/P6-generality/tasks/T-P6-840-the-carrier-of-unknown-holds-every-own-key.md) | `TsLean.Unknown` holds what is there: the further own keys of a list, and which keys of an object are hidden | front | L | ★ | T-P6-839 |  | `claimed` | obj-O7 |
 | [T-P6-841](phases/P6-generality/tasks/T-P6-841-a-round-says-on-which-head-it-stands.md) | A round that stands on the other place's round says on which head | process | S | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
 | [T-P6-842](phases/P6-generality/tasks/T-P6-842-a-file-that-preserve-writes-as-commonjs.md) | A file that `module: preserve` writes as CommonJS is taken for an ES module, and a value is wrong | front | S | ★ | T-P6-835 |  | `done` | obj-O5 |
 | [T-P6-843](phases/P6-generality/tasks/T-P6-843-the-kind-of-a-value-with-a-record-type.md) | A value with a record type can be a list, a function or a boxed primitive: `Array.isArray(o)` and `typeof o` are proven false of Node, and nothing in the report says so | front | M | ★ | T-P6-839 |  | `done` | obj-O1 |
