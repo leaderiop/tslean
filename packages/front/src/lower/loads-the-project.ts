@@ -447,7 +447,6 @@ class Outside {
   private readonly disk = new Disk()
   private readonly ask = filesOfNode(this.disk)
   private readonly packages = new Map<string, PackageOf>()
-  private readonly found = new Map<string, ReturnType<typeof filesFor>>()
   private readonly read = new Map<string, FileLoads>()
   private readonly back = new Map<string, LoadsBack>()
   private readonly project: LoadedProject
@@ -480,14 +479,7 @@ class Outside {
   }
 
   private filesFor(importer: string, name: string): ReturnType<typeof filesFor> {
-    // Files of one folder get the same answer, where the folder is the real one of both.
-    const folder = dirname(importer)
-    const key = this.disk.isFile(importer) && dirname(this.disk.real(importer)) === folder ? `${folder}\0${name}` : undefined
-    const known = key === undefined ? undefined : this.found.get(key)
-    if (known !== undefined) return known
-    const found = filesFor(this.ask, importer, name, (path) => this.byOutput.has(path.toLowerCase()) || this.disk.isFile(path))
-    if (key !== undefined) this.found.set(key, found)
-    return found
+    return filesFor(this.ask, importer, name, (path) => this.byOutput.has(path.toLowerCase()) || this.disk.isFile(path))
   }
 
   /** Whether a load by this name ends at the package of the project itself, at a file that TypeScript makes of none of its sources: a bundle, or what another tool
