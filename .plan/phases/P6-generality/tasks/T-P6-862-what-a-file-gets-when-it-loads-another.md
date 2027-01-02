@@ -94,3 +94,7 @@ Measured in Node 22.22.0 and 26.13.0, with the front end of T-P6-847:
   - The ones that the reviewer named are killed: `a file is a folder`, `RUNNING: vm`, `repl`, `node:repl`, `below: of the whole text`, `nextWord: two steps`.
 - **Found by the first of these:** `require("p")` also takes a file `node_modules/p`, `p.js`, `p.json` or `p.node` where no folder `p` stands. `packages/front/src/node-file.ts` looked at folders only, on main too. Repaired here, with rows that Node confirms.
 - **Checks on d1bb56ba8:** documents, static-steps, guards, source-readers, source-rows, test-lists, outcomes, drt-pr and check-test-types exit 0. plan-state is green above ba3b54d8d; against main it is red until T-P6-876 is there. node-file 40, cycle-outside 97, what-a-load-gives 150, src-memo-order 2 passed. Derived files made anew, nothing moved. lower-panic files: 4 files, 707 tests passed in 827 s.
+
+### 2027-01-02T08:48Z · obj-O5 · a correction, and the landing yes
+- **Correction:** the entry above says that what came after 9901b9e4e changes only how a text is read. The repair in `packages/front/src/node-file.ts` came later too, and it changes which file a `require` finds. It has had no second run against the engine; its rows cover it, and the reviewer compared 90 more forms of names with Node 26.13.0 and 22.22.0 and found no difference.
+- **Landing yes** of obj-O5’s reviewer for d1bb56ba8. Conditions: after T-P6-876, and plan-state green against main in that round.
