@@ -3,7 +3,7 @@ id: T-P6-876
 title: "What the files of a compared Effect release load is kept with ts-lean, and not read in each process"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2027-01-02T05:20Z
 size: S
