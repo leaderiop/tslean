@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-862]
 human_gate: null
 touches:
+  - "packages/front/test/what-a-load-gives.test.ts"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
   - "fixtures/golden/tsir/**"

@@ -12,10 +12,11 @@ depends_on: [T-P6-847]
 human_gate: null
 touches:
   - "packages/front/src/lower/loads-the-project.ts"
-  - "packages/front/src/adapters/effect-loads.json"
+  - "packages/front/src/lower/effect-loads.json"
   - "packages/front/test/effect-loads.test.ts"
   - "packages/front/test/cycle-outside.test.ts"
   - "packages/front/test/src-memo-order.test.ts"
+  - "scripts/gen-effect-loads.d.mts"
   - "scripts/gen-effect-loads.mjs"
 kpis: [TSL-S2]
 adrs: []
@@ -34,13 +35,13 @@ The first extraction of a process takes at most 0.1 s of processor time more tha
 T-P6-847 reads the code of the packages behind an import. For Effect that is 203 files with 4.6 MB, read as words once in each process. By processor time the first extraction of `panic-match` takes 1.13 to 1.19 s with it against 0.59 to 0.60 s without, and each test process that extracts a program with Effect pays that.
 
 ## Instructions
-1. Keep for each file of the compared releases (`COMPARED_RELEASES`) what the reader says of it, by the SHA-256 of the file's content.
+1. Keep for each file of the installed release of Effect, 4.0.0-rc.117, what the reader says of it, by the SHA-256 of the file's text. Not for 4.1.2 and 4.2.3, which are compared too: they are not installed here, so no row could tell whether their answers are still those of the reader.
 2. A text with such a digest gets that answer. Any other text is read as before: a changed file, another release, another package. No name, version or folder decides.
 3. A script makes the table from the installed releases, and a row makes it anew and compares, so a change of the reader cannot leave an old answer.
 
 ## Acceptance criteria
 - [ ] One changed file of Effect is noticed: a row, red without the digest → exit 0
-- [ ] The table equals what the reader says of every file of each compared release that is installed → exit 0
+- [ ] The table equals what the reader says of every file of the installed release → exit 0
 - [ ] The first extraction of `panic-match` takes at most 0.1 s of processor time more than on 07528d2d5; seconds and instructions in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
