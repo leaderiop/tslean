@@ -82,3 +82,9 @@ Imports only. `servicesOf`, one line about a type of TSIR, goes to packages/tsir
 - **Kept:** `outcomes` ran on an earlier head of this round, 9d2861c47; by the gate's rule nothing that it reads has changed since.
 - **Red on the way:** three front files by their time limit alone. The gate's own repeat has them green, 446 tests in 209 s.
 - Not run: `pnpm check`, mutation tests.
+
+### 2027-01-02T04:00Z · obj-O3 · done → done (the tests of a compiled file, merged)
+- **On main** as 8a5ad5c31 since 04:55, with T-P6-848, through place 2.
+- **Gate GREEN** on tree 6bac1aa2b with 32 checks, no red on the way. The cli suite: 1,589 s on the clock, 7,848 s of processor time.
+- **Still to be counted:** the seconds that this saves in a day.
+- Not run: `pnpm check`, mutation tests.

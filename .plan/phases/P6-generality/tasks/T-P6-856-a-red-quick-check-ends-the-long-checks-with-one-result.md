@@ -97,3 +97,9 @@ By the clock the round of 19:04 would not have been shorter for certain: `cli-fi
 - **Red in the gate of place 2 at a31fefda3:** the row "a long one that is red already is not named as ended by a red quick check after it" of tests/gate-stages.test.ts. The row about the build of Lean was red here once in the same way.
 - **Cause:** each row let the next check start at the last line of the command before it. The process ends after that line, so on a loaded machine the gate can see the other check end first. With a command that stays three seconds after its last line, the old first row is red with the same text.
 - **Repaired** in a7b0c3c78 on tsl/O3-stages-row: both wait for the red record that the gate writes. The gate is not changed. 22 of 22 rows and the nine quick checks are green; reviewed by a4acaf9379d5cf3d7: yes.
+
+### 2027-01-02T04:00Z · obj-O3 · done → done (a row that the protocol names with `-t`, merged)
+- **On main** as e604d18db since 04:55, with T-P6-848, through place 2: the row has to be there, or vitest would run fewer rows and be green.
+- **Gate GREEN** on tree 6bac1aa2b with 32 checks, no red on the way. So this round too does not show the rule of this task at work.
+- **Open:** the comparison of the two orders, this evening.
+- Not run: `pnpm check`, mutation tests.
