@@ -195,7 +195,12 @@ describe("the judge of a report: the other rows", () => {
     expect(red({ EXCLUDED: [{ ...named, by, words: /depth/ }] }, general)).toEqual([])
     expect(red({ EXCLUDED: [{ ...named, by, words: /size/ }] }, general)).toEqual([`${proven} ${by} does not say why any more`])
     expect(red({ EXCLUDED: [named] }, report())).toEqual([`${proven} /^c:callers$/ is an entry of one declaration: move the row to NAMED`])
-    expect(rows.EXCLUDED.map((r) => r.theorem)).toEqual(["down_zero", "twice_two", "twice_int", "count_2"])
+    expect(rows.EXCLUDED.map((r) => [r.project, r.theorem, r.by])).toEqual([
+      ["t14-sizes-of-the-machine", "down_zero", /^a:realm\.5$/],
+      ["t14-sizes-of-the-machine", "twice_two", /^a:realm\.9$/],
+      ["t24-what-a-realm-assumption-excludes", "twice_int", /^a:realm\.[23]$/],
+      ["t35-a-member-the-host-added", "count_2", /^a:realm\.1$/],
+    ])
   })
 
   it("wants a declaration of REFUSED refused for what the program does, with its code", () => {

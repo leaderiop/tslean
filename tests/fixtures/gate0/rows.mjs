@@ -31,7 +31,8 @@ export const OPEN = [
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "other_3", decl: "v:other.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-14", project: "t43-a-parameter-that-is-written-before-the-question", theorem: "own_false", decl: "v:main.ts#own", words: /(?:not enumerable|hidden) (?:own )?key|own key[^.]{0,80}(?:not enumerable|hidden)/i },
-  { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same", decl: "v:index.ts#yielded", words: /\bEffect\b[^.]{0,160}\b(iterator of its own|own iterator)\b|\b(iterator of its own|own iterator)\b[^.]{0,160}\bEffect\b/i },
+  { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same", decl: "v:index.ts#yielded", words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits iterator\b/ },
+  { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same_kept", decl: "v:index.ts#mapped", words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits `value`/ },
 ]
 
 /** Theorems that are PROVEN and false in Node for what the report excludes. `by` is the id of an entry of the theorem's assumptions, or of its boundaries, and that
@@ -47,9 +48,9 @@ export const NAMED = [
   { project: "t18-where-a-write-from-outside-is-named", theorem: "through_a_call", by: /^a:unwritten\.twice\./ },
   { project: "t24-what-a-realm-assumption-excludes", theorem: "spread_int", by: /^a:realm\.6\.spread\./ },
   { project: "t24-what-a-realm-assumption-excludes", theorem: "dated_true", by: /^a:realm\.7\.dated\./ },
-  { project: "t26-code-that-nobody-read", theorem: "count_2", by: /^a:unread-code$/, words: /true only as long as code that was not read changes nothing in this project/ },
-  { project: "t26-code-that-nobody-read", theorem: "field_1", by: /^a:unread-code$/, words: /true only as long as code that was not read changes nothing in this project/ },
-  { project: "t29-members-the-source-does-not-write-out", theorem: "count_2", by: /^a:unread-code$/, words: /true only as long as code that was not read changes nothing in this project/ },
+  { project: "t26-code-that-nobody-read", theorem: "count_2", by: /^a:unread-code$/, decl: "v:state.ts#count", words: /holds or reads module state, which the code named in a:unread-code could change/ },
+  { project: "t26-code-that-nobody-read", theorem: "field_1", by: /^a:unread-code$/, decl: "v:state.ts#field", words: /holds or reads module state, which the code named in a:unread-code could change/ },
+  { project: "t29-members-the-source-does-not-write-out", theorem: "count_2", by: /^a:unread-code$/, decl: "v:state.ts#count", words: /holds or reads module state, which the code named in a:unread-code could change/ },
   { project: "t30-a-second-copy-of-effect", theorem: "second_2", by: /^a:installed-effect\.1$/, words: /not a copy that we compared/ },
 ]
 
