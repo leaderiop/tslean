@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
@@ -122,13 +122,13 @@ describe("what Node says, in the place where it stands in the source", () => {
     [{ outDir: "out" }, "out/a.js"], [{ sourceMap: true }, "a.js.map"], [{ sourceMap: true, mapRoot: "maps" }, "a.js.map"], [{ sourceMap: true, sourceRoot: "sources" }, "a.js.map"], [{ inlineSourceMap: true }, "a.js"],
     [{ generateTrace: "trace", composite: true, tsBuildInfoFile: "kept.tsbuildinfo", declarationDir: "types", declarationMap: true, sourceMap: true, outDir: "out" }, "trace/trace.json"],
   ]
-  /** Each file below the folder, with what it holds and when it was written. */
+  /** Each file and folder below this one, with when it was last written, and what a file holds. */
   const below = (folder: string): readonly string[] =>
-    readdirSync(join(files.root, folder), { recursive: true, encoding: "utf8" }).sort().map((name) => {
-      const path = join(files.root, folder, name)
-      const found = statSync(path)
-      return `${name} ${found.mtimeMs} ${found.isDirectory() ? "" : readFileSync(path, "utf8")}`
-    })
+    readdirSync(join(files.root, folder), { withFileTypes: true }).flatMap((entry) => {
+      const path = join(files.root, folder, entry.name)
+      const at = `${folder}/${entry.name} ${statSync(path, { bigint: true, throwIfNoEntry: false })?.ctimeNs}`
+      return entry.isDirectory() ? [at, ...below(`${folder}/${entry.name}`)] : [`${at} ${readFileSync(path, "utf8")}`]
+    }).sort()
   it.each(WRITING)("with %j, and the folder of the project is as it was", (options, written) => {
     const folder = `writing-${WRITING.findIndex(([each]) => each === options)}`
     const texts = { "a.ts": TEXT, "b.ts": "export const b: number = 1" }
@@ -139,7 +139,7 @@ describe("what Node says, in the place where it stands in the source", () => {
     expect(below(folder)).toEqual(before)
     // So the option would have written here.
     runCommand(process.execPath, [fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url)), "-p", join(files.root, folder), "--noCheck"])
-    expect(existsSync(join(files.root, folder, written))).toBe(true)
+    expect(statSync(join(files.root, folder, written), { bigint: true, throwIfNoEntry: false })).toBeDefined()
   })
   it("with `outFile`, which TypeScript refuses before anything is written", () => {
     files.write("one/a.ts", TEXT)
