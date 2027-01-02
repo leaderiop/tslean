@@ -319,8 +319,8 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/lower/module.ts|const tupleish = (type: TypeRef): boolean => certain(() => ctx.adapter.intersectionParts(type)).some((member) => decodeTuple(member) !== undefined)", target: "panic-packages/rest", read: 10, sticky: false },
   // The part list of `tupleOrArrayRest`'s rest union.
   { site: "src/lower/module.ts|const unionMembers = certain(() => ctx.adapter.unionParts(restType))", target: "panic-packages/rest", read: 6, sticky: false },
-  // The `array` fact of the array member of `tupleAndArrayRest`'s rest intersection.
-  { site: "src/lower/module.ts|const memberIsArray = members.map((member) => certain(() => ctx.adapter.typeFacts(member).has(\"array\")))", target: "panic-packages/rest", read: 15, sticky: false },
+  // The `array` fact of the array member of `tupleAndArrayRest`'s rest intersection: of the reads of this line the only one that the wrap is needed for (without it the call is extracted).
+  { site: "src/lower/module.ts|const memberIsArray = members.map((member) => certain(() => ctx.adapter.typeFacts(member).has(\"array\")))", target: "panic-packages/rest", read: 13, sticky: false },
   // The refused-enum check of `idMixed`'s `Mixed.A | Mixed.B` (T-CHK-26): it misses only when every part's read misses, a recurring panic.
   { site: "src/types/map-type.ts|const partSymbol = certain(() => ctx.adapter.typeSymbol(part))", target: "panic-survivors", read: 0, sticky: true },
   { site: "src/types/classes.ts|const owner = member ? certain(() => adapter.parentSymbol(symbol)) : symbol", target: "panic-survivors", read: 0, sticky: true },
