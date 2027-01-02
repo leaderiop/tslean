@@ -70,6 +70,17 @@ function headOf(words: readonly Word[]): "statement" | "function" | "other" {
   return [before, second, third].some((word, i) => word?.kind === SyntaxKind.FunctionKeyword && (i < 2 || second?.kind === SyntaxKind.AsteriskToken)) ? "function" : "other"
 }
 
+/** Does a value end with the word at `i`, which is no `)` and no `}`? */
+function endsValue(words: readonly Word[], i: number): boolean {
+  const [kind, before] = [words[i]?.kind, words[i - 1]?.kind]
+  if (kind === undefined) return false
+  if (isMemberName(words, i) || kind === SyntaxKind.Identifier || ENDS_A_VALUE.has(kind)) return true
+  if (kind === SyntaxKind.AwaitKeyword || kind === SyntaxKind.YieldKeyword) return false
+  // `for (const x of /a/…)`, and a name `of`. The other words after `with` in the list of TypeScript (`type`, `from`) are names in JavaScript.
+  if (kind === SyntaxKind.OfKeyword) return !(before === SyntaxKind.Identifier || before === SyntaxKind.CloseBracketToken || before === SyntaxKind.CloseBraceToken)
+  return kind > SyntaxKind.WithKeyword
+}
+
 /** Is the word at `i` a key of an object, `{ name: …`? In `a ? name : b` it is a value. */
 const isKey = (words: readonly Word[], i: number): boolean =>
   words[i + 1]?.kind === SyntaxKind.ColonToken && (words[i - 1]?.kind === SyntaxKind.OpenBraceToken || words[i - 1]?.kind === SyntaxKind.CommaToken)
@@ -113,11 +124,7 @@ function wordsOf(text: string): readonly Word[] {
     const word = words.at(-1)
     if (word === undefined) return false
     if (word.kind === SyntaxKind.CloseParenToken || word.kind === SyntaxKind.CloseBraceToken) return !ends
-    if (isMemberName(words, words.length - 1) || word.kind === SyntaxKind.Identifier || ENDS_A_VALUE.has(word.kind)) return true
-    if (word.kind === SyntaxKind.AwaitKeyword || word.kind === SyntaxKind.YieldKeyword) return false
-    // `for (const x of /a/…)`, and a name `of`. The other words after `with` in the list of TypeScript (`type`, `from`) are names in JavaScript.
-    if (word.kind === SyntaxKind.OfKeyword) return !(words.at(-2)?.kind === SyntaxKind.Identifier || words.at(-2)?.kind === SyntaxKind.CloseBracketToken || words.at(-2)?.kind === SyntaxKind.CloseBraceToken)
-    return word.kind > SyntaxKind.WithKeyword
+    return endsValue(words, words.length - 1)
   }
   for (let kind = nextWord(scanner); kind !== SyntaxKind.EndOfFile; kind = nextWord(scanner)) {
     if ((kind === SyntaxKind.SlashToken || kind === SyntaxKind.SlashEqualsToken) && !divides()) kind = scanner.reScanSlashToken()
@@ -357,13 +364,17 @@ interface Brackets {
   readonly inBraces: (i: number) => readonly [number, number] | undefined
   /** The last word of the body of an arrow function that begins at `from` without braces. */
   readonly endOfValue: (from: number) => number
+  /** The bracket that the word at `i` stands in. */
+  readonly around: (i: number) => number | undefined
 }
 function bracketsOf(words: readonly Word[]): Brackets {
   /** For each bracket the word that closes it. */
   const ends = new Map<number, number>()
   const open: number[] = []
+  const around: (number | undefined)[] = []
   for (const [i, { kind }] of words.entries()) {
     if (CLOSES.has(kind)) ends.set(open.pop() ?? -1, i)
+    around.push(open.at(-1))
     if (OPENS.has(kind)) open.push(i)
   }
   const kindAt = (i: number): SyntaxKind | undefined => words[i]?.kind
@@ -389,29 +400,52 @@ function bracketsOf(words: readonly Word[]): Brackets {
   }
   return {
     kindAt, endOfValue,
+    around: (i) => around[i],
     after: (i) => (ends.get(i) ?? words.length) + 1,
     inBraces: (i) => (kindAt(i) === SyntaxKind.OpenBraceToken ? [i, ends.get(i) ?? i] : undefined),
   }
 }
 
-/** The bodies of the functions of a file that it does not call where it writes them: what stands in one runs later, or never. In doubt something is no such body. */
+/** The bodies of the functions of a file that it does not use where it writes them: what stands in one runs later, or never. In doubt something is no such body. */
 function bodiesOf(words: readonly Word[]): readonly (readonly [number, number])[] {
-  const { kindAt, after, inBraces, endOfValue } = bracketsOf(words)
+  const { kindAt, after, inBraces, endOfValue, around } = bracketsOf(words)
   const openedBy = new Map(words.flatMap(({ kind }, i) => (kind === SyntaxKind.OpenParenToken ? [[after(i) - 1, i] as const] : [])))
+  /** By the `{` of its body, where a class begins. */
+  const classes = new Map(words.flatMap(({ kind }, i) => {
+    if (kind !== SyntaxKind.ClassKeyword || isMemberName(words, i)) return []
+    let open = i + 1
+    while (open < words.length && kindAt(open) !== SyntaxKind.OpenBraceToken) open = OPENS.has(kindAt(open)!) ? after(open) : open + 1
+    return [[open, i] as const]
+  }))
+  const headAt = (open: number): ReturnType<typeof headOf> => headOf(words.slice(Math.max(0, open - 3), open))
+  /** Is the value with these first and last words called, made with `new` or asked for a member where it stands, alone or as a part of what stands in brackets? */
+  const isUsed = (first: number, last: number, isArrow: boolean): boolean => {
+    let [from, to] = [first, last]
+    for (;;) {
+      // An arrow function without brackets around it takes nothing of this.
+      if (GOES_ON.has(kindAt(to + 1)) && !(isArrow && from === first)) return true
+      if (kindAt(from - 1) === SyntaxKind.NewKeyword) return true
+      const open = around(from)
+      if (open === undefined || kindAt(open) !== SyntaxKind.OpenParenToken || headAt(open) !== "other" || kindAt(open - 1) === SyntaxKind.CloseParenToken || endsValue(words, open - 1)) return false
+      ;[from, to] = [open, after(open) - 1]
+    }
+  }
   return words.flatMap((word, i): readonly (readonly [number, number])[] => {
     const isArrow = word.kind === SyntaxKind.EqualsGreaterThanToken
     const open = openedBy.get(i)
     // `if (x) {` and `catch (error) {` are no functions, and after `extends (Base) {` comes the body of a class.
-    if (!isArrow && (open === undefined || words[i + 1]?.isFirst !== false || headOf(words.slice(Math.max(0, open - 3), open)) === "statement" || NO_METHOD.has(kindAt(open - 1)))) return []
+    if (!isArrow && (open === undefined || words[i + 1]?.isFirst !== false || headAt(open) === "statement" || NO_METHOD.has(kindAt(open - 1)))) return []
     const body = inBraces(i + 1) ?? (isArrow ? ([i + 1, endOfValue(i + 1)] as const) : undefined)
     if (body === undefined) return []
-    const next = kindAt(body[1] + 1) === SyntaxKind.CloseParenToken ? body[1] + 2 : body[1] + 1
-    const isCalled = kindAt(next) === SyntaxKind.OpenParenToken || (isDot(words[next]) && CALLS.has(words[next + 1]?.text ?? ""))
-    return isCalled ? [] : [body]
+    if (isArrow) return isUsed(openedBy.get(i - 1) ?? i - 1, body[1], true) ? [] : [body]
+    if (headAt(open!) === "function") return isUsed(words.findLastIndex(({ kind }, at) => at < open! && kind === SyntaxKind.FunctionKeyword), body[1], false) ? [] : [body]
+    // What makes an object of a class runs its constructor.
+    const braces = kindAt(open! - 1) === SyntaxKind.ConstructorKeyword ? around(open!) : undefined
+    const first = braces === undefined ? undefined : classes.get(braces)
+    return first !== undefined && isUsed(first, after(braces!) - 1, false) ? [] : [body]
   })
 }
 const NO_METHOD: ReadonlySet<SyntaxKind | undefined> = new Set([SyntaxKind.ExtendsKeyword, SyntaxKind.CatchKeyword, SyntaxKind.SwitchKeyword])
-const CALLS: ReadonlySet<string> = new Set(["call", "apply"])
 
 /** Where the first `await` stands that runs while an ES module is loaded: in no `async` function, for in any other function it is an error of the syntax. In doubt an
  * `await` runs: then a program is refused that Node would load, and never the other way round. */

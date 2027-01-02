@@ -1341,7 +1341,9 @@ Where the module that it asks for is an ES module, the importing file, and each 
 The first two cases are also looked for in a package, and in JavaScript of the project behind a declaration. There every import of the project counts, by whatever
 kind of file: a CommonJS file of a package asks by `require` too. So does an ES module that makes itself a `require` with
 `createRequire`: each text that such a file calls something with counts, whatever the name. A cycle that lies wholly in such code is refused as well. A `require` in a function
-of such code does not count, unless the function is called where it is written: the loading may fail by it then, but it is not known to. The text is read as words, and where it is not clear whether an
+of such code does not count, unless the function is used where it is written: called, made with `new`, or asked for a member, in brackets or not. The loading may fail by it then, but it is not known to, and
+each claim about a program with such code assumes that its loading ends normally (T-P6-863). A `require` in a block counts as one that runs: whether the condition holds, and whether a `catch` takes the
+error, is not looked at, so a package that Node loads can be refused, and the message says that the import can fail. The text is read as words, and where it is not clear whether an
 `await` belongs to a function without braces, it runs. What such code exports by the other two names
 is not looked at: its declarations are believed.
 

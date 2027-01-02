@@ -440,7 +440,7 @@ function saidOf({ by, name, isDeep }: WrongRequire, where: string, other: string
   const asked = `\`require\` of the ES module ${JSON.stringify(name)} ${where}`
   if (isDeep === true) {
     const why = by === "waits" ? `an \`await\` runs while that module loads ${other}, and Node waits in no \`require\`` : `that module loads the ${other === "" ? "importing file" : `file that asks for it ${other}`}, and Node refuses such a cycle`
-    return `the import of ${JSON.stringify(name)} ${where} fails, for the code behind it asks by \`require\` for an ES module, and ${why}: the file never loads, ${so}. Load that package by an \`import()\` in a function, or take another release of it`
+    return `the import of ${JSON.stringify(name)} ${where} can fail, for the code behind it asks by \`require\` for an ES module, and ${why}: where that line runs and nothing catches its error, the file never loads, ${so}. Load that package by an \`import()\` in a function, or take another release of it`
   }
   switch (by) {
     case "waits":

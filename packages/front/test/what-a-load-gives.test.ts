@@ -31,6 +31,10 @@ const dep = (code: string, more: Files = {}): Files => ({ "node_modules/dep/pack
 const COMMONJS: Files = { "node_modules/dep/package.json": '{ "name": "dep", "main": "./i.js", "types": "./i.d.ts" }' }
 const PACKAGE = `import { rate } from "dep"\nexport const two = (): number => rate\n${total("n + 2")}`
 
+/** A CommonJS package with this line, where `w.mjs` waits. */
+const lineOf = (line: string): Files => ({ ...dep(`exports.rate = 2;\n${line}\n`, { ...COMMONJS, "node_modules/dep/w.mjs": "await 0\n" }), "main.ts": PACKAGE })
+const ASKS = '{ require("./w.mjs") }'
+
 /** `main.ts` is CommonJS, `main.mts` and each `.mts` an ES module. */
 const WRONG: readonly Row[] = [
   ["the export with the name of the whole", { "m.mts": WHOLE, "main.ts": RATE }, "8", 'gives the value that it exports as "module.exports" (m.mts:3:10)'],
@@ -85,6 +89,10 @@ const WRONG: readonly Row[] = [
   ["an `await` in what decorates a method", { "tsconfig.json": programConfig({ compilerOptions: { target: "es2024", lib: ["ES2024"], strict: true, types: [], module: "nodenext", moduleResolution: "nodenext", experimentalDecorators: true }, include: ["*.ts", "*.mts"] }), "m.mts": "const d = (x: unknown) => (...a: unknown[]): void => void [x, a]\nexport const rate = 2\nexport class A { @d(await 0) m(p: number) { return p } }\n", "main.ts": RATE }, NEVER, `${AWAIT} (m.mts:3:21)`],
   ["a package whose CommonJS file asks for one of its ES modules", { ...dep('import c from "./c.cjs"\nexport const rate = c.rate\n', { "node_modules/dep/c.cjs": 'exports.rate = require("./w.js").rate\n', "node_modules/dep/w.js": 'export { rate } from "./x.js"\n', "node_modules/dep/x.js": "export const rate = await 2\n" }), "main.mts": PACKAGE }, NEVER, "(node_modules/dep/x.js:1:21)"],
   ["a CommonJS package that asks for it in a block below a call", { ...dep('exports.rate = 2\nObject(1)\n{ require("./w.mjs") }\n', { ...COMMONJS, "node_modules/dep/w.mjs": "await 0\n" }), "main.ts": PACKAGE }, NEVER, "(node_modules/dep/w.mjs:1:1)"],
+  ...[`new function () ${ASKS}`, `new (function () ${ASKS})`, `new class { constructor() ${ASKS} }`, `new (class A extends Object { constructor() ${ASKS} })()`, `(() => ${ASKS})?.()`, `((() => ${ASKS}))()`, `(() => ${ASKS})["call"]()`, `(() => require("./w.mjs"))()`,
+    `(0, () => ${ASKS})()`, `void function named() ${ASKS}()`, `(function () ${ASKS})\`\``, `((() => ${ASKS}).bind(null))()`]
+    .map((line): Row => [`a CommonJS package that uses a function where it is written: ${line}`, lineOf(line), NEVER, "(node_modules/dep/w.mjs:1:1)"]),
+  ...[`try ${ASKS} catch {}`, `if (false) ${ASKS}`].map((line): Row => [`Node loads it, and the message says only that it can fail: ${line}`, lineOf(line), "3", "can fail, for the code behind it asks by `require` for an ES module, and an `await` runs while that module loads (node_modules/dep/w.mjs:1:1), and Node waits in no `require`: where that line runs and nothing catches its error"]),
   ["a CommonJS package that asks for the ES module which loads it", { ...dep('exports.rate = 2\nrequire("../../main.mjs")\n', COMMONJS), "main.mts": PACKAGE }, "ERR_REQUIRE_CYCLE_MODULE", "and that module loads the importing file"],
   ["own JavaScript that waits", { "m.d.mts": "export declare const rate: number\n", "m.mjs": WAITS, "main.ts": `import { rate } from "./m.mjs"\nexport const two = (): number => rate\n${total("n + 2")}` }, NEVER, `${AWAIT} (m.mjs:2:1)`],
   ["a module that gets the name of the whole from another", { "n.mts": "export const r = { rate: 7 }\n", "m.mts": 'export { r as "module.exports" } from "./n.mjs"\nexport const rate = 2\n', "main.ts": RATE }, "8", '"module.exports" (m.mts:1:10)'],
@@ -128,6 +136,8 @@ const RIGHT: readonly Row[] = [
   ["a package that asks for the file in a function", { ...dep('import { createRequire } from "node:module"\nconst ask = createRequire(import.meta.url)\nexport const rate = 2\nexport const later = () => ask("./w.mjs")\n', { "node_modules/dep/w.mjs": 'import "./i.js"\n' }), "main.ts": PACKAGE }, "3"],
   ["a `require` in a function", { "m.mts": WAITS, "main.ts": `declare function require(name: string): unknown\nexport const later = (): unknown => require("./m.mjs")\n${total("n")}` }, "1"],
   ["a `require` in the default of a parameter", { "m.mts": WAITS, "main.ts": `declare function require(name: string): { rate: number }\nexport const o = { m(p = require("./m.mjs").rate) { return p } }\n${total("n")}` }, "1"],
+  ...[`exports.later = () => ${ASKS}`, `exports.later = (() => ${ASKS})`, `const later = () => ${ASKS}\n[1].map(String)`, `function later() ${ASKS}`, `class A { constructor() ${ASKS} }`, `new class { later() ${ASKS} }`, `new function () { this.later = () => ${ASKS} }`,
+    `Promise.resolve().then(() => ${ASKS}).catch(() => 0)`, `if ((() => ${ASKS})) (1)`, `const later = (f = () => ${ASKS}) => f`].map((line): Row => [`a CommonJS package with a function that runs later, or never: ${line}`, lineOf(line), "3"]),
   ["a package that waits, for an ES module", { ...dep("export const rate = 2\nawait 0\n"), "main.mts": PACKAGE }, "3"],
   ["a package that loads a file of the project which waits, for an ES module", { ...dep('import "../../w.mjs"\nexport const rate = 2\n'), "w.mts": "await 0\nexport {}\n", "main.mts": PACKAGE }, "3"],
   ["a package that loads the ES module which asks for it", { ...dep('import "../../main.mjs"\nexport const rate = 2\n'), "main.mts": PACKAGE }, "3"],
