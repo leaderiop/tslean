@@ -19,6 +19,7 @@ touches:
   - "packages/front/test/support/effect-loads.ts"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/gen-effect-loads.mjs"
+  - "tests/run-generators.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
