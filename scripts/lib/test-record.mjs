@@ -379,6 +379,8 @@ const SELINUX = ["/sys/fs/selinux", "/selinux"]
 const VITEST_TIMES = /^node_modules\/\.vite\/vitest\/[0-9a-f]{40}\/results\.json$/
 
 const NOT_WHOLE = "the log of the run is not whole"
+/** The kinds of line that the tracer writes, each a letter, with the error of the call. Of another line nobody can say what the run asked: there is no key. */
+const LINE = /^[dfilmnrsuvwx]\0\d+$/
 
 const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir : `${dir}/`)
 
@@ -443,6 +445,10 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [], isOu
   if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: NOT_WHOLE, installed: new Set(), seen: new Map(), opened: null, wrote: [] }
   for (let i = 0; i + 3 < fields.length; i += 4) {
     const [operation, error, first, second] = fields.slice(i, i + 4)
+    if (!LINE.test(`${operation}\0${error}`)) {
+      reasons.add(`has a line in its log that is not understood (${operation} ${error})`)
+      continue
+    }
     if (operation === "n") {
       if (first === "shared:") reasons.add("uses memory, a semaphore or a queue that other processes can find")
       else if (first.startsWith("family:") || !isOwn(first.slice("unix:".length))) reasons.add(`connects (${first})`)

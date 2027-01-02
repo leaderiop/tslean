@@ -375,7 +375,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
   })
 
   describe.runIf(overlays)("a program that joins what another program has (T-P6-855)", () => {
-    /** A program starts another one with users, processes and mounts of its own, does `joins` in C, and then `then` in a child. `user`, `pid`, `mnt`: those of the other one. */
+    /** A program starts another one with users, processes, mounts and a host name of its own, does `joins` in C, and then `then` in a child. `user`, `pid`, `mnt`: those of the other one. */
     const joining = (joins: string, then = "show(\"a/one.txt\")") => {
       writeFileSync(path.join(dir, "join.c"), `#define _GNU_SOURCE
 #include <fcntl.h>
@@ -402,7 +402,7 @@ int main(void) {
   if (pipe(ready) != 0) return 1;
   int other = fork();
   if (other == 0) {
-    if (unshare(CLONE_NEWUSER | CLONE_NEWPID | CLONE_NEWNS) != 0) _exit(1);
+    if (unshare(CLONE_NEWUSER | CLONE_NEWPID | CLONE_NEWNS | CLONE_NEWUTS) != 0) _exit(1);
     /* The first process of the new space: without one nobody can be started in it. */
     if (fork() == 0) { write(ready[1], "1", 1); pause(); }
     pause();
@@ -445,6 +445,7 @@ int main(void) {
       ["the mounts, and does not say so", `${USER} && setns(mnt, 0) == 0`],
       ["the users, and does not say so", "setns(user, 0) == 0"],
       ["several kinds and the mounts among them, by a handle of the process", "setns(handle, CLONE_NEWUSER | CLONE_NEWPID | CLONE_NEWNS) == 0"],
+      ["the users and a kind that nobody here has judged, the host name", "setns(handle, CLONE_NEWUSER | CLONE_NEWUTS) == 0"],
     ])("%s: no key", (_, joins) => {
       const { status, none } = joining(joins, "0")
       expect({ status, none }).toEqual({ status: 0, none: expect.stringContaining(VIEW) })
@@ -1254,6 +1255,12 @@ describe("from a log to a list", () => {
   it("a list of the root is a list; a write that failed is a look", () => {
     expect(read(["l", 0, "/r/tree"]).lists).toEqual([""])
     expect(read(["w", 17, "/r/tree/x"], ["d", 17, "/r/tree/y"]).looks).toEqual(["x", "y"])
+  })
+
+  it("no key: a line of a kind that the reader does not know, or without the number of an error, whatever else the log says (T-P6-855)", () => {
+    const row = (operation: string, error: number | string) => Buffer.from(`r\x000\0/r/tree/a\0\0${operation}\0${error}\0/r/tree/b\0\0`)
+    for (const [operation, error] of [["q", 0], ["O", 0], ["", 0], ["rs", 0], ["r", ""], ["r", "x"], ["r", "-1"]] as const) expect(readLog(row(operation, error), { root: "/r/tree" }).none, `${operation} ${error}`).toBe(`has a line in its log that is not understood (${operation} ${error})`)
+    for (const operation of "dilrswx") expect(readLog(row(operation, 0), { root: "/r/tree" }).none, operation).toBeNull()
   })
 
   it("several reasons are all named", () => {
