@@ -25,7 +25,7 @@ ccr: null
 
 # T-P6-897 — The command runs from an installed package
 
-> **Filed 2027-01-02 under PROTOCOL §16** (O6) by obj-O6, by decision of the coordinator. Nothing is built before the starts per gate are counted and T-P6-883 has landed.
+> **Filed 2027-01-02 under PROTOCOL §16** (O6) by obj-O6, by decision of the coordinator. It is a fault and not only a cost, so it begins as soon as T-P6-883 has landed.
 
 ## Goal
 Who installs ts-lean can run it, and does not pay at each start for taking types out of our sources.
@@ -36,8 +36,9 @@ Who installs ts-lean can run it, and does not pay at each start for taking types
 - **No compile cache:** Node compares only the length and the CRC-32 of a source with the entry. Who can write into the folder can put other code there, so a verdict could be changed. It is used neither for the shipped verifier nor for the tests.
 
 ## Instructions
-1. The starts per gate (front, cli, a full run) are counted first. They decide which tests, beyond those that start the shipped command, run the built form.
-2. The touches are completed when the form of the build is chosen.
+1. First a row that packs the packages as they would be published, installs them in a real `node_modules` outside the repository, and runs `--help` and a small `verify` there, under both Nodes. Nothing is published.
+2. The starts per gate (front, cli, a full run) decide only which tests, beyond those that start the shipped command, run the built form.
+3. The touches are completed when the form of the build is chosen.
 
 ## Acceptance criteria
 - [ ] The command runs from a packed and installed package, in Node 22.22.0 and 26.13.0, and its verdicts and reports are those of the sources
