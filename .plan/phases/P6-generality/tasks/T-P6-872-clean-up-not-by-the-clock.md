@@ -21,6 +21,8 @@ touches:
   - "tests/support/removed-at-end.d.mts"
   - "tests/removed-at-end.test.ts"
   - "vitest.config.ts"
+  - "scripts/check-gate-readers.mjs"
+  - "tests/gate-readers.test.ts"
 kpis: []
 adrs: []
 evidence: []
