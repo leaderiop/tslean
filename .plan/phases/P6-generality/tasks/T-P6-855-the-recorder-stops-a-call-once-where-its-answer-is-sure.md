@@ -14,7 +14,10 @@ touches:
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/net.mjs"
+  - "scripts/lib/leftovers.mjs"
+  - "scripts/test-record.mjs"
   - "tests/test-record.test.ts"
+  - "tests/leftovers.test.ts"
   - "tests/test-reuse-modules.test.ts"
 kpis: []
 adrs: []
