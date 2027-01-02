@@ -40,6 +40,7 @@ touches:
   - packages/cli/test/golden/corpus.report.digest.json
   - packages/cli/test/merged-values.test.ts
   - packages/cli/test/proven-limits.test.ts
+  - "packages/cli/test/lean-carry.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
