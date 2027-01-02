@@ -41,6 +41,7 @@ touches:
   - "packages/drt/src/clean-start.ts"
   - "packages/drt/src/without-runner.ts"
   - "packages/drt/test/one-throw.test.ts"
+  - "packages/drt/test/module-form.test.ts"
   - "packages/cli/src/node-cli.d.ts"
   - "scripts/lib/gate-rules.mjs"
   - "tests/program-runs.test.ts"
@@ -100,3 +101,6 @@ The compiler does what the project's tsconfig says. With `generateTrace` it writ
 - Not run: the whole suites of front, translate and cli; `pnpm check`; mutation tests.
 - Open: rebase on main after T-P6-859 and T-P6-860; the recordings are made again if a name changes.
 - Next: review by a92d7a85af4dcdf1b.
+
+### 2027-01-02T04:10Z · obj-O1 · note: one more row, head 0b189fa71
+- All test files of the DRT had not run before the review was asked for. They ran with T-P6-868 on top, and one row was red by this change: `module-form.test.ts` made a Node without `registerHooks` with a file of `--require`, which the worker does not get any more. The row now takes the function away in the first line of the worker. Its file is green with Node 26 (12 of 12) and 22.22.0 (12 of 12). No source changed.

@@ -3,7 +3,7 @@ id: T-P6-868
 title: "The module of a schema that inputs are drawn from runs in a thread of its own, with a clean start"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T02:20Z
 size: M
@@ -73,11 +73,25 @@ Only `ts-lean drt` loads a schema (`withSchemaDomains`, `packages/cli/src/comman
 
 ## Acceptance
 
-- [ ] A schema whose check uses what a `--require` file changes: the same inputs and the same domain as without the file; red before
-- [ ] A module of a schema that changes `Math.max` or calls `process.exit` at its top level does nothing to ts-lean, and the report says what happened
-- [ ] A module of a schema that ends the process, or never returns, gives no result that looks like one: no exit code 0, and a reason at the declaration; a row for each
-- [ ] The row with another `BigInt`: the verdict stays `fail`
-- [ ] The inputs that the corpus draws for a seed are the same as before
-- [ ] The row of `schema.ts` in `tests/program-runs.test.ts` and in the table of EL-COMP-009 is closed
+- [x] A schema whose check uses what a `--require` file changes: the same inputs and the same domain as without the file; red before
+- [x] A module of a schema that changes `Math.max` or calls `process.exit` at its top level does nothing to ts-lean, and the report says what happened
+- [x] A module of a schema that ends the process, or never returns, gives no result that looks like one: no exit code 0, and a reason at the declaration; a row for each
+- [x] The row with another `BigInt`: the verdict stays `fail`
+- [x] The inputs that the corpus draws for a seed are the same as before
+- [x] The row of `schema.ts` in `tests/program-runs.test.ts` and in the table of EL-COMP-009 is closed
 
 ## Handoff log
+
+### 2027-01-02T04:10Z · obj-O1 · in-progress → review
+- Did: each module of a schema runs in a worker of its own (`packages/drt/src/schema-thread.ts`, started by `SchemaModules` in `schema.ts`), with the options and the environment of the program's worker. `schema.ts`, in the thread of ts-lean, loads neither the module nor Effect; what asks Effect is in `schema-draw.ts`.
+- What goes between the threads: ts-lean sends seeds, the worker draws the value, encodes it there (a copy would lose the prototypes of Effect), and sends the `tsl-value` text. ts-lean reads it and checks it against the type as every other input. To judge a value, ts-lean sends the value that Node is called with.
+- fast-check does not wait for an answer, so a draw has two steps: it draws the seed (`SchemaDraw`), then one question asks for the values of all cases (`drawCases`). `generateCases` stays for functions without a schema, and throws where a schema was not asked.
+- A schema that gives no answer (its module does not load, ends its thread, never returns, or a check throws or gives up; 60 s for one value): no case of the declaration runs, it is in `notRun` and in `harness` with the reason, and the verdict is `fail`. The other declarations run. Before, such a failure ended the whole command, or nothing did.
+- Changed on purpose: with `--jobs` above 1 or a zone the parent loads no schema, since only the shards draw.
+- Red before, green now: another `BigInt` gave `pass` with 12 of 12, now `fail` with 12 divergences; `process.exit(0)` gave exit code 0 and no report, now `fail` with the reason; a file of `--require` changed the drawn values and the judgement, now both are as without it. Without the clean environment in `schema.ts` its row is red.
+- The same inputs: `describeRole` of the corpus with its `RoleName`, 3 seeds of 2,000 cases each, the same hash of all requests on main and here.
+- Checks, before the rebase on 0b189fa71 (8eb940914, the same change): eight of nine quick checks exit 0, `plan-state` is red since the branch does not know the task file. All test files of the DRT, the `drt*` files of cli and five near ones: 1,451 pass, one red by T-P6-867 and repaired there. The new rows with Node 22.22.0: 50 of 50. After the rebase: the two schema files and `module-form` 54 of 54.
+- Tree: 86f984b0387f50ee2717afd2564a1bf6c98ef0b2 (head 62942dd9d, branch `tsl/O1-schema-thread`); base 0b189fa71 of T-P6-867
+- Not run: the corpus with the real oracle (no build of Lean in this worktree), so the pin of the corpus report is for the gate; the whole suites of front, cli and translate; `pnpm check`; mutation tests.
+- A limit: what a module changes still acts on its own schema, as it does in the program. So a changed built-in can change which values the schema takes, and the report counts that.
+- Next: review; it lands with or after T-P6-867.
