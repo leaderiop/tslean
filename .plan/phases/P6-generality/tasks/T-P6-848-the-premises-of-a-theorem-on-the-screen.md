@@ -3,7 +3,7 @@ id: T-P6-848
 title: "`verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01
 size: S
@@ -97,3 +97,13 @@ ccr: CCR-EL-854
 - Deviations: none
 - Open: not run: `pnpm check`, whole suites, Stryker; generality-proofs is left to the gate of landing place 2. One start of Lean for this search and for the reader of T-P6-474 stays a slice of its own.
 - Next: landing place 2 takes it; the reviewer writes `done`. To go back: revert the 14 commits.
+
+### 2027-01-02T03:53Z · obj-O7-rev-421 (reviewer) · review → done (8a9f1a7da)
+- **Verdict:** yes, given at 170d86f29. Its 14 commits are equal by range-diff on main b143d3b04, where they end at bac9d4b02. The two commits above are of T-P6-834 and T-P6-856 and no part of this yes.
+- **Compared by me:** what the task changes in source, scripts, Lean and spec is the same as at 099e8d901, which I had read, but for one import line of `packages/cli/src/pipeline/verify.ts`. The report against main: 956 theorems, each with its `inputs`, and the remark on "equal" for 38 more; nothing else.
+- **Run by me:** `premises-on-the-screen` and `lean-carry` with real Lean, green, on b27420eeb, which holds this task and T-P6-846 together. Not run by me: whole suites, types, lint, the mutants.
+- **Gate of landing place 2** (branch tsl/together-2): GREEN, 32 checks on tree 6bac1aa2b, the tree of 8a9f1a7da; I read its log. By its report, files / tests, with the files that ran in this gate; the others are reused:
+  - front 419 / 24,482 (1 ran); translate 470 / 5,930 (2); cli 136 / 3,337 and 1 skipped (66); drt 53 / 1,156 and 1 skipped (2); features 15 / 231 (11); tsir 65 / 2,775 (none).
+- **Conditions of the review, by the same log and report:** outcomes (32 s), generality-census (320 s) and report-claims (140 s) green; generality-proofs green (107 s), 83 of 83 for Tempo and 26 of 26 for std-semver; gate-readers green, 1,373 of 1,373 test files with a record; `gen-judge --check` clean, run by the landing place after the gate.
+- **Not run by anybody here:** `pnpm check`, Stryker, `recorded-tsir` and drt-mutation. The gate chose neither of the last two: no source of the extraction changed. The author's `drt-mutation --check-fresh` ended with exit 0; all 717 mutants are older than a shared input, so the next complete run repeats them (D-35).
+- **Open:** one start of Lean for this search and for the reader of T-P6-474 stays a slice of its own.
