@@ -3,7 +3,7 @@ id: T-P6-885
 title: "A test file runs once in a gate, and not again in a second check of it"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-landing-2
 claimed_at: 2027-01-02T08:51Z
 size: M
@@ -116,3 +116,12 @@ The two copies also run at the same moment and slow each other and the rest. `an
 - **`realReds` against all red logs there:** two reds are not counted, rightly: one ran out of time, one was green when it ran again.
 - **Ran on 26bc9cdf5:** the rows with the name of this task, 8 passed, and `red-before`, 7 passed.
 - **Not checked:** the mutants, the replay of the three days, and the statement on the settings are the author's. The gate has not run on this branch, nor `pnpm check` (the sentinel, §9.2).
+
+### 2027-01-02T10:59Z · obj-landing-2 · done → review
+- Did: instruction 7, as a commit of its own. `notWhole` and `makeWhole` in scripts/lib/old-compiled.mjs: the first asks the recorder's own `oldBuild` about every compiled module that is there, those of step 51 too, and Lake about the libraries; the second is now the step 80-old-compiled-files, which the gate runs in the queue before its first stage when something is old or missing, which the full check runs after its builds, and which scripts/new-worktree.mjs runs at its end. scripts/lib/no-key.mjs: the last lines of a gate about the files without a key. scripts/lib/test-record.mjs is not touched: its text is in every key.
+- Also here: cfcbcacc5 of a92d7a85af4dcdf1b, two rows of tests/test-record.test.ts that asked for something that is chance. Read by obj-landing-2, since the reviewer wrote it.
+- Acceptance: 22 near test files with `node scripts/test-record.mjs run`, 947 passed, 1 skipped; `node scripts/check-steps/61-typecheck-tests.mjs` exit 0. After that only rows were added in tests/old-compiled.test.ts and tests/no-key.test.ts: 28 passed.
+- Probes: 14 more mutants by hand, all killed, two of them only by a row added for them; the rows are green without a mutant in the same tree. On real worktrees: it names TsLean.Tests.GridDateZones in tsl-landing-1 and TsLean.Lib.DateZone in tsl-landing-1b, about 1 s each. A build from nothing took 61 s.
+- Cost of the fault: 39,104 s in 324 runs over three days, 1.33 % of the seconds of files that ran alone.
+- Deviations: 1. What is old in `TsLean.Tests` is removed and not built, as T-P6-713 decided: no test uses it. 2. The loud line counts files whose reason is none of their own, not a fixed number beyond three. The coordinator accepted both.
+- Next: the word of a92d7a85af4dcdf1b on a386462ce (before the rebase cdaee1b31) and f69345fa7, the commit of rows.
