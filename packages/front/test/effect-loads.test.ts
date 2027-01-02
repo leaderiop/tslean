@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { TABLE, tableOfEffect } from "../../../scripts/gen-effect-loads.mjs"
 import { saidIn } from "../src/lower/loads-the-project.ts"
 import { WORK } from "../src/node-file.ts"
+import { REPO } from "./support/construct-samples.ts"
+import { TABLE, tableOfEffect } from "./support/effect-loads.ts"
 
 /** T-P6-876: what the files of Effect load is kept, by their content. So no extraction reads them as words, and a file that somebody changed is read. */
 describe("what the files of Effect load is kept", () => {
-  const text = readFileSync(fileURLToPath(new URL("../../../node_modules/effect/dist/Option.js", import.meta.url)), "utf8")
+  const text = readFileSync(path.join(REPO, "node_modules/effect/dist/Option.js"), "utf8")
   const reads = (path: string, code: string): { readonly names: readonly (string | undefined)[]; readonly texts: number } => {
     const before = WORK.texts
     const names = saidIn(path, code).loads.map(({ name }) => name)
@@ -17,7 +18,7 @@ describe("what the files of Effect load is kept", () => {
 
   // After a change of the reader, or of the installed release: node --experimental-strip-types scripts/gen-effect-loads.mjs
   it("the table is what the reader says of each file now", () => {
-    expect(readFileSync(TABLE, "utf8")).toBe(tableOfEffect())
+    expect(readFileSync(path.join(REPO, TABLE), "utf8") === tableOfEffect(), "node --experimental-strip-types scripts/gen-effect-loads.mjs").toBe(true)
   })
 
   it("a file of the release is not read as words, whatever its place is called", () => {

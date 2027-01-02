@@ -624,6 +624,8 @@ const NO_CLAIM_OF_A_HASH = /^\s*(?:(?:text|olean): "[0-9a-f]{64}"|"TsLean[\w.]*"
  * Every `--check` of the table has its command here or a reason in `NOT_MADE`; tests/gate-table.test.ts is red for one that has neither.
  */
 export const MAKERS = [
+  // First, for every extraction takes what stands in it.
+  { check: "front-suite", reads: ["packages/front/src/lower/loads-the-project.ts", "packages/front/src/tsapi.ts", "packages/front/test/support/effect-loads.ts", "pnpm-lock.yaml"], writes: [["packages/front/src/lower/effect-loads.json", null]], run: strip("scripts/gen-effect-loads.mjs") },
   { check: "outcomes", reads: [FRONT, ...CORPUS_CODE, "fixtures/apps/", "fixtures/tsconfig.json"], writes: [["fixtures/golden/tsir/", null]], run: strip("scripts/gen-tsir-goldens.mjs") },
   { check: "static-steps", reads: ["fixtures/golden/tsir/", TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLeanCorpus/", null], ["lean/TsLeanCorpus.lean", null]], run: strip("scripts/gen-corpus-lean.mjs") },
   { check: "emission", reads: ["packages/translate/test/fixtures/loops/", FRONT, TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLean/Examples/EmittedLoops.lean", null]], run: strip("scripts/gen-loop-examples.mjs") },
