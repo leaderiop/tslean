@@ -16,7 +16,8 @@ touches:
   - "packages/front/test/effect-loads.test.ts"
   - "packages/front/test/cycle-outside.test.ts"
   - "packages/front/test/src-memo-order.test.ts"
-  - "scripts/gen-effect-loads.d.mts"
+  - "packages/front/test/support/effect-loads.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/gen-effect-loads.mjs"
 kpis: [TSL-S2]
 adrs: []
