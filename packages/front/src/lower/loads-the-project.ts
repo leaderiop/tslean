@@ -67,10 +67,22 @@ function headOf(words: readonly Word[]): "statement" | "function" | "other" {
 const isKey = (words: readonly Word[], i: number): boolean =>
   words[i + 1]?.kind === SyntaxKind.ColonToken && (words[i - 1]?.kind === SyntaxKind.OpenBraceToken || words[i - 1]?.kind === SyntaxKind.CommaToken)
 
+/** Space and comments between two words. Most of an installed package is comments, and the scanner takes them sign by sign. */
+const BETWEEN = /(?:\s+|\/\*[^]*?\*\/|\/\/.*)*/y
+const LINE_BREAK = /[\n\r\u2028\u2029]/
+
 /** The words of a file. A `/` after a value divides, and elsewhere it begins a regular expression, in which a quote begins no text. So each bracket is kept with what
  * it is: after `if (x)` and after a block comes a statement, and after `(x)` and an object a `/` divides. */
 function wordsOf(text: string): readonly Word[] {
-  const scanner = createScanner(true, undefined, text.replace(/^#!.*/, (line) => " ".repeat(line.length)))
+  const code = text.replace(/^#!.*/, (line) => " ".repeat(line.length))
+  const scanner = createScanner(true, undefined, code)
+  /** Goes on behind the space and the comments at `from`. Is there a line break in them? */
+  const passes = (from: number): boolean => {
+    BETWEEN.lastIndex = from
+    BETWEEN.test(code)
+    scanner.resetTokenState(BETWEEN.lastIndex)
+    return LINE_BREAK.test(code.slice(from, BETWEEN.lastIndex))
+  }
   const words: Word[] = []
   const open: ("template" | "block" | "value")[] = []
   /** For each `(` what stands before it, and for each `{` whether the body of a function begins there that has `arguments` of its own. An arrow function has none. In
@@ -79,6 +91,7 @@ function wordsOf(text: string): readonly Word[] {
   const bodies: boolean[] = []
   let head: (typeof heads)[number] | undefined
   let end = 0
+  let isBelow = passes(end)
   let braces = 0
   /** Whether a statement comes after the last word, a `)` or a `}`. */
   let ends = false
@@ -105,7 +118,7 @@ function wordsOf(text: string): readonly Word[] {
     if (kind === SyntaxKind.TemplateHead) open.push("template")
     if (kind === SyntaxKind.CloseBraceToken && open.at(-1) === "template") kind = scanner.reScanTemplateToken(false)
     const start = scanner.getTokenStart()
-    const isFirst = words.length === 0 || scanner.hasPrecedingLineBreak()
+    const isFirst = words.length === 0 || isBelow || scanner.hasPrecedingLineBreak()
     if (kind === SyntaxKind.OpenParenToken) heads.push(headOf(words))
     if (kind === SyntaxKind.CloseParenToken) head = heads.pop()
     if (kind === SyntaxKind.OpenBraceToken) {
@@ -118,9 +131,10 @@ function wordsOf(text: string): readonly Word[] {
     }
     if (kind === SyntaxKind.CloseBraceToken || kind === SyntaxKind.CloseParenToken || kind === SyntaxKind.TemplateTail) ends = open.pop() === "block"
     // At a sign the scanner still has the text of the word before it.
-    const isSign = kind >= SyntaxKind.OpenBraceToken && kind < SyntaxKind.Identifier
+    const isSign = kind === SyntaxKind.Unknown || (kind >= SyntaxKind.OpenBraceToken && kind < SyntaxKind.Identifier)
     words.push({ kind, text: isSign ? "" : scanner.getTokenValue(), start, isOutside: braces === 0, isOfFile: !bodies.includes(true), isFirst, isJoined: start === end })
     end = scanner.getTokenEnd()
+    isBelow = passes(end)
   }
   return words
 }

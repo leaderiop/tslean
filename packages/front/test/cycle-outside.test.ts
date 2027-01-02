@@ -253,6 +253,17 @@ describe("an import cycle through code that is not of the program (T-P6-847)", (
     expect(JSON.parse(outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script], { processorMs: 30_000 }))).toEqual([[], [["./w", 10]], [["./w", 10]]])
   })
 
+  // Space and comments are passed over in one step, and a comment that does not end is no comment to it.
+  it.each([
+    ["/* require('a') */ require('b') // require('c')\n/** import('d')\n */ import('e')", ["b", "e"]],
+    ["const s = `/* ${/* require('a') */ require('b')} */`; require('c')", ["b", "c"]],
+    ["const r = /[/*]/; require('a') /* */", ["a"]],
+    ["f()\n/* a */ /b/.test(require('a'))", ["a"]],
+    ["// a\u2028require('a')\n/**/require('b')", ["a", "b"]],
+    ["require('a') /* require('b')", ["a"]],
+    ["const f = function (a) /*\n*/ { return arguments[0] }", []],
+  ])("the loads of %j", (text, names) => expect(saidIn(`between ${text}`, text).loads.map(({ name }) => name)).toEqual(names))
+
   describe("what is done once", () => {
     const work = async (dir: string) => {
       const before = { ...WORK }

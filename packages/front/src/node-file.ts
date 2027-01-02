@@ -307,7 +307,6 @@ export function filesOfNode(disk: Disk = new Disk()): FileOfNode {
     return { answer, otherwise }
   }
 
-  const answers = new Map<string, NodeAnswer>()
   return (importer, text, how) => {
     let from: string
     try {
@@ -315,10 +314,7 @@ export function filesOfNode(disk: Disk = new Disk()): FileOfNode {
     } catch {
       return { answer: { is: "unknown", why: "the file that imports is not on the disk" }, otherwise: [] }
     }
-    const key = `${how} ${dirname(from)}\0${text}`
-    const known = answers.get(key) ?? answerOf(from, text, how)
-    answers.set(key, known)
-    return known
+    return answerOf(from, text, how)
   }
 }
 
