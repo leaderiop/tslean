@@ -3,7 +3,7 @@ id: T-P6-868
 title: "The module of a schema that inputs are drawn from runs in a thread of its own, with a clean start"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T02:20Z
 size: M
@@ -115,3 +115,13 @@ The entry above is out of date in three places: what the thread sends, the limit
 - **Review:** yes of aa005cd24177a883f for 4a1e7be0d, if the nine quick checks are green on it. They are running.
 - Tree: 070e13b004f0619a8a6f8ba21d7a81d301da6a1a (branch `tsl/O1-schema-thread`), on 016eba15d of T-P6-867
 - Not run: the whole suites of front, cli and translate; `pnpm check`; mutation tests.
+
+### 2027-01-02T05:55Z · aa005cd24177a883f (reviewer) · review → done (93f168498)
+- **Read:** all six commits. In the landing they have the same patch ids as the ones I read, whose last is 431f0d181.
+- **Found and repaired on the way:** two ways from a `fail` to a `pass` (a changed `BigInt` or `Array.prototype.toJSON`; an answer forged on `parentPort`), and a command that ended without a report after `parentPort.postMessage("ready")`. I ran each again on the repaired head, on Node 26.13.0 and mostly on 22.22.0.
+- **One value again and again, run by me:** a single literal gives `pass` at 12 and at 200 cases. The same literal at the type `string` gives `fail`. A struct with one optional boolean gives `pass`; none of 300 seeds met the rule by chance.
+- **Reports of an earlier run, run by me with the command on both versions of Node:** one that cannot be removed ends the run with exit code 2 and its path, before code of the program runs. A folder of reports below a file gives the findings, "THE REPORT WAS NOT WRITTEN" and exit code 1.
+- **I missed one fault.** I had read the removal of earlier reports, but not run it. The gate of landing place 2 found the red (ENOTDIR); 431f0d181 repairs it.
+- **Gate of landing place 2; I read its log.** On 93f168498 (tree c702895d5), with T-P6-867 and T-P6-869: 36 checks green, 4 kept green from before, none red, exit code 0. Among them `outcomes`, `drt-pr`, `drt-suite`, `drt-mutation`, `report-claims`, and the whole suites of front, cli, translate and the scripts.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker. I did not run the real oracle myself.
+- **A named limit, no reason against `done`:** on Node 26 a module can still forge a `pass` through `node:inspector`. The report, the output of `drt` and `docs/cli.md` say that a `pass` with such a parameter does not hold against a module that works against ts-lean.
