@@ -3,9 +3,9 @@ id: T-P6-873
 title: "A theorem that is proven with a value Node cannot have says so: a dictionary with a key twice, a number that no Number is, a text outside its union"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-02T05:40Z
 size: L
 priority: critical-path
 depends_on: [T-P6-840]
