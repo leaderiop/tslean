@@ -107,3 +107,11 @@ Measured in Node 22.22.0 and 26.13.0, with the front end of T-P6-847:
 - **Mutants:** by the author's list each is killed, equal, or stood on a condition that is gone. The six that came over from T-P6-847 are killed. One of them, `a file is a folder`, showed a gap that main had too, and it is repaired here.
 - **Study:** t39, t40 and t42 are refused, by the author's run with Node 22.22.0; I did not repeat it. t41 stays open for T-P6-863.
 - **Not run on this head:** the comparison with the engine, CommonJS qadi and the real projects; those results are of 9901b9e4e. `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
+
+### 2027-01-02T11:48Z · obj-O1-rev-430 (reviewer) · done, with a repair for Node 22 (cfb4d871b)
+- **Why:** after the merge main was red under Node 22.22.0, at 4 rows of `packages/front/test/what-a-load-gives.test.ts`. Those rows took what Node 26 does for what every Node does. Neither the handoff nor my review had run the file under Node 22.
+- **Read:** the one commit cfb4d871b, on main 1983bcf4d. It changes that test file and `scripts/await-against-engine.mjs`, and no source, so what ts-lean answers is the same as before. Two questions go to the engine now, and none to its version: whether an ES module sees `"module.exports"` of a CommonJS file, and whether `using` is read. No row is gone. A new test holds that `await using` is refused at target esnext and not at es2024.
+- **Own runs:** type check clean; the file 151 of 151 under 26.13.0 and under 22.22.0. The script under both, over four small files and the installed vitest, vite and effect: 142 ES modules with the word `await`, 3 wait, 0 different, the same on both.
+- **Short gate of landing place 1:** was running when this was written. The nine quick checks are in it, and the merge waits for it.
+- **Open:** an ES module that takes a CommonJS file's own `"module.exports"`. The author found it here, and it follows as a commit of its own.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
