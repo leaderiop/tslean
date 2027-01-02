@@ -1,5 +1,5 @@
 ---
-id: T-P6-894
+id: T-P6-895
 title: "A mount of another program that comes and goes does not stop a verify"
 phase: P6
 lane: process
@@ -28,7 +28,7 @@ evidence: []
 ccr: CCR-EL-901
 ---
 
-# T-P6-894 — The outer namespace of the wall takes only the folders of the system
+# T-P6-895 — The outer namespace of the wall takes only the folders of the system
 
 > **Filed 2027-01-02 under PROTOCOL §16** (O9) by obj-O9, by order of the coordinator. Found at landing place 2 in the gate of T-P6-871.
 
