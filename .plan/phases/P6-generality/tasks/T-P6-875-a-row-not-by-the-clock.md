@@ -69,3 +69,6 @@ The parts are seconds by the clock. Most of the work is the front end, in the pr
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T07:45Z · obj-O6 · note
+- The runner's part is taken by a92d7a85af4dcdf1b into T-P6-855, which changes scripts/lib/test-record.mjs anyway: a folder that `runAlone` cannot remove is the red of that file, with its name, and the run goes on. Found in the review of T-P6-872. The other steps stay here.

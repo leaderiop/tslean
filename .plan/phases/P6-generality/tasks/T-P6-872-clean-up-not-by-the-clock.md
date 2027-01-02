@@ -91,3 +91,12 @@ The hooks that remove folders have the 120 s of the clock that `vitest.config.ts
 - Deviations: none
 - Open: not run: `pnpm check`, whole suites, Stryker. A removal inside one call that never returns is not seen in a synchronous hook, here as before; this helper is asynchronous.
 - Next: review by a92d7a85af4dcdf1b, then a landing place. To go back: revert the 3 commits.
+
+### 2027-01-02T07:45Z · obj-O6 · review, repaired (code head a40c50472)
+- Did, after two findings of a92d7a85af4dcdf1b: the helper asks a file for its folders also where the run removes them, since a file may have to unlock one there. Without that, tests/removed-at-end.test.ts run alone ended the whole measuring process with EACCES. And the copies of the library in kept-library.test.ts share their bytes now: Node does not heed `mode` for a folder unless a filter is given.
+- **Corrects the entry before:** the copies were no clones at 21e81d1e8, and its 8 s and 18 s were the busy disk. Measured on the library, 2,371 files and 260 MB, three times each: a plain copy 0.2 to 0.5 s, a clone 0.2 to 0.4 s. What a clone saves is the writing of 260 MB for each of four copies. And a removal that stands still is reported after 100 to 200 s, since two looks are compared.
+- Acceptance: documents, plan-state, test-lists, static-steps, source-rows, guards, source-readers, package types, test types, `check-gate-readers --any` → exit 0; kept-library, another-program, unlinked-names and removed-at-end together → exit 0, 4 files, 121 rows, 174 s. removed-at-end run alone by `test-record.mjs measure` → exit 0, and no folder stays; without the repair exit 1.
+- Tree: 689bed071a6f091fca3ce7b7af508f91f606197c; base 0568482d9ecf2f94d099294b9ec9446608887824
+- Probes: the old form of the repaired line, as a mutant, is killed by its new row.
+- Open: the other users of the two helpers ran before this repair only, 56 files, green; they come in the gate. Main has T-P6-871 since, which touches none of these files.
+- To go back: revert the 4 commits.
