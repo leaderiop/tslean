@@ -125,9 +125,10 @@ describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
   })
 
   it("a long one that is red already is not named as ended by a red quick check after it (T-P6-856)", () => {
-    const { dir, gate, after } = world({ "leads/x": "1" })
+    const { dir, gate, after, kept } = world({ "leads/x": "1" })
     for (const name of ["leads", "slow-quick"]) writeFileSync(path.join(dir, `red-${name}`), "")
-    after("slow-quick", "end leads")
+    // Red for the gate, and not only at the last line of its command: a loaded machine can show the gate the end of the other one first.
+    after("slow-quick", [kept("leads")[0], '"ok":false'])
     const { status, out } = gate()
     expect(status, out).toBe(1)
     expect(out.match(/^gate: RED {2}[\w-]+/gm)).toEqual(["gate: RED  leads", "gate: RED  slow-quick"])
@@ -135,9 +136,9 @@ describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
   })
 
   it("with the build of Lean still running, a red quick check leaves the long ones with one result unbegun (T-P6-856)", () => {
-    const { dir, gate, ran, after } = world({ "a/x": "1", "lean/x": "1", "leads/x": "1" })
+    const { dir, gate, ran, after, kept } = world({ "a/x": "1", "lean/x": "1", "leads/x": "1" })
     writeFileSync(path.join(dir, "red-slow-quick"), "")
-    after("lean-build", "end slow-quick")
+    after("lean-build", [kept("slow-quick")[0], '"ok":false'])
     const { status, out } = gate()
     expect(status, out).toBe(1)
     const lines = ran()
