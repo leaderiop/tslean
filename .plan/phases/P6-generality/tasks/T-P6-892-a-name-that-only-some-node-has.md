@@ -11,8 +11,22 @@ priority: normal
 depends_on: [T-P6-863, T-P6-891]
 human_gate: null
 touches:
-  - "packages/front/src/declared-types.ts"
+  - ".plan/mutation-scope.json"
+  - "docs/getting-started.md"
+  - "packages/front/src/lower/ends-normally.ts"
+  - "packages/front/src/lower/missing-exports.ts"
+  - "packages/front/src/lower/node-exports-of-some.ts"
+  - "packages/front/src/lower/node-modules.ts"
+  - "packages/front/src/lower/required-modules.ts"
   - "packages/front/src/lower/unread-code.ts"
+  - "packages/front/test/node-lacks.test.ts"
+  - "packages/front/test/two-nodes.test.ts"
+  - "scripts/node-lacks.mjs"
+  - "spec/changes/CCR-EL-892.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
