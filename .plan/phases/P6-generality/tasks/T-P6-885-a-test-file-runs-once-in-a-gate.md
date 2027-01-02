@@ -19,6 +19,13 @@ touches:
   - "tests/gate-table.test.ts"
   - "tests/gate-stages.test.ts"
   - "tests/test-reuse-commands.test.ts"
+  - "tests/support/gate-world.ts"
+  - "scripts/lib/red-before.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "scripts/lib/declared-inputs.mjs"
+  - "scripts/test-record.mjs"
+  - "tests/red-before.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -51,9 +58,12 @@ The two copies also run at the same moment and slow each other and the rest. `an
 4. At its end the gate compares by name: each file that a check ought to cover has a result of this gate or a valid record. One that is missing makes the gate red.
 5. Measure the repeated seconds over the rounds of the last three days, before and after.
 
+6. (2 January, decided by the coordinator after the measurement of three days.) A test file that was red for a real cause in a long check of a gate within the last 14 days joins the first stage of its suite. Nobody keeps the list: the gates write it, and a file leaves by itself when its days are over. Only a file with a changed input runs. The first stage gets at most 3 minutes longer; who does not fit runs first in the second stage, the likeliest red first. The log of a round names them. A history that is missing or cannot be read leaves the stages as they are, and the log says so.
+
 ## Acceptance criteria
 - [ ] The settings of the checks that share files are compared, and the answer stands here
 - [ ] Rows: a file of two checks runs once; its red makes the gate red; an interrupted one runs; a missing one is red by name
+- [ ] Rows for the red files of the last days: one that comes in, one that leaves, one that does not fit, and a history that is missing or cannot be read
 - [ ] Each rule has a mutant by hand that is killed
 - [ ] The repeated seconds of three days, before and after
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
