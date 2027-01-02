@@ -187,8 +187,14 @@ describe("an object with a `then` that the program makes is refused where there 
   })
 
   it("a dictionary with other keys is accepted, and a `then` of each type that can never be called", () => {
-    const names = ["otherKeys", "thenNumber", "thenText", "thenBoolean", "thenBigint", "thenNull", "thenOnlyNull", "thenUndefined", "thenOnlyUndefined", "thenLiteral", "thenLiterals", "thenList", "thenTuple", "thenNumberOrText"]
+    const names = ["otherKeys", "otherName", "thenNumber", "thenText", "thenBoolean", "thenBigint", "thenNull", "thenOnlyNull", "thenUndefined", "thenOnlyUndefined", "thenLiteral", "thenLiterals", "thenList", "thenTuple", "thenNumberOrText"]
     for (const name of names) expect([name, codes("inside.ts", name), entries(name)]).toEqual([name, [], []])
+  })
+
+  it("a `then` of a type that only a caller's function can have is accepted, and the result has the entry", async () => {
+    for (const name of ["thenRecordOrNone", "thenRecordOrNumber", "thenKind", "thenMap", "thenSet", "thenObject"]) expect([name, codes("inside.ts", name), entries(name).length]).toEqual([name, [], 1])
+    expect(await comesTo(inside.thenRecordOrNumber(Object.assign((give: (v: unknown) => void) => { give(TAKEN) }, { id: 1 })))).toEqual([TAKEN])
+    expect(await comesTo(inside.thenObject(call))).toEqual([TAKEN])
   })
 
   it("nor where each async function gives back a primitive, a list, or an object that is made for it", async () => {
@@ -288,6 +294,7 @@ describe("other ways to an object with a `then` are refused for a reason of thei
 
   it("a function of the program has no record type, so a record under the key `then` cannot be called", () => {
     expect(codes("elsewhere.ts", "asRecord")).toEqual(["TSL-E305"])
+    expect(codes("elsewhere.ts", "asObject")).toEqual(["TSL-E305"])
     expect(codes("elsewhere.ts", "hold")).toEqual([])
   })
 })

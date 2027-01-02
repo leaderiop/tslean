@@ -99,11 +99,7 @@ export function thenRefusals(
       if (key !== undefined) refuse(id, expr.span, `the dictionary can have the key \`then\`${key === "unknown" ? ", since its keys are not known here," : ""} with a value that can be a function`)
     })
   }
-  const known = new Set(bodiesOf(program).map(({ id }) => id))
-  for (const { decl, span } of methods) {
-    const owner = ownerOf(decl)
-    refuse(known.has(`${owner}.constructor`) ? `${owner}.constructor` : decl, span, `the class \`${nameOf(owner)}\` has a method or an accessor \`then\`, and an accessor is refused whatever it gives`)
-  }
+  for (const { decl, span } of methods) refuse(decl, span, `the class \`${nameOf(ownerOf(decl))}\` has a method or an accessor \`then\`, and an accessor is refused whatever it gives`)
   const classes = new Set(methods.map(({ decl }) => ownerOf(decl).replace(/^v:/, "t:")))
   const shows = (type: TsirType): boolean => showsThen(type, decls, classes)
   if (!typesOf(program).some(({ id }) => shows({ k: "ref", decl: id }))) return found

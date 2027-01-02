@@ -61,3 +61,13 @@ export async function thenLiterals(then: "a" | "b"): Promise<object> { const r: 
 export async function thenList(then: readonly number[]): Promise<object> { const r: object = { then }; return r }
 export async function thenTuple(then: readonly [number, string]): Promise<object> { const r: object = { then }; return r }
 export async function thenNumberOrText(then: number | string): Promise<object> { const r: object = { then }; return r }
+// No function of the program has one of these types. A caller's has, so the result has the entry.
+type Kind = { readonly k: "a"; readonly x: number } | { readonly k: "b" }
+export async function thenRecordOrNone(then: Rec | undefined): Promise<object> { const r: object = { then }; return r }
+export async function thenRecordOrNumber(then: Rec | number): Promise<object> { const r: object = { then }; return r }
+export async function thenKind(then: Kind): Promise<object> { const r: object = { then }; return r }
+export async function thenMap(then: ReadonlyMap<string, number>): Promise<object> { const r: object = { then }; return r }
+export async function thenSet(then: ReadonlySet<number>): Promise<object> { const r: object = { then }; return r }
+export async function thenObject(then: object): Promise<object> { const r: object = { then }; return r }
+/** A function under another name. */
+export const otherName = (): { readonly once: Call } => ({ once: call })
