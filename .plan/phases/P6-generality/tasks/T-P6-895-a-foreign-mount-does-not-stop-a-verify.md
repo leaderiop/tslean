@@ -3,7 +3,7 @@ id: T-P6-895
 title: "A mount of another program that comes and goes does not stop a verify"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-02T14:38Z
 size: S
@@ -46,12 +46,12 @@ On 2027-01-02 at 08:00 `own-keys.test.ts` was red once: `bwrap` could not bind `
 3. `--trust-proof-build` is named only where a lasting cause is known. Everything else says what happened and to run `verify` again.
 
 ## Acceptance criteria
-- [ ] Behind the wall there are the same view and the same rights as before: compared on one machine, with the old head beside the new one
-- [ ] The same rows of the wall are green on Fedora and in the Ubuntu box, none skipped that ran before
-- [ ] A row with a mount that comes and goes, in a mount namespace of its own: red before, green after
-- [ ] Rows for the advice: a lasting cause names the option, a disturbance does not
-- [ ] A red build step in `premises-on-the-screen.test.ts` shows its message
-- [ ] No weakened version of the wall was run, and no damaged proof file was made
+- [x] Behind the wall there are the same view and the same rights as before: compared on one machine, with the old head beside the new one
+- [x] The same rows of the wall are green on Fedora and in the Ubuntu box, none skipped that ran before
+- [x] A row with a mount that comes and goes, in a mount namespace of its own: red before, green after
+- [x] Rows for the advice: a lasting cause names the option, a disturbance does not
+- [x] A red build step in `premises-on-the-screen.test.ts` shows its message
+- [x] No weakened version of the wall was run, and no damaged proof file was made
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -59,3 +59,22 @@ On 2027-01-02 at 08:00 `own-keys.test.ts` was red once: `bwrap` could not bind `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T15:10Z · obj-O9 · claimed → review
+- Did: one commit, d0fda69a5. `wall.ts`: the outer `bwrap` takes only the folders of `SYSTEM`. The trial writes down what is mounted outside while the wall stands. A refusal says with `canPass` that another run can have a wall. `pipeline/verify.ts` names `--trust-proof-build` only without `canPass`. `premises-on-the-screen.test.ts` throws with the messages of the build step when that is not "pass". EL-COMP-013 §1.2, docs/cli.md, CCR-EL-901.
+- Found on the way, same cause: of 40 trials beside a mount that comes and goes, 11 failed to bind `/`, and 6 refused a good wall ("/proc was seen behind it" and the like). The system gives the device number of a file system that is gone to the next one, and the two lists were of two moments.
+- Acceptance:
+  - The same view and rights: `find` over all but /proc/<pid>, the mounts, the capabilities, the ids, the limits, the environment, the descriptors, what can be written, and mounting or a namespace of its own, as the code behind the wall sees them. 95,322 lines, equal with the code of main and with this, and equal for main twice. On Fedora only; in the box the rows alone were run.
+  - `packages/cli/test/lean-wall-trial.test.ts` on Fedora 44 (Node 26.13.0) and in the Ubuntu 26.04 box (Node 22.22.0): 60 passed, 1 skipped in both. The skipped one is for a runner that hands on descriptors, as before.
+  - The three new rows with the `wall.ts` of main: 3 failed. With this one: passed. By a script, 200 of 200 trials gave a wall beside the same mounts.
+  - premises-on-the-screen, walled-build, lean-wall, own-keys, kept-library, build-store, wall-arm-workflow, declarations on Fedora: 159 passed. premises-on-the-screen, walled-build, lean-wall, kept-library and the trial file in the box: 169 passed, 1 skipped.
+  - A `bwrap` that only refuses makes premises-on-the-screen print the whole message of the build step; before it printed none.
+  - The seven quick checks of the gate, `check-gate-readers.mjs --any --since 0` and `check-test-types.mjs`: green.
+- Tree: 02a3a54c9ec2d3a35a02d8015964fb90674e0145; base 41539df72
+- Baseline-only: no
+- Probes: none. A changed version of the wall is not run without the word of the coordinator. The rows that already hand `bwrap` other arguments ran as they were.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1. The trial's list of outside mounts was not in the order; it is the same disturbance.
+- Open: why premises-on-the-screen.test.ts was red at 08:01 on 2027-01-02 is still not known. If it comes again, its output says why.
+- Next: a review by somebody who did not write it. `rules` of the wall has changed, so kept builds of proof libraries are made once more.
