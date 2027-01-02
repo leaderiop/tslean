@@ -15,6 +15,10 @@ touches:
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/support/lower-panic-places.json"
   - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/fixtures/panic-alias-names/**"
+  - "packages/front/test/fixtures/panic-packages/rest/**"
+  - "fixtures/provenance/packages_front_test_fixtures_panic-alias-names.md"
+  - "stryker.config.skip.json"
 kpis: []
 adrs: []
 evidence: []
