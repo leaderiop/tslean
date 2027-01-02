@@ -1748,7 +1748,8 @@ stops the way, and the translator refuses to make a plain object or an `unknown`
 `Object.entries`, answered, asked with `Object.hasOwn` or copied by `Object.fromEntries(Object.entries(g))` is
 admitted. The other ways to such an object in a program are refused before this rule: `Object.create`
 (`TSL-E100`), `Object.setPrototypeOf` (`TSL-E310`), `{ __proto__: null }` (`TSL-E214`), the groups of a match
-(`TSL-E247`) and a module namespace (`TSL-E213`). An object that comes from outside the program is assumed, not refused (below).
+(`TSL-E247`) and a module namespace (`TSL-E213`). An object that comes from code that is not
+verified, a refused function of the program included, is assumed, not refused (below).
 
 > Counterexample: JS prints `false`; the model proves `true`.
 >
@@ -1997,7 +1998,7 @@ member in the place of a built-in one. A well-known symbol counts also where the
   a primitive nor typed `Date` or such a union (an `object`, an `unknown`, a record, a
   `string | string[]`) is `TSL-E305`; a cast into it of a primitive or of a `Date` is admitted.
   A subclass of `Map`, `Object.create(Map.prototype)`, `Object.assign` or `Object.defineProperty` on one and a write of one of its members are
-  refused too, so such an object comes from a caller only.
+  refused too, so such an object comes from code that is not verified only: a caller outside the program, or a function of the program that is refused.
 - *Located reliances.* Each place that asks such an object, which may come from code that is not verified, relies on the seventh: its
   declaration carries a located `a:realm.7.<name>.<n>` there (n from 1 in source order), in the module's assumptions next
   to the module-wide `a:realm.7`, and in `ExtractResult.realmReliances`, the same way the sixth's
