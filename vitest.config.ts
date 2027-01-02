@@ -106,6 +106,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/lean-audit.test.ts",
   "packages/cli/test/lean-carry-form.test.ts",
   "packages/cli/test/lean-carry.test.ts",
+  "packages/cli/test/lean-compiled-cli.test.ts",
   "packages/cli/test/lean-compiled-files.test.ts",
   "packages/cli/test/lean-compiled-refused.test.ts",
   "packages/cli/test/oracle-is-what-its-build-made.test.ts",

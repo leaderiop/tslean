@@ -5,12 +5,13 @@ import type { ModuleSourceMap } from "@ts-lean/translate"
 import { afterAll } from "vitest"
 import { processToolchain, resolveLake } from "../../src/lean/index.ts"
 import type { LeanToolchain } from "../../src/lean/index.ts"
+import { corpusPlace } from "../../src/pipeline/corpus-place.ts"
 import { step } from "../../src/pipeline/steps.ts"
-import { corpusTarget } from "../../src/pipeline/target.ts"
 import type { VerifyTarget } from "../../src/pipeline/target.ts"
 import { EMPTY_MANIFEST, runVerifyPipeline } from "../../src/pipeline/verify.ts"
 
-/* What `lean-compiled-files.test.ts` and `lean-compiled-refused.test.ts` share (one file until T-P6-735). */
+/* What `lean-compiled-files.test.ts`, `lean-compiled-cli.test.ts` and `lean-compiled-refused.test.ts` share (one file until T-P6-735). Nothing here
+ * loads the front end or the translator: a row that runs the whole command stands in `lean-compiled-cli.test.ts` (T-P6-834). */
 
 export const REPO = resolve(import.meta.dirname, "../../../..")
 export const COMPILED = ".lake/build/lib/lean"
@@ -51,7 +52,7 @@ export const MAP: ModuleSourceMap = {
 }
 /** The Lean steps on the package at `dir`, or on that and the package of the proofs at `lakeRoot`. */
 export function targetOf(dir: string, lakeRoot = dir, maps: readonly ModuleSourceMap[] = [MAP]): VerifyTarget {
-  const base = corpusTarget(dir, { lakeRoot, proofs: lakeRoot === dir ? "Prf" : "Away", copies: lakeRoot === dir ? null : temp() })
+  const base = corpusPlace(dir, { lakeRoot, proofs: lakeRoot === dir ? "Prf" : "Away", copies: lakeRoot === dir ? null : temp() })
   return {
     ...base,
     // Where our own program is compiled: without it Lean reads the text at each start (T-P6-783).
