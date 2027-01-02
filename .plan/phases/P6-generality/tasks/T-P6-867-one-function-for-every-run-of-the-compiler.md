@@ -5,7 +5,7 @@ phase: P6
 lane: process
 status: in-progress
 owner: obj-O1
-claimed_at: 2027-01-02T01:45Z
+claimed_at: 2027-01-02T01:08Z
 size: M
 priority: normal
 depends_on: [T-P6-860]
@@ -27,10 +27,18 @@ touches:
   - "tests/compiler-runs.test.ts"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/tsapi/compiler-program.ts"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/test/written-export.test.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/changes/CCR-EL-868.md"
+  - ".plan/mutation-scope.json"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-868
 ---
 
 # T-P6-867 — One function makes every run of the compiler on a user's project, and no run writes into it
