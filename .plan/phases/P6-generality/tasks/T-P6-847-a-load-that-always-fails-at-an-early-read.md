@@ -147,3 +147,17 @@ This fails in one file. The front end accepts all four, the translator refuses `
 
 ### 2027-01-02T03:29Z · obj-landing-1 · note, the call from T-P6-859
 - `touches` + `packages/front/src/adapters/effect-copies.ts`: T-P6-859 calls `filesFor` there, whose result this task changes, so the two calls read `.files` of it. The reviewer has read it (fca107b0f). The gate of the landing was red in `plan-state` by it.
+
+### 2027-01-02T07:03Z · obj-O5 · the last head, its checks and its cost
+- **Head:** cd93952c1, twelve commits, with the reviewer's yes for the source. What is new since the last entry: which files an import can load is asked once for each package, a file is read as words once in a process, two memories that gained nothing are gone, and the row on comments stands with the rows that start a process.
+- **Cost, by processor time** (`panic-match`, our process, three runs each): the first extraction takes 1.13 to 1.19 s against 0.59 to 0.60 s on main 07528d2d5, each further one of the same project 0.27 to 0.37 s against 0.21 to 0.28 s. In instructions of the whole run, TypeScript's process with it: 15.5 thousand million against 12.2 for the first (+27 %), 4.1 to 4.2 against 3.9 for each further one; the base of these is f4ced6b6d.
+- **The step that takes it:** the code of the packages behind an import is read as words, once in a process for each text: 203 files of Effect, 4.6 MB. By a profile of one first extraction that is 0.68 s with its compilation by the engine, of 0.88 s for all of `loads-the-project.ts`. A program without Effect does not pay it.
+- **It does not grow with the number of projects:** ten projects one after another in one process take 3.9 s on main and 4.7 to 4.8 s here; 0.55 to 0.60 s of that is at the first one that imports Effect, and the other nine differ by -0.03 to +0.13 s each.
+- **It does not grow with the depth of types:** tuples nested 3, 10, 20 and 40 deep take 0.07, 0.06, 0.03 and 0.04 s more than on main.
+- **Repairs a fault that is on main:** a program with a comment like `// @ts-ignore` and a stray `#`, one that begins no name, never ended. TypeScript's scanner stays at that sign. Smallest program: `// @ts-ignore`, a line break, `#`, a line break. Found by cutting texts at each word.
+- **The avoidable part is T-P6-876:** about 0.5 s in each process that imports Effect. With it the first extraction of `panic-match` takes 0.63 s against 0.54 to 0.57 s on main. It lands in the round after this one.
+- **One test file beside main,** processor time, one run each: `nested-tuples-written-out` 19.4 s (13.5 user, 5.9 system) against 18.1 s (13.7 and 4.4) on 07528d2d5, 13 of 13 green on both. `lower-panic-fixtures` was not measured beside main: by order of the coordinator it comes from the gate.
+- **Checks:** on cd93952c1 documents, plan-state, static-steps, guards, source-readers, source-rows, test-lists and check-test-types, all exit 0. On 2500452e6, whose source of this task is the same, `outcomes` and `drt-pr`, exit 0.
+- **The reader of words:** the same words as before in 25,299 installed files, 34,156,171 words, and in 737,391 random texts without `#`.
+- **Derived files:** made anew on 07528d2d5, nothing changed.
+- **Mutants:** 41 on the final source; they run, and the result follows in an entry of its own.
