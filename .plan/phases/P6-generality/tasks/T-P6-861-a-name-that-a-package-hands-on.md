@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/handed-on.ts"
   - "packages/front/src/lower/shown-exports.ts"
   - "packages/front/src/extract.ts"
+  - "fixtures/provenance/packages_front_test_fixtures_effect-releases.md"
   - "spec/components/005-tsir-v0.md"
   - ".reports/tsl/**"
   - "fixtures/golden/tsir/**"
