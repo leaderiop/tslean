@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 144 |
-| `claimed` | 16 |
+| `claimed` | 15 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 1 |
-| `done` | 1192 |
+| `done` | 1193 |
 | `dropped` | 37 |
 | **total** | **1410** |
 
@@ -1354,7 +1354,7 @@ Sizes: S = 671, M = 567, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-882](phases/P6-generality/tasks/T-P6-882-the-checker-is-asked-once-for-all-files.md) | The imports of all package files are one question, and only a type reference is asked whether it is a tuple or an array | process | S |  | — |  | `done` | obj-O1 |
 | [T-P6-883](phases/P6-generality/tasks/T-P6-883-the-judgement-of-module-state-asks-for-many-nodes-at-once.md) | The judgement about the state of modules asks the checker node by node: a fifth of an extraction of fixtures/apps and a third of one of qadi core | front | M |  | T-P6-847 |  | `review` | obj-O6 |
 | [T-P6-884](phases/P6-generality/tasks/T-P6-884-the-packages-are-opened-again-only-where-the-project-has-a-say.md) | The packages are opened a second time only where the project has a say in them | process | M | ★ | T-P6-881, T-P6-882 |  | `in-progress` | obj-O1 |
-| [T-P6-885](phases/P6-generality/tasks/T-P6-885-a-test-file-runs-once-in-a-gate.md) | A test file runs once in a gate, and not again in a second check of it | process | M | ★ | — |  | `claimed` | obj-landing-2 |
+| [T-P6-885](phases/P6-generality/tasks/T-P6-885-a-test-file-runs-once-in-a-gate.md) | A test file runs once in a gate, and not again in a second check of it | process | M | ★ | — |  | `done` | obj-landing-2 |
 | [T-P6-886](phases/P6-generality/tasks/T-P6-886-a-read-of-the-sweep-is-known-by-its-place.md) | A read of the panic sweep is known by its place in the script, and a question that two tests ask is run once | process | S |  | — |  | `in-progress` | obj-O1 |
 | [T-P6-887](phases/P6-generality/tasks/T-P6-887-a-dear-line-of-the-sweep-is-asked-at-a-cheap-fixture.md) | A dear line of the panic sweep is asked at a cheaper fixture, where that proves the same | process | M |  | T-P6-884, T-P6-886 |  | `in-progress` | obj-O1 |
 | [T-P6-888](phases/P6-generality/tasks/T-P6-888-packages-that-contradict-each-other.md) | Where two installed packages contradict each other about one name, nothing rests on that name | front | M | ★ | — |  | `in-progress` | obj-O1-gate0 |
