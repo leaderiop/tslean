@@ -72,8 +72,7 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
   const givesEffect = (value: TsirExpr): boolean => {
     if (value.k === "lambda") return lambdaReturns(value).some(givesEffect)
     if (value.k === "libCall" && operandsOf(value) !== undefined) return false
-    const own = unaliased(value.type, decls)
-    const type = own.k === "fn" ? unaliased(own.result, decls) : own
+    const type = value.type.k === "fn" ? value.type.result : value.type
     return type.k === "lib" && library.computation(type.model) && !isMade(value)
   }
   /** An `Effect` is asked and not only run: with a `value` of its own, `Effect.succeed(1)` gives 7 by `yield*` and by `Effect.catch`, and 1 by `Effect.map`. */

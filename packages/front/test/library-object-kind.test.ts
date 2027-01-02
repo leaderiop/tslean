@@ -214,17 +214,19 @@ describe("a library object of a caller (T-P6-846)", () => {
       asked: effect.asked, askedOfField: effect.askedOfField, askedOfCall: effect.askedOfCall, mapped: effect.mapped, chained: effect.chained, given: effect.given,
       givenByFunction: (e: Effect.Effect<number>) => effect.givenByFunction(() => e), caught: effect.caught, both: (e: Effect.Effect<number>) => Effect.map(effect.both(e), ([, n]) => n),
       eitherWay: (e: Effect.Effect<number>) => effect.eitherWay(true, e), yieldsMapped: effect.yieldsMapped, keeps: effect.keeps,
+      givenSometimes: effect.givenSometimes, ofList: (e: Effect.Effect<number>) => effect.ofList([e]), givenByAlias: (e: Effect.Effect<number>) => effect.givenByAlias(() => e),
     }
     const answers = (e: Effect.Effect<number>) => Object.fromEntries(Object.entries(ways).map(([name, way]) => [name, Effect.runSync(way(e))]))
     const one = Object.fromEntries(Object.keys(ways).map((name) => [name, 1]))
     expect(answers(Effect.succeed(1))).toEqual(one)
     expect(answers(iterator)).toEqual({ ...one, asked: 7, askedOfField: 7, askedOfCall: 7 })
-    expect(answers(withMember("value", 7))).toEqual({ ...one, asked: 7, askedOfField: 7, askedOfCall: 7, given: 7, givenByFunction: 7, caught: 7, keeps: 7 })
+    expect(answers(withMember("value", 7))).toEqual({ ...one, asked: 7, askedOfField: 7, askedOfCall: 7, given: 7, givenByFunction: 7, caught: 7, keeps: 7, givenSometimes: 7, givenByAlias: 7 })
     expect(answers(withMember("pipe", () => 7))).toEqual(one)
     const entry = (by: string): readonly string[] => [`${by} runs an \`Effect\` that may come from outside the program`]
     expect(Object.fromEntries(program.modules.find((m) => m.path.endsWith("/effect.ts"))!.functions.map(({ name }) => [name, says(name, "effect.ts")]))).toEqual({
       asked: entry("`yield*`"), askedHeld: entry("`yield*`"), askedOfCall: entry("`yield*`"), mapped: entry("`Effect.map`"), chained: entry("`Effect.flatMap`"), given: entry("`Effect.flatMap`"),
       givenByFunction: entry("`Effect.flatMap`"), caught: entry("`Effect.catch`"), both: entry("`Effect.all`"), eitherWay: entry("`Effect.map`"), yieldsMapped: entry("`Effect.map`"),
+      givenSometimes: entry("`Effect.flatMap`"), ofList: entry("`Effect.map`"), givenByAlias: entry("`Effect.flatMap`"), ownOfOption: [], ofOperation: entry("`Effect.flatMap`"),
       askedOfField: [], back: [], keeps: [], holds: [], ownMapped: [], ownChained: [], ownEffect: [], made: [], askedService: [],
     })
     expect(notes("asked", "effect.ts")[0]).toContain(`relies on realm assumption 7 (${LIBRARY_EFFECTS}): `)
