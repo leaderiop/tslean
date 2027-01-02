@@ -3,7 +3,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { fieldsDefined } from "./compiler-options.ts"
 import { hasValue } from "./declared-twice.ts"
 import { exactLiteralText } from "./literal-text.ts"
-import { hasModifier, isDeclaredName, isFunctionLike, isWrapper, same, standsFirst, textOf } from "./lower/syntax-shape.ts"
+import { begunBy, hasModifier, isDeclaredName, isFunctionLike, isWrapper, same, standsFirst, textOf } from "./lower/syntax-shape.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind, bindingKind, isTypeNode } from "./tsapi.ts"
 
@@ -822,20 +822,18 @@ export function unreadSyntax(file: SourceFile, options: object, isEsModule: bool
   })
 }
 
-/** Only the nodes around the text are read, in the order of the source. Each goes on at the first place that is its own: from the first of the file, n
- * statements would pass over n places each. */
+/** Only the nodes around the text are read, in the order of the source. Each child looks up the first place from its own beginning: a walk over the places would pass over n of
+ * them for each of n statements, and the children do not come in order (a `@typedef` inside a class is a statement before it). */
 function firstOf(file: SourceFile, text: RegExp, is: (node: Node) => boolean): Node | undefined {
   const places = [...file.text.matchAll(new RegExp(text, "g"))].map(({ index }) => index)
-  const queue: Array<readonly [Node, number]> = places.length === 0 ? [] : [[file, 0]]
-  for (let item = queue.pop(); item !== undefined; item = queue.pop()) {
-    const [node, from] = item
+  const holdsOne = ({ pos, end }: Node): boolean => (places[begunBy(places, (place) => place, pos - 1)] ?? Infinity) < end
+  const queue: Node[] = places.length === 0 ? [] : [file]
+  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
     if (isErased(node)) continue
     if (is(node)) return node
-    const inside: Array<readonly [Node, number]> = []
-    let next = from
+    const inside: Node[] = []
     node.forEachChild((child) => {
-      while (next < places.length && places[next]! < child.pos) next++
-      if (next < places.length && places[next]! < child.end) inside.push([child, next])
+      if (holdsOne(child)) inside.push(child)
     })
     pushAll(queue, inside.reverse())
   }

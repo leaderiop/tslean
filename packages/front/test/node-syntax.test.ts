@@ -124,6 +124,31 @@ describe("a form that the compiler leaves and Node does not read: the project is
     expect(compiled(root)).toBe(IS_NODE_22 ? "SyntaxError" : "2")
   })
 
+  // The type is a statement of its own, and stands before the class whose comment has it.
+  describe("a class of JavaScript with a `@typedef` inside", () => {
+    const withTypedef = (before: string, second: string): string => `export class A {\n  ${before}\n  /** @typedef {number} T */\n  second() { return ${second} }\n}\nexport const f = (n) => n + 1\n`
+    const js = (text: string, options: object = {}): string => projectOf({ "a.js": text }, { allowJs: true, checkJs: false, ...options }, ["a.js"])
+    const syntaxErrorsOf = (root: string): ReadonlyArray<string> => errorsOf(root).filter((error) => !error.startsWith("TSL-E007 ")) // `checkJs` is off.
+
+    it.each(["1", '"using y"'])("is read for what stands before the type, with %s after it", (second) => {
+      const root = js(withTypedef("first() { { using x = null } }", second))
+      expect(syntaxErrorsOf(root)).toEqual([OLD("a.js:2:15", ...USING)])
+      expect(compiled(root)).toBe(IS_NODE_22 ? "SyntaxError" : "2")
+    })
+
+    it("names its decorator", () => {
+      const root = js(`const d = (value) => value\n${withTypedef("@d first() { return 1 }", '"@d"')}`)
+      expect(syntaxErrorsOf(root)).toEqual([refusal("a.js:3:3", ...DECORATED)])
+      expect(compiled(root)).toBe("SyntaxError")
+    })
+
+    it("has its JSX, which the compiler takes away", () => {
+      const root = js(`const React = { createElement: (...a) => a }\n${withTypedef("first() { return <b/> }", '"a/>b"')}`, { jsx: "react" })
+      expect(syntaxErrorsOf(root)).toEqual([])
+      expect(compiled(root)).toBe("2")
+    })
+  })
+
   it("the first use of each form, once", () => {
     const root = projectOf({ "a.ts": `${DECORATOR}class A { @d accessor x = 1; @d accessor y = 2 }\n${F}` })
     expect(errorsOf(root)).toEqual([refusal("a.ts:2:11", ...DECORATED), refusal("a.ts:2:11", ...ACCESSOR)])
