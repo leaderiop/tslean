@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 143 |
-| `claimed` | 16 |
+| `todo` | 142 |
+| `claimed` | 17 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1314,7 +1314,7 @@ Sizes: S = 660, M = 557, L = 170 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-842](phases/P6-generality/tasks/T-P6-842-a-file-that-preserve-writes-as-commonjs.md) | A file that `module: preserve` writes as CommonJS is taken for an ES module, and a value is wrong | front | S | ★ | T-P6-835 |  | `done` | obj-O5 |
 | [T-P6-843](phases/P6-generality/tasks/T-P6-843-the-kind-of-a-value-with-a-record-type.md) | A value with a record type can be a list, a function or a boxed primitive: `Array.isArray(o)` and `typeof o` are proven false of Node, and nothing in the report says so | front | M | ★ | T-P6-839 |  | `done` | obj-O1 |
 | [T-P6-844](phases/P6-generality/tasks/T-P6-844-an-async-function-and-a-hidden-then.md) | An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives | front | S | ★ | T-P6-843, T-P6-846 |  | `claimed` | obj-O1 |
-| [T-P6-845](phases/P6-generality/tasks/T-P6-845-a-match-has-a-type-of-its-own.md) | A match has a type of its own: `m.index`, `m.input` and `m.groups` are accepted and proven | front | L |  | T-P6-840 |  | `todo` | — |
+| [T-P6-845](phases/P6-generality/tasks/T-P6-845-a-match-has-a-type-of-its-own.md) | A match has a type of its own: `m.index`, `m.input` and `m.groups` are accepted and proven | front | L |  | T-P6-840 |  | `claimed` | obj-O1 |
 | [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `claimed` | obj-O6 |
 | [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `claimed` | obj-O5 |
 | [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `claimed` | obj-O6 |

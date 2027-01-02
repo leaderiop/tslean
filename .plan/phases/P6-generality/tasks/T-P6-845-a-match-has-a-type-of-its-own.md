@@ -3,25 +3,18 @@ id: T-P6-845
 title: "A match has a type of its own: `m.index`, `m.input` and `m.groups` are accepted and proven"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2027-01-02T01:08Z
 size: L
 priority: normal
 depends_on: [T-P6-840]
 human_gate: null
 touches:
   - "lean/TsLean/Regex.lean"
-  - "packages/tsir/src/builtins/**"
+  - "packages/tsir/src/builtins/regex.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/lower/expr/field.ts"
-  - "packages/front/src/own-keys.ts"
-  - "packages/front/src/no-prototype.ts"
-  - "packages/translate/src/**"
-  - "packages/drt/src/**"
-  - "packages/front/test/own-keys.test.ts"
-  - "packages/cli/test/own-keys.test.ts"
-  - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-852.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
@@ -48,3 +41,7 @@ In the model a match is a plain list of texts from the moment `exec` gives it (`
 3. A match that is written to, sorted or given to code that takes a `string[]` keeps its keys in Node. One row each.
 
 ## Handoff
+
+### 2027-01-02T01:08Z · obj-O1 · claim
+- Taken over from obj-O7 on the order of the coordinator while T-P6-840 is in review: first the study and the plan, then the parts that no file of T-P6-840 needs. `touches` names only files that no open task holds; `own-keys.ts`, `no-prototype.ts`, EL-COMP-007 and the tests of T-P6-840 come in when that task has landed.
+- It lands only after Gate 0 (T-P6-316), since it widens what is accepted (D-31).
