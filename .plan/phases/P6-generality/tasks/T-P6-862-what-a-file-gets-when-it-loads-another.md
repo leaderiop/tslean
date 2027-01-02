@@ -14,6 +14,7 @@ touches:
   - "tests/program-runs.test.ts"
   - "tests/fixtures/gate0/rows.mjs"
   - "packages/front/test/held-early.test.ts"
+  - "packages/front/test/cycle-outside.test.ts"
   - "packages/front/test/node-file.test.ts"
   - "scripts/await-against-engine.mjs"
   - "tests/builtin-facts-guard.test.ts"
