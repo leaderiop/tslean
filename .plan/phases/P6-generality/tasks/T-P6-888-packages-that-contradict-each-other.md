@@ -11,18 +11,30 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
   - "docs/getting-started.md"
-  - "packages/front/src/lower/packages-alone.ts"
-  - "packages/front/src/lower/package-types.ts"
-  - "packages/front/src/tsapi.ts"
-  - "packages/front/test/declared-for-all-files.test.ts"
+  - "docs/unsupported-features.md"
+  - "packages/front/src/contradictions.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/node-parser.d.ts"
+  - "packages/front/test/contradictions.test.ts"
+  - "packages/front/test/fixtures/panic-contradictions/**"
   - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/same-node-guard.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/support/refusal-projects.ts"
+  - "spec/changes/CCR-EL-873.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "tests/fixtures/gate0/**"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-873
 ---
 
 # T-P6-888 — Packages that contradict each other
@@ -31,11 +43,29 @@ ccr: null
 
 ## Goal
 
-The declarations of two installed packages can say two things about one name. TypeScript then takes one of them, by the order of the files. What rests on such a name is refused, by that name; the rest of the project is not.
+The declarations of two installed packages, or of a package and the program itself, can say two things about one name: in what they write for a value, or for any type that the program reads. TypeScript then takes one of them, by the order of the files. What rests on such a name is refused, by that name; the rest of the project is not.
 
 ## Why
 
-Main accepts a function that Node shows to be false. The smallest program that I have; `strict` and `skipLibCheck` are on:
+Main accepts a function that Node shows to be false; `strict` and `skipLibCheck` are on:
+
+```ts
+// node_modules/one/index.d.ts
+export {}
+declare global { interface Conf { readonly port: number } }
+// node_modules/two/index.d.ts
+export {}
+declare global { interface Conf { readonly port: string } }
+
+// a.ts
+import "one"
+import "two"
+export const f = (c: Conf): number => c.port + 1
+```
+
+For the `Conf` that `two` makes, `{ port: "80" }`, Node gives the text `"801"`, and not a number.
+
+A second program, about whose code runs. It is the smallest of its kind that I have:
 
 ```ts
 // node_modules/one/index.d.ts
