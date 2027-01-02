@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { firstAwait, saidIn } from "../src/lower/loads-the-project.ts"
 import { WORK } from "../src/node-file.ts"
+import { withProject } from "../src/project.ts"
 import { outputOf, runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
 
@@ -16,6 +17,18 @@ afterAll(() => {
   for (const dir of scratch) rmSync(dir, { recursive: true, force: true })
 })
 const TSC = fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url))
+
+const says = (code: string): boolean => outputOf(process.execPath, ["--no-warnings", "--input-type=module", "-e", code]).trim() === "true"
+/** What this engine does, asked and not taken from its version: Node 26 does both, Node 22 neither. What ts-lean answers holds for each of them. */
+const ENGINE = {
+  /** An ES module sees the exports object of a CommonJS file under this name too, so an `export *` of the file hands it on, and a `require` of that module gives it. */
+  givesTheWhole: says(`import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+const dir = mkdtempSync(${JSON.stringify(join(tmpdir(), "tsl-engine-"))})
+writeFileSync(dir + "/k.cjs", "exports.rate = 2")
+console.log("module.exports" in await import(dir + "/k.cjs"))
+rmSync(dir, { recursive: true })`),
+  readsUsing: says('let reads = true\ntry { new Function("{ using x = null }") } catch { reads = false }\nconsole.log(reads)'),
+}
 
 /** `total(1)` in Node, or the code of the error with which the loading ends. `says`: what the refusal of `total` says. */
 type Row = readonly [name: string, files: Files, inNode: string, says?: string]
@@ -44,8 +57,8 @@ const WRONG: readonly Row[] = [
   ["`import =` in an ES module", { "m.mts": WHOLE, "main.mts": `import m = require("./m.mjs")\n${total("n + m.rate")}` }, "8", '"module.exports" (m.mts:3:10)'],
   ["behind an `export *`", { "n.mts": WHOLE, "m.mts": 'export * from "./n.mjs"\n', "main.ts": RATE }, "8", '"module.exports" (n.mts:3:10)'],
   ["handed on by a CommonJS file", { "m.mts": WHOLE, "k.ts": 'export { rate } from "./m.mjs"\n', "main.ts": `import { rate } from "./k.js"\n${total("n + rate")}` }, "8", "(k.ts:1:22)"],
-  ["an `export *` of a CommonJS file", { "k.cts": "export const rate = 2\n", "m.mts": 'export * from "./k.cjs"\nexport const own = 1\n', "main.ts": `import { own } from "./m.mjs"\n${total("n + own")}` }, "NaN", "hands on all names of code that can be a CommonJS file (m.mts:1:15)"],
-  ["an `export *` of a package", { ...dep("exports.rate = 2\n", { "node_modules/dep/package.json": '{ "name": "dep", "main": "./i.js", "types": "./i.d.ts" }' }), "m.mts": 'export * from "dep"\nexport const own = 1\n', "main.ts": `import { own } from "./m.mjs"\n${total("n + own")}` }, "NaN", "hands on all names of code that can be a CommonJS file (m.mts:1:15)"],
+  ["an `export *` of a CommonJS file", { "k.cts": "export const rate = 2\n", "m.mts": 'export * from "./k.cjs"\nexport const own = 1\n', "main.ts": `import { own } from "./m.mjs"\n${total("n + own")}` }, ENGINE.givesTheWhole ? "NaN" : "2", "hands on all names of code that can be a CommonJS file (m.mts:1:15)"],
+  ["an `export *` of a package", { ...dep("exports.rate = 2\n", { "node_modules/dep/package.json": '{ "name": "dep", "main": "./i.js", "types": "./i.d.ts" }' }), "m.mts": 'export * from "dep"\nexport const own = 1\n', "main.ts": `import { own } from "./m.mjs"\n${total("n + own")}` }, ENGINE.givesTheWhole ? "NaN" : "2", "hands on all names of code that can be a CommonJS file (m.mts:1:15)"],
   ["a mark of its own", { "m.mts": marked("export const __esModule = false"), "main.ts": DEFAULT }, "NaN", "exports `__esModule` itself (m.mts:3:14)"],
   ["a mark in a pattern", { "m.mts": marked("export const { a: [__esModule] } = { a: [0] }"), "main.ts": DEFAULT }, "NaN", "(m.mts:3:20)"],
   ["a mark under another name", { "m.mts": marked("const no = false\nexport { no as __esModule }"), "main.ts": DEFAULT }, "NaN", "(m.mts:4:10)"],
@@ -230,8 +243,9 @@ describe("what a `require` of an ES module gives (T-P6-862)", () => {
     expect((await judged(dir)).status).toBe(status)
   })
 
+  const AWAIT_USING = "{ await using x = null }"
   const CODE = ["await 0", "const f = async () => load()\nawait 0", "const f = (x) => x, g = await load()", "const f = async () => load(); await 0", "Object(async () => load(), await 0)", "if (c) { await 0 }", "const f = async () => { await 1 }\nawait 0",
-    "const f = `${await b}`", "const f = [(x) => x, await b]", "for await (const x of list) {}", "{ await using x = null }", "const f = async () => `${b}`\nObject(await 0)", "const f = { b: await load() }", "const f = (x) => x\nconst g = await load()",
+    "const f = `${await b}`", "const f = [(x) => x, await b]", "for await (const x of list) {}", AWAIT_USING, "const f = async () => `${b}`\nObject(await 0)", "const f = { b: await load() }", "const f = (x) => x\nconst g = await load()",
     "const f = c ? () => b : await load()", "const f = c ? async () => b : await load()", "const f = c ? (x) => x ? 1 : 2 : await load()", "const f = c ? async (x) => x ? 1 : 2 : await load()", "const f = async (x) => x ? 1 : 2\nawait 0",
     "const f = async x => x\n{ await 0 }", "const f = async () => { load() }\n(await 0)", "const f = async x => x\n!(await 0)", "const f = async x => x\n~(await 0)", "const f = async x => x\n++list[await 0]",
     "const f = async () => type\nawait 0", "const f = async () => from\nawait 0", "const f = async () => of\nawait 0", "const f = async () => this\nawait 0", "const f = async () => /a/\nawait 0", "const f = async () => n++\nawait 0", "const f = async () => o.in\nawait 0",
@@ -261,7 +275,16 @@ describe("what a `require` of an ES module gives (T-P6-862)", () => {
     const dir = write(Object.fromEntries(files))
     writeFileSync(join(dir, "ask.cjs"), `const loads = (i) => { try { require("./w" + i + ".mjs"); return "loads" } catch (error) { return error.code === "${NEVER}" ? "waits" : String(error) } }\nconsole.log(JSON.stringify([${CODE.map((_, i) => `loads(${i})`).join()}]))\n`)
     const node = JSON.parse(outputOf(process.execPath, ["--no-warnings", join(dir, "ask.cjs")])) as readonly string[]
-    expect(CODE.map((code, i) => `${code}: ${firstAwait(files[i]![1]) === undefined ? "loads" : "waits"}`)).toEqual(CODE.map((code, i) => `${code}: ${node[i]}`))
+    // An engine that does not read `using` says so, of this row alone. The reader finds the `await` there too.
+    const unread = node.filter((said) => said.startsWith("SyntaxError"))
+    expect(unread).toHaveLength(ENGINE.readsUsing ? 0 : 1)
+    const inNode = (code: string, i: number): string => (!ENGINE.readsUsing && code === AWAIT_USING ? "waits" : node[i]!)
+    expect(CODE.map((code, i) => `${code}: ${firstAwait(files[i]![1]) === undefined ? "loads" : "waits"}`)).toEqual(CODE.map((code, i) => `${code}: ${inNode(code, i)}`))
+  })
+  it("where the compiler leaves `await using` as it stands, the file is refused, whatever this engine reads", () => {
+    const errorsFor = (target: string): readonly string[] => withProject({ repoRoot: "/", tsconfig: join(write({ "m.mts": `${AWAIT_USING}\nexport const rate = 2\n` }, { module: "nodenext", moduleResolution: "nodenext", target }), "tsconfig.json") }, ({ errors }) => errors.map(({ code, message }) => `${code} ${message}`))
+    expect(errorsFor("esnext")).toEqual([expect.stringMatching(/^TSL-E015 .*`using` declaration\. Node 22 loads nothing of this file/)])
+    expect(errorsFor("es2024")).toEqual([])
   })
   // Node cannot read such a file: the program gets an answer of ours all the same, no exception, and no run without an end. So this is asked in a process with a limit.
   it("a text that ends anywhere, and brackets that do not match, are read to their end", () => {

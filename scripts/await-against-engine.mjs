@@ -3,15 +3,38 @@
  *
  *   node --no-warnings --experimental-vm-modules scripts/await-against-engine.mjs <folder> [<folder> …]
  *
- * Reads every `.js` and `.mjs` file below the folders that is an ES module with the word `await`, runs none of them, and prints each on which the two differ. Exit 1 when one does. */
+ * Reads every `.js` and `.mjs` file below the folders that is an ES module with the word `await`, runs no line of them, and prints each on which the two differ. Exit 1 when one does. */
 import "./lib/memory-limit.mjs"
 import { readdirSync, readFileSync, realpathSync } from "node:fs"
 import { join } from "node:path"
-import { SourceTextModule } from "node:vm"
+import { SourceTextModule, SyntheticModule } from "node:vm"
 import { firstAwait } from "../packages/front/src/lower/loads-the-project.ts"
 
+/** Whether the engine waits in this module; throws where it does not read it. Node 22 has no `hasTopLevelAwait`, so a `throw` stands before the first line:
+ * a module that does not wait has failed when `evaluate` returns, and one that waits fails later. What it imports is one empty module with each name that it asks for. */
+async function waitsIn(text, identifier) {
+  const code = `throw 0;${text.replace(/^#!.*/, "")}`
+  const names = new Set()
+  for (;;) {
+    const module = new SourceTextModule(code, { identifier })
+    const empty = new SyntheticModule([...names], () => {})
+    try {
+      await module.link(() => empty)
+    } catch (error) {
+      const name = /does not provide an export named '(.*)'$/s.exec(error.message)?.[1]
+      if (name === undefined || names.has(name)) throw error
+      names.add(name)
+      continue
+    }
+    const end = module.evaluate()
+    const waits = module.status !== "errored"
+    await end.catch(() => {})
+    return waits
+  }
+}
+
 /** The exit code. */
-function compare(folders) {
+async function compare(folders) {
   const files = new Set(folders.flatMap((folder) => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && /\.m?js$/.test(entry.name)).map((entry) => realpathSync(join(entry.parentPath, entry.name)))))
   let asked = 0
   let waits = 0
@@ -22,7 +45,7 @@ function compare(folders) {
     if (!/\bawait\b/.test(text) || !/^(?:import|export)\b/m.test(text)) continue
     let engine
     try {
-      engine = new SourceTextModule(text.replace(/^#!.*/, ""), { identifier: file }).hasTopLevelAwait()
+      engine = await waitsIn(text, file)
     } catch {
       unread += 1
       continue
@@ -40,4 +63,4 @@ function compare(folders) {
 
 const folders = process.argv.slice(2)
 if (folders.length === 0 || SourceTextModule === undefined) console.error("await-against-engine: node --no-warnings --experimental-vm-modules scripts/await-against-engine.mjs <folder> [<folder> …]")
-process.exitCode = folders.length === 0 || SourceTextModule === undefined ? 2 : compare(folders)
+process.exitCode = folders.length === 0 || SourceTextModule === undefined ? 2 : await compare(folders)
