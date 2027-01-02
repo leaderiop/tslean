@@ -88,6 +88,12 @@ describe("a type that holds itself", () => {
   })
 })
 
+it("a type holds one when any declaration that it names does, wherever that one stands in it", () => {
+  const { holds } = asked([record("With", SET), record("Without", NUM)])
+  const tuple = (...ids: readonly string[]): TsirType => ({ k: "tuple", elems: ids.map(ref) }) as unknown as TsirType
+  expect([tuple("With", "Without"), tuple("Without", "With"), tuple("Without", "Without")].map(holds)).toEqual([true, true, false])
+})
+
 it("a question about a name is asked of each name on the way, an alias and a type without a declaration included", () => {
   const { holds } = asked([record("A", ref("Name")), alias("Name", ref("Other")), record("Other", NUM), record("B", ref("Unknown"))], (part) => part.k === "ref" && ["Name", "Unknown"].includes(part.decl))
   expect(["A", "Name", "Other", "B", "Unknown"].map((id) => holds(ref(id)))).toEqual([true, true, false, true, true])
