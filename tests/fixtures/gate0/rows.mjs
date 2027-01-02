@@ -8,8 +8,6 @@
  *  - CORRECTED, when the model gives Node's value now (`value` is a function of a set that the comparison runs).
  *  Two theorems that a repair answers in different ways, one refused and one named, stand in projects of their own: the proof file of the first does not build. */
 export const OPEN = [
-  { id: "G0-1", project: "t01-kind-of-a-record", theorem: "isList_never", decl: "v:index.ts#isList", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
-  { id: "G0-1", project: "t01-kind-of-a-record", theorem: "kind_always", decl: "v:index.ts#kind", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
   { id: "G0-2", project: "t06-library-objects-from-a-caller", theorem: "steady_epoch", decl: "v:index.ts#steady", words: /\bDate\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bDate\b/i },
   { id: "G0-3", project: "t13-offset-with-seconds", theorem: "seconds_stay", decl: "v:index.ts#secondsStay", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|offset[^.]{0,80}\b(whole minutes|truncat|cuts? off the seconds)|\b(whole minutes|truncat\w*|cuts? off the seconds)\b[^.]{0,80}offset/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#offset" } },
   { id: "G0-3", project: "t13-offset-with-seconds", theorem: "not_whole", decl: "v:index.ts#whole", words: /offset[^.]{0,40}\b(with|has|of|without|whole|no) (whole )?(seconds|minutes)|offset[^.]{0,80}\b(whole minutes|truncat|cuts? off the seconds)|\b(whole minutes|truncat\w*|cuts? off the seconds)\b[^.]{0,80}offset/i, value: { set: "programsZ", zone: "Asia/Kathmandu", decl: "v:z01-local-time.ts#ofsInt" } },
@@ -30,7 +28,6 @@ export const OPEN = [
   { id: "G0-12", project: "t40-require-of-a-module-that-waits", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|top-level await/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "other_3", decl: "v:other.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
-  { id: "G0-14", project: "t43-a-parameter-that-is-written-before-the-question", theorem: "own_false", decl: "v:main.ts#own", words: /(?:not enumerable|hidden) (?:own )?key|own key[^.]{0,80}(?:not enumerable|hidden)/i },
   { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same", decl: "v:index.ts#yielded", words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits iterator\b/ },
   { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same_kept", decl: "v:index.ts#mapped", words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits `value`/ },
 ]
@@ -39,6 +36,7 @@ export const OPEN = [
  *  entry is about this declaration: one for the whole program, which stands at every theorem, is red. An entry that has one text for many declarations
  *  (`c:callers`, `a:unread-code`) needs `words`: what its statement has to say, or, for a row with `decl`, what it has on that declaration in its `uses`. */
 export const NAMED = [
+  ...[{ fn: "isList", theorem: "isList_never" }, { fn: "kind", theorem: "kind_always" }].map(({ fn, theorem }) => ({ project: "t01-kind-of-a-record", theorem, by: new RegExp(`^a:realm\\.6\\.${fn}\\.\\d+$`), words: /a value typed `HasId` is an object record, never an array, a function/ })),
   // `c:callers` stands at nearly every theorem: here it has to say it of a `Map` too
   ...["absent_always", "absentM_always", "isListM_never"].map((theorem) => ({ project: "t06-library-objects-from-a-caller", theorem, by: /^c:callers$/, words: /\bMap\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bMap\b/i })),
   ...["same", "same_big", "wrapped", "through", "by_value", "not_one", "all_equal", "bool_form", "in_value", "or_else", "by_name", "bound_one", "got"].map((theorem) => ({ project: "t09-both-stop", theorem, by: /^stop-unseen$/ })),
@@ -71,6 +69,7 @@ export const REFUSED = [
   ...["s", "s2"].map((n) => ({ project: "t27-a-cycle-inside-the-project", decl: `v:b.ts#${n}`, code: "TSL-E217" })),
   { project: "t36-kill-by-a-value-that-may-be-process", decl: "v:state.ts#L", code: "TSL-E244" },
   { project: "t36-kill-by-a-value-that-may-be-process", decl: "v:state.ts#count", code: "TSL-E217", theorem: "count_2" },
+  { project: "t43-a-parameter-that-is-written-before-the-question", decl: "v:main.ts#own", code: "TSL-E305", theorem: "own_false" },
 ]
 
 /** Theorems that were PROVEN and false, and of which the model now gives Node's value: the proof file fails at each, and nowhere else, and `value` is equal to Node.
