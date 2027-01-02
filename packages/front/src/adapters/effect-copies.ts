@@ -3,10 +3,11 @@ import { dirname, join } from "node:path"
 
 import { pushAll } from "@ts-lean/tsir"
 import { filesFor, isNoCode, loadsOf } from "../lower/loads-the-project.ts"
+import { children, isModule, textOf } from "../lower/syntax-shape.ts"
 import { sourcesOf } from "../imported-files.ts"
 import { filesOfNode } from "../node-file.ts"
 import { isEsLibraryPath } from "../origin.ts"
-import type { CheckerAdapter, SourceFile } from "../tsapi.ts"
+import { SyntaxKind, type CheckerAdapter, type Node, type SourceFile } from "../tsapi.ts"
 
 /**
  * Which copies of `effect` can run in a program (T-P6-859)?
@@ -17,6 +18,9 @@ import type { CheckerAdapter, SourceFile } from "../tsapi.ts"
  * The imports are those of every loaded file, the declarations of packages too. The declarations that the checker reads for an import can name one copy where
  * the code that Node loads for it takes another. So where they lead to `effect`, that code is read, and all that it loads. The two are asked apart, for they
  * need not lie in one package: `@types/kit` declares `kit`, and so can a `declare module` of the program, or a file that `paths` names.
+ *
+ * Declarations lead to `effect` by their imports, or by a name that every file sees. No import tells who uses such a name, so where a package that leads there
+ * declares one, the code of all imports is read.
  */
 
 /** The files of a program, as `LoadedProject` has them. */
@@ -73,6 +77,16 @@ class Packages {
 }
 const isBelowModules = (root: string): boolean => /[\\/]node_modules[\\/]/.test(root)
 
+/** Does a file declare what other files see without an import of it: as a file that is no module, by `declare global`, by `declare module "…"`, or by
+ * `export as namespace`? */
+const declaresForAll = (file: SourceFile): boolean =>
+  !isModule(file) || children(file).some((statement) => {
+    if (statement.kind === SyntaxKind.NamespaceExportDeclaration) return true
+    if (statement.kind !== SyntaxKind.ModuleDeclaration) return false
+    const { name } = statement as Node & { readonly name: Node }
+    return name.kind === SyntaxKind.StringLiteral || textOf(name) === "global"
+  })
+
 /** By folder, the version of each copy of `effect` that a loaded file imports, in one of the `versions`, and of each that code loads whose declarations lead to
  * `effect`, in any. */
 export function copiesThatRun({ adapter, program }: ProgramFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
@@ -87,6 +101,7 @@ export function copiesThatRun({ adapter, program }: ProgramFiles, versions: Read
   const loaded = new Map(program.getSourceFileNames().filter((name) => !isEsLibraryPath(name)).map((name) => [realOf(name), name]))
   const imports = [...loaded].flatMap(([file, name]) => {
     const own = packages.of(dirname(file))
+    // Effect's own files import themselves and what they need: a matter of time, and of a copy that is of none of the `versions`, which no result uses.
     return own.name === "effect" && isBelowModules(own.root) ? [] : (program.getSourceFile(name)?.imports ?? []).map((node) => ({ file, own, node }))
   })
   adapter.symbolsAt(imports.map(({ node }) => node)).forEach((module, index) => {
@@ -112,7 +127,11 @@ export function copiesThatRun({ adapter, program }: ProgramFiles, versions: Read
     }
   })
   for (const root of handing) for (const user of importing.get(root) ?? []) handing.add(user)
-  for (const root of handing) pushAll(open, [...(code.get(root) ?? [])])
+  const isForAll = [...loaded].some(([file, name]) => {
+    const source = handing.has(packages.of(dirname(file)).root) ? program.getSourceFile(name) : undefined
+    return source !== undefined && declaresForAll(source)
+  })
+  for (const root of isForAll ? code.keys() : handing) pushAll(open, [...(code.get(root) ?? [])])
 
   const seen = new Set<string>()
   for (let file = open.pop(); file !== undefined; file = open.pop()) {

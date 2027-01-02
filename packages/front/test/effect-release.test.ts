@@ -127,11 +127,13 @@ interface Program {
   /** Files that the project does not list. */
   readonly beside?: Readonly<Record<string, string>>
   readonly paths?: Readonly<Record<string, readonly string[]>>
+  /** The packages of types that the options name. */
+  readonly types?: readonly string[]
 }
-function projectOf({ files, packages = {}, beside = {}, paths = {} }: Program): string {
+function projectOf({ files, packages = {}, beside = {}, paths = {}, types = [] }: Program): string {
   const dir = folder()
   mkdirSync(join(dir, "node_modules"))
-  const compilerOptions = { target: "ESNext", strict: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [], paths }
+  const compilerOptions = { target: "ESNext", strict: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types, paths }
   write(dir, { "package.json": '{"type":"module"}', "tsconfig.json": programConfig({ compilerOptions, files: Object.keys(files) }), ...files, ...beside })
   for (const [name, given] of Object.entries(packages)) {
     if (typeof given === "string") symlinkSync(given, join(dir, "node_modules", name))
@@ -404,6 +406,30 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     expect(JSON.stringify(await copiesOf(named))).toContain(OTHER)
   })
 
+  it("the declarations of a package have Effect from a name that every file sees", async () => {
+    const copies = async (kitTypes: string, { more = {}, source = USES, files = {}, types = [] }: { readonly more?: Program["packages"]; readonly source?: string; readonly files?: Readonly<Record<string, string>>; readonly types?: readonly string[] }): Promise<void> => {
+      const dir = projectOf({ files: { "a.ts": source, ...files }, packages: { effect: INSTALLED, kit: kit(kitTypes, FX, { below: { fx: fork(PINNED) } }), ...more }, types })
+      const { second } = (await import(pathToFileURL(join(dir, "a.ts")).href)) as { readonly second: (n: number) => unknown }
+      expect(second(1)).toEqual({ v: 1 })
+      expect((await judged(dir)).outcomes).toMatchObject({ second: "extracted" })
+      expect(await copiesOf(dir)).toEqual(both)
+    }
+    const typesOnly = (text: string): Readonly<Record<string, string>> => ({ "package.json": '{"name":"fxg","version":"1.0.0","type":"module","types":"./index.d.ts"}', "index.d.ts": text })
+    const GLOBAL = 'import { Effect as E } from "effect"\ndeclare global {\n  const FxGlobal: typeof E\n}\nexport {}\n'
+    const FROM_GLOBAL = "export declare const Fx: typeof FxGlobal\n"
+    // By a reference, by `types` of the options, and by a file of the program.
+    await copies(`/// <reference types="fxg" />\n${FROM_GLOBAL}`, { more: { fxg: typesOnly(GLOBAL) } })
+    await copies(FROM_GLOBAL, { more: { fxg: typesOnly(GLOBAL) }, types: ["fxg"] })
+    await copies(FROM_GLOBAL, { files: { "globals.d.ts": GLOBAL } })
+    // A file that is no module, and the name that a module has for all.
+    await copies(FROM_GLOBAL, { more: { fxg: typesOnly('declare const FxGlobal: typeof import("effect").Effect\n') }, types: ["fxg"] })
+    await copies("export declare const Fx: typeof FxAll.Effect\n", { more: { fxg: typesOnly('export { Effect } from "effect"\nexport as namespace FxAll\n') }, types: ["fxg"] })
+    // A member that another package adds to an interface.
+    const reg = kit("export interface Reg { readonly n: number }\n", "export {}\n", { name: "reg" })
+    const plug = kit('import { Effect as E } from "effect"\ndeclare module "reg" {\n  interface Reg { readonly fx: typeof E }\n}\nexport {}\n', "export {}\n", { name: "plug" })
+    await copies('import type { Reg } from "reg"\nexport declare const Fx: Reg["fx"]\n', { more: { reg, plug }, source: `import "plug"\n${USES}` })
+  })
+
   it("no other copy runs", async () => {
     const types = 'export { Effect as Fx } from "effect"\n'
     expect(await copiesOf(program({ kit: kit(types, types, { below: { fx: fork(PINNED) } }) }))).toEqual(one)
@@ -417,5 +443,6 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     // A package that has nothing of Effect in its declarations.
     const plain = `import { n } from "kit"\n${TWO}export const m = (k: number): number => k\nexport type N = typeof n\n`
     expect(await copiesOf(program({ kit: kit("export declare const n: number\n", 'import "fx"\nexport const n = 1\n', { below: { fx: fork(PINNED) } }) }, plain))).toEqual(one)
+    expect(await copiesOf(program({ kit: kit("export declare const n: number\n", 'import "fx"\nexport const n = 1\n', { below: { fx: fork(PINNED) } }) }, `${plain}export declare namespace Own { type N = number }\n`))).toEqual(one)
   })
 })
