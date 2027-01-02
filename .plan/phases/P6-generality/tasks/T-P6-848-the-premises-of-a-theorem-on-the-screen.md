@@ -3,7 +3,7 @@ id: T-P6-848
 title: "`verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01
 size: S
@@ -83,3 +83,17 @@ ccr: CCR-EL-854
 - **Repaired:** only an application of `List`, `Option` or `Array` as a whole surely has a value (`List Nat × Fin 0` counted before); an `Ord` is a given way to compare, a `Hashable` is not; words for a located realm.6, for a value of the program in realm.1, and for inputs that take part with the premises.
 - **Yes of ab8aa09ce4c03d8c2 for 099e8d901.** Green on it: the nine quick checks, outcomes (its four steps), 53 near test files with 2,239 rows; four more hand mutants killed. Not run: whole suites.
 - **Still to do before it lands, on top of T-P6-843, T-P6-852 and T-P6-474:** the search runs behind the wall of T-P6-474 too, its cost is measured, and one row with a real library there still gets its remark.
+
+### 2027-01-02T03:11Z · obj-O6 · claimed → review (code head 170d86f29)
+- Did: rebased on main with T-P6-843, T-P6-852 and T-P6-474. The source is as at 099e8d901 but for one import line of `pipeline/verify.ts`. New: a row in `lean-carry.test.ts` and one in `premises-on-the-screen.test.ts`, and the digest.
+- The three points that were open: (1) the search goes through the wall of T-P6-474; both rows of `lean-carry.test.ts` turn red when it goes around it. (2) A library whose compiled files are gone keeps its remark, and a reader that fails after the verdict takes away only the remark. (3) Reading the library a second time costs 2.8 s of processor time of 71 s for the corpus (one measurement, on the trial base 78e5127f2).
+- Acceptance: eight quick checks, test types, readers → exit 0; outcomes and generality-census → exit 3, a partial run that passed; near tests → exit 0, 56 files, 2282 rows; `drt-mutation --check-fresh --scope program` → exit 0; gate 0 t11 and t21 on Node 22.22.0 → exit 0.
+- Tree: 3d4d3a04638cc35820aa0d57c22b809b6eb272cd; base ad52874e6
+- Baseline-only: no
+- Probes: of the last change, four hand mutants, all killed; no mutant was run again after the rebase
+- Regenerated artifacts: only the corpus digest changed on this base; 956 theorems PROVEN, none says nothing, 38 more than on main have the remark on "equal"
+- Flakes: none
+- Evidence: .reports/tsl/verify/report.json; 170d86f29 (branch tsl/T-P6-848-final)
+- Deviations: none
+- Open: not run: `pnpm check`, whole suites, Stryker; generality-proofs is left to the gate of landing place 2. One start of Lean for this search and for the reader of T-P6-474 stays a slice of its own.
+- Next: landing place 2 takes it; the reviewer writes `done`. To go back: revert the 14 commits.
