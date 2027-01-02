@@ -186,6 +186,12 @@ static void install_filter(void) {
   if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program) != 0) die("seccomp");
 }
 
+/* `known`: 0 when nobody has to ask. */
+struct folder {
+  int known;
+  dev_t device;
+  ino_t number;
+};
 /* What a stopped thread is in the middle of. */
 struct thread {
   pid_t tid;
@@ -204,8 +210,8 @@ struct thread {
   int counting;
   /* The folder that is the root of the path (`openat2` with RESOLVE_IN_ROOT), in the view of the thread; mostly empty. */
   char top[PATH_MAX];
-  /* Where the path of a look starts, when another thread can make that another folder during the call; else empty. */
-  char from[PATH_MAX];
+  /* Where its paths start, when another thread can make that another folder during the call. */
+  struct folder from[2];
   char path[PATH_MAX + 64], second[PATH_MAX + 64];
   struct thread *next;
 };
@@ -1071,10 +1077,41 @@ static int joins_no_mounts(const struct call *call, const uint64_t *args) {
   return call->number == SYS_setns && kinds != 0 && (kinds & ~(uint32_t)(CLONE_NEWUSER | CLONE_NEWPID)) == 0;
 }
 
-/* The folder that the first path of a call starts from, when that is not whole. */
-static void starts_from(pid_t tid, const struct call *call, int folder, char *to, size_t size) {
-  if (call->dir < 0 || folder == AT_FDCWD) link_target(to, size, "/proc/%d/cwd", tid, 0);
-  else link_target(to, size, "/proc/%d/fd/%d", tid, folder);
+/* The folder that a call starts from by its number, or the current one. Nothing open there is an answer too. */
+static struct folder folder_of(pid_t tid, int dir, const uint64_t *args) {
+  char name[64];
+  struct stat found;
+  if (dir < 0 || (int)args[dir] == AT_FDCWD) snprintf(name, sizeof name, "/proc/%d/cwd", tid);
+  else snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)args[dir]);
+  if (stat(name, &found) != 0) return (struct folder){1, 0, 0};
+  return (struct folder){1, found.st_dev, found.st_ino};
+}
+
+/* Keeps the folders that the call starts from, when another thread can put others in their place. */
+static void keep_folders(pid_t tid, struct thread *t, const uint64_t *args) {
+  const struct call *call = t->call;
+  int starts[2] = {0, 0};
+  t->from[0].known = t->from[1].known = 0;
+  for (int second = 0; second <= (call->path2 >= 0); second++) {
+    int dir = second ? call->dir2 : call->dir, path = second ? call->path2 : call->path;
+    char first = 0;
+    if (path >= 0 && copy(tid, args[path], &first, 1) != 1) first = 0;
+    if (!second) t->whole = first == '/';
+    /* Without a path the call is about the open file itself. */
+    starts[second] = first == 0 ? dir >= 0 : first != '/';
+  }
+  if (t->whole && !starts[1]) return;
+  /* A folder has a link for each folder in it, and here that is one for each thread. Programs that share a current folder or open files and are no threads of one another (`clone` with
+     CLONE_FS or CLONE_FILES alone) are not seen; none is known here. */
+  char tasks[64];
+  struct stat found;
+  snprintf(tasks, sizeof tasks, "/proc/%d/task", tid);
+  t->alone = stat(tasks, &found) == 0 && found.st_nlink == 3;
+  if (t->alone || call->kind == 'v' || call->number == SYS_chdir) return;
+  for (int second = 0; second < 2; second++)
+    if (starts[second]) t->from[second] = folder_of(tid, second ? call->dir2 : call->dir, args);
+  /* When a program has started, nobody can look at the folder of the old one. */
+  if (call->kind == 'x' && starts[0]) put('v', 0, "?", "start");
 }
 
 static void enter(pid_t tid, const struct user_regs_struct *regs) {
@@ -1108,18 +1145,8 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
     return;
   }
   t->ready = t->format = t->left = t->writes = 0;
-  t->top[0] = t->from[0] = 0;
-  char first = 0;
-  if (t->call->path >= 0 && copy(tid, args[t->call->path], &first, 1) != 1) first = 0;
-  t->whole = first == '/';
-  if (!t->whole) {
-    /* A folder has a link for each folder in it, and here that is one for each thread. */
-    char tasks[64];
-    struct stat found;
-    snprintf(tasks, sizeof tasks, "/proc/%d/task", tid);
-    t->alone = stat(tasks, &found) == 0 && found.st_nlink == 3;
-    if (first != 0 && !t->alone && strchr("Osif", t->call->kind) != NULL && t->call->number != SYS_chdir) starts_from(tid, t->call, t->call->dir < 0 ? 0 : (int)args[t->call->dir], t->from, sizeof t->from);
-  }
+  t->top[0] = 0;
+  keep_folders(tid, t, args);
   struct open_how how = {0};
   if (t->call->number == SYS_openat2) {
     struct iovec local = {&how, sizeof how}, remote = {(void *)args[2], sizeof how};
@@ -1243,11 +1270,13 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
   int error = result < 0 ? (int)-result : 0;
   char kind = t->call->kind;
   /* Another thread gave the program another current folder, or another one the number of the open one: which of them the call saw nobody knows. A file that was opened says it itself. */
-  if (t->from[0] != 0 && !(kind == 'O' && error == 0)) {
-    char from[PATH_MAX];
+  for (int second = 0; second < 2; second++) {
+    struct folder *from = &t->from[second];
+    if (!from->known || (kind == 'O' && error == 0)) continue;
     const uint64_t args[6] = {regs->rdi, regs->rsi, regs->rdx, regs->r10, regs->r8, regs->r9};
-    starts_from(tid, t->call, t->call->dir < 0 ? 0 : (int)args[t->call->dir], from, sizeof from);
-    if (strcmp(from, t->from) != 0) put('v', 0, t->path[0] == 0 ? "?" : t->path, "start");
+    struct folder now = folder_of(tid, second ? t->call->dir2 : t->call->dir, args);
+    if (now.device != from->device || now.number != from->number) put('v', 0, t->path[0] == 0 ? "?" : t->path, "start");
+    from->known = 0;
   }
   if (t->elsewhere) {
     leave_there(tid, t, regs, error);
@@ -1382,11 +1411,14 @@ struct under_way {
 static struct under_way *under_way;
 static size_t many_under_way, room_under_way;
 
-/* Some folders take two names for one that differ in capital letters alone, or in how a letter with an accent is written. So both are one name here, and one with such a letter is any name. */
+/*
+ * Some folders take two names for one: that differ in capital letters alone, or in how a letter with an accent is written; on a disk of Windows also a short name such as `PROGRA~1`,
+ * and one with a dot or a space more at its end. So capitals make no other name here, and a name of the other kinds is any name.
+ */
 static int is_any(const char *name, size_t length) {
   for (size_t i = 0; i < length; i++)
-    if (name[i] & 0x80) return 1;
-  return 0;
+    if (name[i] & 0x80 || name[i] == '~') return 1;
+  return length == 0 || name[length - 1] == '.' || name[length - 1] == ' ';
 }
 static uint64_t bit_of(const char *name, size_t length) {
   uint32_t hash = 2166136261u;
@@ -1454,7 +1486,7 @@ struct taken {
 };
 /*
  * The last name of each path that the call gives, as the program wrote it. Only a `rename` takes its second path away too; a link leaves that as it is. A call that changes the view
- * can take away anything, and so can a path that ends with no name.
+ * can take away anything, and so can a path that ends with no name, in `.` or in `..`.
  */
 static void names_taken(pid_t tid, const struct call *call, const uint64_t *args, struct taken *taken) {
   int renames = call->number == SYS_rename || call->number == SYS_renameat || call->number == SYS_renameat2;
@@ -1463,14 +1495,13 @@ static void names_taken(pid_t tid, const struct call *call, const uint64_t *args
   for (int i = 0; i <= renames; i++) {
     static char text[PATH_MAX + 1];
     ssize_t got = copy(tid, args[i ? call->path2 : call->path], text, PATH_MAX);
-    if (got <= 0 || text[got - 1] != 0) return;
+    if (got <= 0 || memchr(text, 0, (size_t)got) == NULL) return;
     size_t end = strlen(text), start;
     while (end > 0 && text[end - 1] == '/') end--;
     for (start = end; start > 0 && text[start - 1] != '/';) start--;
+    if (is_any(text + start, end - start)) return;
     taken->length[i] = end - start;
     memcpy(taken->name[i], text + start, end - start);
-    if (is_any(text + start, end - start)) return;
-    if (end == start || (text[start] == '.' && (end - start == 1 || (end - start == 2 && text[start + 1] == '.')))) return;
   }
   taken->many = renames + 1;
 }

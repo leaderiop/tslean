@@ -642,13 +642,63 @@ int main(int count, char **words) {
     })
 
     // An open file says itself where it is. Of another look nobody can tell which of the two folders it began at.
-    const replaced = by.startsWith("open") ? null : expect.stringContaining("looks from a folder that another thread replaced in that moment")
+    const replaced = by.startsWith("open") ? null : expect.stringContaining("starts from a folder that another thread replaced in that moment")
     it.each([
       ["the current folder", "chdir(given_folder);", "chdir(folder);", by],
       ["the open folder", "int other = open(given_folder, O_PATH); dup2(other, dir); close(other);", "dir = open(folder, O_PATH);", byFolder],
     ])("one from a folder, when what is replaced is %s", (_, change, before, opens) => {
       check(change, at('"x"') + before, opens, replaced)
     })
+  })
+
+  it.each([
+    ["lists it", "syscall(SYS_getdents64, dir, text, sizeof text); lseek(dir, 0, SEEK_SET);"],
+    ["makes a folder in it", 'mkdirat(dir, "made", 0700);'],
+    ["removes something in it", 'unlinkat(dir, "gone", 0);'],
+    ["moves something out of it", 'renameat(dir, "gone", AT_FDCWD, whole);'],
+    ["moves something into it", 'renameat(AT_FDCWD, whole, dir, "gone");'],
+    ["makes a second name in it", 'linkat(AT_FDCWD, whole, dir, "gone", 0);'],
+    ["makes a link in it", 'symlinkat("x", dir, "gone/x");'],
+    ["asks how full its disk is", "fstatfs(dir, &disk);"],
+    ["does it by a path from the current folder", 'mkdir("made", 0700);', "fchdir(first);", "fchdir(second);"],
+    ["lists it, when its number was not open before", "close(dir); syscall(SYS_getdents64, dir, text, sizeof text);", "dup2(first, dir);", ""],
+  ])("no key: a program %s, and another thread puts another folder in its place meanwhile (T-P6-855)", (_, does, one = "dup2(first, dir);", other = "dup2(second, dir);") => {
+    // The other thread changes it all the time, so some of the calls see it change.
+    writeFileSync(path.join(dir, "folders.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <sys/statfs.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+static atomic_int over;
+static int dir, first, second;
+static void *changes(void *none) {
+  while (!atomic_load(&over)) {
+    ${one}
+    for (volatile int i = 0; i < 3000; i++) continue;
+    ${other}
+    for (volatile int i = 0; i < 3000; i++) continue;
+  }
+  return none;
+}
+int main(int count, char **words) {
+  pthread_t thread;
+  char text[4096], *whole = words[3];
+  struct statfs disk;
+  first = open(words[1], O_RDONLY), second = open(words[2], O_RDONLY), dir = dup(first);
+  pthread_create(&thread, NULL, changes, NULL);
+  for (int i = 0; i < 2000; i++) { ${does} }
+  atomic_store(&over, 1);
+  pthread_join(thread, NULL);
+}
+`)
+    outputOf("cc", ["-w", "-O1", "-pthread", "-o", path.join(dir, "folders"), path.join(dir, "folders.c")])
+    for (const name of ["one", "two"]) mkdirSync(path.join(dir, "in", name), { recursive: true })
+    const { status, none } = trace(`${path.join(dir, "folders")} ${path.join(dir, "in/one")} ${path.join(dir, "in/two")} ${path.join(dir, "in/nothing")}`)
+    expect({ status, none }).toEqual({ status: 0, none: expect.stringContaining("starts from a folder that another thread replaced in that moment") })
   })
 
   /** The recorder, which also writes "interrupted" whenever it holds a thread: a row in which it should do that is empty when it never does. */
@@ -714,7 +764,8 @@ int main(void) {
 
   it("who removes or moves a file waits for a thread that looked at a path with that name in it, and for no other one (T-P6-855)", () => {
     const by = sayingTracer()
-    // One thread looks at `a/one.txt` and then computes, again and again. The other one makes a file and takes it away.
+    // One thread looks at a file and then computes, again and again. The other one makes a file and takes it away. The names have other bytes behind them, up to the end of their page.
+    put("a/\u00e9.txt", "")
     writeFileSync(path.join(dir, "beside.c"), `#define _GNU_SOURCE
 #include <fcntl.h>
 #include <pthread.h>
@@ -722,6 +773,7 @@ int main(void) {
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 static atomic_int over, looked;
@@ -737,22 +789,23 @@ static void *looks(void *none) {
 }
 int main(int count, char **words) {
   pthread_t other;
-  if (realpath("a/one.txt", one) == NULL) return 1;
+  char *name = strcpy(memset(mmap(NULL, 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0), 'z', 8192), words[2]);
+  if (realpath(words[3], one) == NULL) return 1;
   pthread_create(&other, NULL, looks, NULL);
   for (int i = 0; i < 300; i++) {
     for (int seen = atomic_load(&looked); atomic_load(&looked) == seen;) continue;
-    if (strcmp(words[1], "link") == 0) { link("b/three.txt", words[2]); unlink(words[2]); continue; }
-    if (strcmp(words[1], "from") == 0) { rename("b/three.txt", words[2]), rename(words[2], "b/three.txt"); continue; }
-    if (strcmp(words[1], "folder") == 0) { mkdir(words[2], 0700), rmdir(words[2]); continue; }
-    if (strcmp(words[1], "away") == 0) { mkdir(words[2], 0700), rename(words[2], "b/gone"), rmdir("b/gone"); continue; }
+    if (strcmp(words[1], "link") == 0) { link("b/three.txt", name); unlink(name); continue; }
+    if (strcmp(words[1], "from") == 0) { rename("b/three.txt", name), rename(name, "b/three.txt"); continue; }
+    if (strcmp(words[1], "folder") == 0) { mkdir(name, 0700), rmdir(name); continue; }
+    if (strcmp(words[1], "away") == 0) { mkdir(name, 0700), rename(name, "b/gone"), rmdir("b/gone"); continue; }
   }
   atomic_store(&over, 1);
   pthread_join(other, NULL);
 }
 `)
     outputOf("cc", ["-w", "-O1", "-pthread", "-o", path.join(dir, "beside"), path.join(dir, "beside.c")])
-    const waits = (way: string, name: string): boolean => {
-      const { status, stderr } = trace(`${path.join(dir, "beside")} ${way} ${name}`, { by })
+    const waits = (way: string, name: string, looked = "a/one.txt"): boolean => {
+      const { status, stderr } = trace(`${path.join(dir, "beside")} ${way} "${name}" ${looked}`, { by })
       expect({ status, other: stderr.replaceAll("interrupted\n", "") }).toEqual({ status: 0, other: "" })
       return stderr !== ""
     }
@@ -761,7 +814,8 @@ int main(int count, char **words) {
     expect(["b/a//", "b/one//"].map((name) => waits("folder", name))).toEqual([true, false])
     expect(["b/one", "b/one.txt2", "b/e.txt"].map((name) => ["link", "from", "folder", "away"].map((way) => waits(way, name)))).toEqual(Array(3).fill(Array(4).fill(false)))
     // Some folders take these for one name. And a path that ends with no name can mean any.
-    expect(["b/ONE.txt", "b/A", "b/\u00e9"].map((name) => waits("folder", name))).toEqual([true, true, true])
+    expect(["b/ONE.txt", "b/A", "b/\u00e9", "b/other~1", "b/other.", "b/other "].map((name) => waits("folder", name))).toEqual(Array(6).fill(true))
+    expect(waits("folder", "b/other", "a/\u00e9.txt")).toBe(true)
     expect(waits("folder", "b/.")).toBe(true)
   })
 
