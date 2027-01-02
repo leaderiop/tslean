@@ -41,6 +41,8 @@ touches:
   - fixtures/golden/tsir/**
   - spec/components/005-tsir-v0.md
   - .reports/tsl/verify/report.json
+  - .reports/tsl/census/generality/census.json
+  - .reports/tsl/census/generality/against-node.md
   - packages/cli/test/golden/corpus.report.digest.json
   - .reports/tsl/drt/pr.json
 kpis: [TSL-S2]
