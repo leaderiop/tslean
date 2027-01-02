@@ -125,3 +125,10 @@ The two copies also run at the same moment and slow each other and the rest. `an
 - Cost of the fault: 39,104 s in 324 runs over three days, 1.33 % of the seconds of files that ran alone.
 - Deviations: 1. What is old in `TsLean.Tests` is removed and not built, as T-P6-713 decided: no test uses it. 2. The loud line counts files whose reason is none of their own, not a fixed number beyond three. The coordinator accepted both.
 - Next: the word of a92d7a85af4dcdf1b on a386462ce (before the rebase cdaee1b31) and f69345fa7, the commit of rows.
+
+### 2027-01-02T11:09Z · obj-landing-2 · review → review
+- Did: instruction 8. `withoutHelpers` in scripts/lib/test-reuse.mjs takes a helper in JavaScript out of the looks of the shared modules when every file that can reach it does so by imports that are always loaded; `completeList` then gives it to each of them. One that some file can reach only by an `import("x")` stays for all, and so does everything that is no code.
+- Where: not in shared-modules.mjs, whose text is in every key, so that no record is void. The older records have longer lists than they need, so they stay right.
+- Probes: 4 mutants by hand on two rows of tests/test-reuse-modules.test.ts, all killed. Three survived a first row that only looked at records of whole runs, so the second row asks the function itself.
+- Open: `IN_SHARED_MODULES_ONLY` of scripts/check-gate-readers.mjs (place 1) can go when no kept record has the longer lists; until then `--any` is red without it.
+- Next: the word of a92d7a85af4dcdf1b on this commit.
