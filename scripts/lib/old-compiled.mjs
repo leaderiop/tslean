@@ -155,9 +155,8 @@ if (import.meta.main) {
     if (process.argv[2] === "--ask") {
       const old = await notWhole(process.cwd(), processToolchain(resolveLake()))
       if (old !== null) console.log(old)
-      process.exit(old === null ? 0 : 3)
-    }
-    process.stdout.write(JSON.stringify(removeUnderLock(process.cwd(), processToolchain(resolveLake()))))
+      process.exitCode = old === null ? 0 : 3
+    } else process.stdout.write(JSON.stringify(removeUnderLock(process.cwd(), processToolchain(resolveLake()))))
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1
