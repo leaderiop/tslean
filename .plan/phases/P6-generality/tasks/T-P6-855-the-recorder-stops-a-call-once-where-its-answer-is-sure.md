@@ -110,3 +110,26 @@ The second run had the counter of the waits in it:
 - **Review** by a4acaf9379d5cf3d7: yes for dd1eaac14, on condition of these checks.
 - **Open:** the last box, the count of a day.
 - Not run: whole suites with the gate, `pnpm check`.
+
+### 2027-01-02T07:48Z · a091-successor-2 (obj-O3) · review (code 0a6bc2a3a, branch `tsl/O3-join`, on main 2c42b4981)
+- **The "ready" of dd1eaac14 was taken back.** In a landing round two files of front that remove many files were red by a limit, and the recorder made each removal wait for every look that was under way. With 32 threads that look all the time, 1,000 removals took about 10 s; with main's recorder 1 to 3.6 s. Whether that was the cause of the two reds is not shown: afterwards there was no sign of it (waits below), and the load was 60 to 134.
+- **Commit 5, 00ebe0ae3: who waits.** A removal or a move waits only for a look whose path has the removed or moved name as a whole part. Capitals count as equal, and a name that is not plain ASCII, ends in a dot or a space, or has a `~` counts as any name. A relative `stat` is sure only in a program with one thread. Each record has the number of these waits, their sum and the longest (`waited`); scripts/test-record.mjs names them from 1 s.
+- **Commit 6, 79e243afb: a folder that another thread replaces.** Every call that starts at a folder is compared before and after by device and number. When they differ, the file has no key, and the reason says so.
+- **Commit 7, 8455d2a14:** a comment. The compiled recorder is the same.
+- **Commit 8, 0a6bc2a3a: the runner, with a revert of its own.** A temporary folder that cannot be removed is the red of its test file, with its name, and the next files run. Before, the runner threw: every file still to come was not run, and the folder that stayed ended the next check of the worktree too. Found in the review of T-P6-872. It is not in the recorder, but in a file that is in the key of every record as well, so it costs no second dear round here.
+- **Ways in which the path does not have the name,** each raced 300 to 1,000 times with `open` and `stat`. In the list every time: dots and double slashes, a link to the file, from the current or an open folder, inside the changed folder, a move onto a name that is there. No key: `/proc/self/cwd` and `/proc/self/fd/N`. A hard link needs no wait, since the other name stays. Where the rule cannot say, it waits or takes the key.
+- **An older hole on main is closed by it:** a relative `stat` beside a thread that changes the folder missed 126 of 1,000 files with `chdir` and 145 with `dup2`.
+- **Each rule was taken out once.** Commit 5: 11 of 12 wrong versions red; the one that lived only waits more often. Commit 6: 11 of 11 red, one after its row was built again. Commit 8: its three rows are red with the old runner.
+- **Speed,** main's recorder and the new one in turn, 1,000 files, at a load of 72 to 77: with 0 and 8 threads no difference beyond the noise. With 32 threads: moves 166 to 440 ms with main's, 177 to 404 ms with the new one; removals 135 to 578 and 129 to 398 ms.
+- **The 36 files and four more** with the recorder of 79e243afb: 40 files, none red, 38 with a key. They waited 348 times, 76 ms in all, 23.6 ms the longest.
+  - `lean-wall-reach` has no key, as before.
+  - `proven-needs-extraction` had none this time: "looks behind mounts at a file whose place here is not known". That reason comes by chance: 31 kept records of this file by main's recorder have it, and the reuse runs such a file again.
+  - `lean-wall` and `lean-wall-trial` were measured after them: none red, and no key, for the reasons in the entry before. `lean-wall` did not read an old build of Lean this time, so it has one reason fewer.
+  - Three of the 36 once more on 0a6bc2a3a (own-keys, list-with-a-hole, proven-limits): green, each with a key. The others were not repeated there: commit 8 does not change the recorder, only how the folder of a run is removed.
+- **The long comparison of 1,016 files is not repeated,** by word of the coordinator. Its build stops each call twice and never waits, so it runs the same code as before the repair and proves nothing about it. In its place: the races above, and **the landing round as the wide test.** Before it lands, its records are compared with main's newest: the files with a key, at least 987 of the 1,016 and each missing one by name, and the lists of files whose sources did not change.
+- **Main's recorder on the same tree,** because the sources have changed since my older lists:
+  - `compiled-fixpoint`: 2,166 paths and 69 folders with both, the same. `kept-library`: 2,000 and 72, the same. `analyze-class-objects`: 1,817 paths with main's, all of them and four more with the new one; 73 folders, the same.
+- **Green on 0a6bc2a3a:** the nine quick checks; the 30 test files about the records, 1,129 rows passed and 1 skipped.
+- **Review** by a4acaf9379d5cf3d7: yes for 0a6bc2a3a, on condition of these checks.
+- **Open:** the comparison in the landing round; the last box, the count of a day.
+- Not run: whole suites with the gate, `pnpm check`.
