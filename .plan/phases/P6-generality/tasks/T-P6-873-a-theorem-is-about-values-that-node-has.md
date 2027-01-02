@@ -69,6 +69,8 @@ touches:
   - "packages/translate/test/fixtures/constant-kernel-budget/input.ts"
   - "spec/components/015-jscollections-semantics.md"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/src/model-run/costs.ts"
+  - "packages/translate/test/fixtures/constant-kernel-budget/refused.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

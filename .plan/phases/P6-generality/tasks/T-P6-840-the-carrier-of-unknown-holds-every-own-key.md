@@ -64,6 +64,9 @@ touches:
   - "packages/cli/test/assumption-texts.test.ts"
   - "packages/front/test/long-programs.test.ts"
   - "packages/tsir/src/graph.ts"
+  - "packages/front/test/fixtures/wider-types.main.json"
+  - "packages/front/test/support/wider-types.ts"
+  - "packages/front/test/wider-types.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []
