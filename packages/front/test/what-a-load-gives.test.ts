@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { firstAwait } from "../src/lower/loads-the-project.ts"
+import { WORK } from "../src/node-file.ts"
 import { outputOf, runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
 
@@ -90,7 +91,8 @@ const WRONG: readonly Row[] = [
   ["a package whose CommonJS file asks for one of its ES modules", { ...dep('import c from "./c.cjs"\nexport const rate = c.rate\n', { "node_modules/dep/c.cjs": 'exports.rate = require("./w.js").rate\n', "node_modules/dep/w.js": 'export { rate } from "./x.js"\n', "node_modules/dep/x.js": "export const rate = await 2\n" }), "main.mts": PACKAGE }, NEVER, "(node_modules/dep/x.js:1:21)"],
   ["a CommonJS package that asks for it in a block below a call", { ...dep('exports.rate = 2\nObject(1)\n{ require("./w.mjs") }\n', { ...COMMONJS, "node_modules/dep/w.mjs": "await 0\n" }), "main.ts": PACKAGE }, NEVER, "(node_modules/dep/w.mjs:1:1)"],
   ...[`new function () ${ASKS}`, `new (function () ${ASKS})`, `new class { constructor() ${ASKS} }`, `new (class A extends Object { constructor() ${ASKS} })()`, `(() => ${ASKS})?.()`, `((() => ${ASKS}))()`, `(() => ${ASKS})["call"]()`, `(() => require("./w.mjs"))()`,
-    `(0, () => ${ASKS})()`, `void function named() ${ASKS}()`, `(function () ${ASKS})\`\``, `((() => ${ASKS}).bind(null))()`]
+    `(0, () => ${ASKS})()`, `void function named() ${ASKS}()`, `(function () ${ASKS})\`\``, `((() => ${ASKS}).bind(null))()`, `new class extends ((base) => base)({ a: Object }.a) { constructor() { super(); require("./w.mjs") } }`,
+    `class A extends ((base) => base)(Object) { static x = require("./w.mjs") }`, `class A extends (Object) { static x = require("./w.mjs") }`]
     .map((line): Row => [`a CommonJS package that uses a function where it is written: ${line}`, lineOf(line), NEVER, "(node_modules/dep/w.mjs:1:1)"]),
   ...[`try ${ASKS} catch {}`, `if (false) ${ASKS}`].map((line): Row => [`Node loads it, and the message says only that it can fail: ${line}`, lineOf(line), "3", "can fail, for the code behind it asks by `require` for an ES module, and an `await` runs while that module loads (node_modules/dep/w.mjs:1:1), and Node waits in no `require`: where that line runs and nothing catches its error"]),
   ["a CommonJS package that asks for the ES module which loads it", { ...dep('exports.rate = 2\nrequire("../../main.mjs")\n', COMMONJS), "main.mts": PACKAGE }, "ERR_REQUIRE_CYCLE_MODULE", "and that module loads the importing file"],
@@ -137,7 +139,8 @@ const RIGHT: readonly Row[] = [
   ["a `require` in a function", { "m.mts": WAITS, "main.ts": `declare function require(name: string): unknown\nexport const later = (): unknown => require("./m.mjs")\n${total("n")}` }, "1"],
   ["a `require` in the default of a parameter", { "m.mts": WAITS, "main.ts": `declare function require(name: string): { rate: number }\nexport const o = { m(p = require("./m.mjs").rate) { return p } }\n${total("n")}` }, "1"],
   ...[`exports.later = () => ${ASKS}`, `exports.later = (() => ${ASKS})`, `const later = () => ${ASKS}\n[1].map(String)`, `function later() ${ASKS}`, `class A { constructor() ${ASKS} }`, `new class { later() ${ASKS} }`, `new function () { this.later = () => ${ASKS} }`,
-    `Promise.resolve().then(() => ${ASKS}).catch(() => 0)`, `if ((() => ${ASKS})) (1)`, `const later = (f = () => ${ASKS}) => f`].map((line): Row => [`a CommonJS package with a function that runs later, or never: ${line}`, lineOf(line), "3"]),
+    `Promise.resolve().then(() => ${ASKS}).catch(() => 0)`, `if ((() => ${ASKS})) (1)`, `const later = (f = () => ${ASKS}) => f`,
+    `(() => { const later = () => ${ASKS}; return later })()`, `const g = () => (f) => ({ x: f })\ng()(() => ${ASKS}).x`, `const o = { delete: (f) => ({ x: f }) }\no.delete(() => ${ASKS}).x`].map((line): Row => [`a CommonJS package with a function that runs later, or never: ${line}`, lineOf(line), "3"]),
   ["a package that waits, for an ES module", { ...dep("export const rate = 2\nawait 0\n"), "main.mts": PACKAGE }, "3"],
   ["a package that loads a file of the project which waits, for an ES module", { ...dep('import "../../w.mjs"\nexport const rate = 2\n'), "w.mts": "await 0\nexport {}\n", "main.mts": PACKAGE }, "3"],
   ["a package that loads the ES module which asks for it", { ...dep('import "../../main.mjs"\nexport const rate = 2\n'), "main.mts": PACKAGE }, "3"],
@@ -242,6 +245,17 @@ describe("what a `require` of an ES module gives (T-P6-862)", () => {
     "if (async) { await 0 }", "while (async) { await 0; break }", "for (const x of async) { await 0 }", "switch (async) { case 1: await 0 }", "if (c && async) { await 0 }", "async (1)\n{ await 0 }", "let q = [async]\n{ await 0 }", "let q = async\n{ await 0 }", "async [k](1)\n{ await 0 }",
     "async in (o)\n{ await 0 }", "const C = class async extends (Object) { static [await k] = 1 }", "const f = { async if() { await 0 } }", "const f = { async \"m\"() { await 0 } }", "const f = { async 1() { await 0 } }", "class A { async #m() { await 0 } }", "const f = async function in1() { await 0 }", "const f = async function* () { await 0 }",
     "const f = async x => x ? await 1 : 2", "const g = { async *m() { await 0 } }", "const g = { async ['m']() { await 0 } }", "const g = async function* () { await 0 }", "const g = { async m(x = 1) { await 0 } }", "const g = class { static async m() { await 0 } }", "const f = async () => load\n(await 0)", "const f = async x => y => x\nconst g = 1"]
+  it("a module of a package is read as words once in a process, and once more for the `await`", async () => {
+    const dir = write({ ...dep("exports.rate = 2\nrequire(\"./w.mjs\")\n", { ...COMMONJS, "node_modules/dep/w.mjs": "export const later = async () => { await 0 }\n" }), "main.ts": PACKAGE })
+    const reads: number[] = []
+    for (let i = 0; i < 2; i++) {
+      const before = WORK.texts
+      expect((await judged(dir)).status).toBe("extracted")
+      reads.push(WORK.texts - before)
+    }
+    expect(reads).toEqual([3, 0])
+  })
+
   it("the reader finds an `await` that runs where Node does", () => {
     const files = CODE.map((code, i) => [`w${i}.mjs`, `const b = 1, c = true, k = "k", load = async () => 2, load2 = async () => Object, from = 1, type = 1, of = 1, list = [], o = { in: 1 }\nlet n = 0\n${code}\nexport {}\n`] as const)
     const dir = write(Object.fromEntries(files))

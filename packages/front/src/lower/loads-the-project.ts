@@ -92,6 +92,7 @@ const LINE_BREAK = /[\n\r\u2028\u2029]/
 /** The words of a file. A `/` after a value divides, and elsewhere it begins a regular expression, in which a quote begins no text. So each bracket is kept with what
  * it is: after `if (x)` and after a block comes a statement, and after `(x)` and an object a `/` divides. */
 function wordsOf(text: string): readonly Word[] {
+  WORK.texts++
   const code = text.replace(/^#!.*/, (line) => " ".repeat(line.length))
   const scanner = createScanner(true, undefined, code)
   /** Goes on behind the space and the comments at `from`. Is there a line break in them? */
@@ -289,7 +290,6 @@ export function saidIn(path: string, text: string): Said {
 
 /** What the words of `text` say. */
 export function saysOf(text: string): Said {
-  WORK.texts++
   const words = wordsOf(text)
   const bodies = bodiesOf(words)
   const isLater = (start: number): boolean => bodies.some(([from, to]) => words[from]!.start <= start && start <= words[to]!.start)
@@ -412,7 +412,7 @@ function bodiesOf(words: readonly Word[]): readonly (readonly [number, number])[
   const openedBy = new Map(words.flatMap(({ kind }, i) => (kind === SyntaxKind.OpenParenToken ? [[after(i) - 1, i] as const] : [])))
   /** By the `{` of its body, where a class begins. */
   const classes = new Map(words.flatMap(({ kind }, i) => {
-    if (kind !== SyntaxKind.ClassKeyword || isMemberName(words, i)) return []
+    if (kind !== SyntaxKind.ClassKeyword) return []
     let open = i + 1
     while (open < words.length && kindAt(open) !== SyntaxKind.OpenBraceToken) open = OPENS.has(kindAt(open)!) ? after(open) : open + 1
     return [[open, i] as const]
@@ -433,11 +433,11 @@ function bodiesOf(words: readonly Word[]): readonly (readonly [number, number])[
   return words.flatMap((word, i): readonly (readonly [number, number])[] => {
     const isArrow = word.kind === SyntaxKind.EqualsGreaterThanToken
     const open = openedBy.get(i)
-    // `if (x) {` and `catch (error) {` are no functions, and after `extends (Base) {` comes the body of a class.
-    if (!isArrow && (open === undefined || words[i + 1]?.isFirst !== false || headAt(open) === "statement" || NO_METHOD.has(kindAt(open - 1)))) return []
+    // `if (x) {` and `catch (error) {` are no functions, and after `extends (Base) {` and `extends mixin(Base) {` comes the body of a class.
+    if (!isArrow && (open === undefined || words[i + 1]?.isFirst !== false || headAt(open) === "statement" || NO_METHOD.has(kindAt(open - 1)) || classes.has(i + 1))) return []
     const body = inBraces(i + 1) ?? (isArrow ? ([i + 1, endOfValue(i + 1)] as const) : undefined)
     if (body === undefined) return []
-    if (isArrow) return isUsed(openedBy.get(i - 1) ?? i - 1, body[1], true) ? [] : [body]
+    if (isArrow) return isUsed(i, body[1], true) ? [] : [body]
     if (headAt(open!) === "function") return isUsed(words.findLastIndex(({ kind }, at) => at < open! && kind === SyntaxKind.FunctionKeyword), body[1], false) ? [] : [body]
     // What makes an object of a class runs its constructor.
     const braces = kindAt(open! - 1) === SyntaxKind.ConstructorKeyword ? around(open!) : undefined
@@ -445,7 +445,7 @@ function bodiesOf(words: readonly Word[]): readonly (readonly [number, number])[
     return first !== undefined && isUsed(first, after(braces!) - 1, false) ? [] : [body]
   })
 }
-const NO_METHOD: ReadonlySet<SyntaxKind | undefined> = new Set([SyntaxKind.ExtendsKeyword, SyntaxKind.CatchKeyword, SyntaxKind.SwitchKeyword])
+const NO_METHOD: ReadonlySet<SyntaxKind | undefined> = new Set([SyntaxKind.CatchKeyword, SyntaxKind.SwitchKeyword])
 
 /** Where the first `await` stands that runs while an ES module is loaded: in no `async` function, for in any other function it is an error of the syntax. In doubt an
  * `await` runs: then a program is refused that Node would load, and never the other way round. */
