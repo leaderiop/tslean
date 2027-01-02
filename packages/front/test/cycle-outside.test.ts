@@ -125,7 +125,7 @@ const LOADS: readonly (readonly [string, string])[] = [
   ["a member of process by a computed key", `process["getBuiltin" + "Module"]("module")._load(require.resolve("../../b.js"))`],
 ]
 const NO_LOADS: readonly string[] = [
-  "const o = { a: 1, require: 1 }", "function f() { if (a) { return arguments[1] } }", "const o = { m(a) { return arguments[1] } }", "while (i-->0) f()", "const o = { a: 2, arguments: 1 }", "function f()\n{ return arguments[1] }", "const f = function* ()\n{ return arguments[1] }", "function* f()\n{ return arguments[1] }", `process?.["env"]`, "a < !--b", `process["env"]`, "export const t = typeof arguments",
+  "const o = { a: 1, require: 1 }", "function f() { if (a) { return arguments[1] } }", "const o = { m(a) { return arguments[1] } }", "while (i-->0) f()", "const o = {\n  m(a) { return arguments[1] } }", "let i = 2\nwhile (i-->0) f()", "const o = { a: 2, arguments: 1 }", "function f()\n{ return arguments[1] }", "const f = function* ()\n{ return arguments[1] }", "function* f()\n{ return arguments[1] }", `process?.["env"]`, "a < !--b", `process["env"]`, "export const t = typeof arguments",
 ]
 
 const project = (row: Row): string => {
@@ -209,6 +209,11 @@ describe("an import cycle through code that is not of the program (T-P6-847)", (
 
   it.each(NO_LOADS)("%s: no load", (code) => {
     expect(saidIn("a.cjs", code).loads).toEqual([])
+  })
+
+  it.each(["vm", "node:vm", "repl", "node:repl"])("%s runs a text", (name) => {
+    for (const code of [`import * as it from "${name}"`, `require("${name}")`, `process.getBuiltinModule("${name}")`]) expect(saidIn(`runs ${code}`, code).runsText, code).toBe(true)
+    expect(saidIn(`runs ${name}`, `import "${name}s"`).runsText).toBe(false)
   })
 
   it("the package can put the files in an order in which they load: none of them is taken for one that never does", async () => {
