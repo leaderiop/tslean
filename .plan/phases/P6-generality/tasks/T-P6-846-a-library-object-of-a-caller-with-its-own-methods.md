@@ -3,7 +3,7 @@ id: T-P6-846
 title: "A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T23:10Z
 size: M
@@ -162,3 +162,14 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 - Deviations: none
 - Open: not run: the whole front suite and **generality-census; both have to run and be green in the gate of landing place 1**, before the merge. `pnpm check`, Stryker and generality-proofs are not run either.
 - Next: the final yes of ab8aa09ce4c03d8c2, then landing place 1. T-P6-844 goes onto it and takes `typesHolding` for hidden-then.ts. To go back: revert the 16 commits.
+
+### 2027-01-02T10:13Z · obj-O7-rev-421 (reviewer) · review → done (3d41081a7)
+- Verdict: yes. It was given at 7da00c1cc; the same 16 patches stand on 092ec00dd. By my own `git range-diff` 15 are equal, and in the one on tests/fixtures/gate0/rows.mjs only the lines around the change differ (T-P6-862 takes G0-12 out of `OPEN`).
+- The long gate of landing place 1 judged cdada240b. Against it 3d41081a7 differs, outside the plan files, only in tests/run-generators.test.ts (a row of T-P6-876).
+- My two conditions, by the numbers of landing place 1. The first: generality-census RAN on cdada240b, green, 337 s. The second: every front file ran on this code. On cdada240b 429 files are green, 413 RAN and 16 were taken from a run at 6f6aaa6c3 without this task; those 16 ran by hand on 3d41081a7, 16 of 16 green, 236 rows.
+- The other checks of that gate on cdada240b, all green: outcomes RAN (674 s), generality-proofs, recorded-tsir, report-claims and features RAN; translate 470 files, 377 RAN and 93 reused; cli 136 files, 123 RAN and 13 reused; drt 53 files, 9 RAN and 44 reused; lower-panic-fixtures 372 of 372, nested-tuples-written-out 13 of 13, types-holding 29 of 29. lean-build is kept from before, since nothing in lean/ changed. By hand on 3d41081a7: `gen-judge --check` → exit 0.
+- **gate-readers had not run when this was written.** It is the last check of the short gate on 3d41081a7; landing place 1 merges only when that is green.
+- Read by me, 7da00c1cc against ba3b54d8d: the report differs in 53 hashes, and the entry stands at 13 more theorems and 6 more declarations; 956 PROVEN before and after. Goldens and recordings differ only in hashes, `a:realm.7` and its entries; 11 recordings are new. In the census two lines of tempo differ (realm.7 41 → 2, reliant 43 → 39).
+- Run by me, on earlier heads: 7 near files, 1,242 rows, on 5dd9d3e0a; 6 files, 233 rows, on 9dca6dc6f; `typesHolding` against the walk before it over 675 programs, 1,052,740 answers, 0 differ. On 7da00c1cc and on 3d41081a7 I ran no tests myself.
+- Not run: `pnpm check`, Stryker. The hand mutants were not run again after the last rebase.
+- Next: none. T-P6-844 and T-P6-840 go onto it.
