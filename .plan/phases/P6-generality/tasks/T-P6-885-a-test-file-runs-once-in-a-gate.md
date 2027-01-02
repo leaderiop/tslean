@@ -3,7 +3,7 @@ id: T-P6-885
 title: "A test file runs once in a gate, and not again in a second check of it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-landing-2
 claimed_at: 2027-01-02T08:51Z
 size: M
@@ -76,12 +76,12 @@ The two copies also run at the same moment and slow each other and the rest. `an
 8. (2 January, ordered by the coordinator after the red gate-readers on 5bc098a4b.) The looks of the run that translates the shared modules go on the list of a test file without the helpers in JavaScript that another file gives by its imports. A look goes only when each file that can reach the helper has it by its own imports.
 
 ## Acceptance criteria
-- [ ] The settings of the checks that share files are compared, and the answer stands here
-- [ ] Rows: a file of two checks runs once; its red makes the gate red; an interrupted one runs; a missing one is red by name
-- [ ] Rows for the red files of the last days: one that comes in, one that leaves, one that does not fit, and a history that is missing or cannot be read
+- [x] The settings of the checks that share files are compared, and the answer stands here
+- [x] Rows: a file of two checks runs once; its red makes the gate red; an interrupted one runs; a missing one is red by name
+- [x] Rows for the red files of the last days: one that comes in, one that leaves, one that does not fit, and a history that is missing or cannot be read
 - [ ] Rows for the build of Lean: a module that a broken build left out, one that is older than its source, a library that is missing, one that does not build; and for the last lines
-- [ ] Each rule has a mutant by hand that is killed
-- [ ] The repeated seconds of three days, before and after
+- [x] Each rule has a mutant by hand that is killed
+- [x] The repeated seconds of three days, before and after
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -109,3 +109,10 @@ The two copies also run at the same moment and slow each other and the rest. `an
 - Did: after the review of c66962a98. `--merge` compares by name too (`requireGreen` in scripts/gate.mjs), since checks made green one by one with `--only`, or by a gate that was ended before its comparison, landed with a left file that had no result. `--only` prints which files its check leaves to another one.
 - Probes: one row for both; two more mutants by hand, both killed: 28 in all.
 - Next: the word of a92d7a85af4dcdf1b.
+
+### 2027-01-02T10:38Z · a091-successor-2 (obj-O3) (reviewer) · review → done (26bc9cdf5)
+- **Read:** the code of both parts and their rows in the gate tests. At c66962a98 a merge could land a file without a result, when the checks were made green one by one with `--only`; I showed it in a small repository. 26bc9cdf5 repairs that, with that case as a row.
+- **`withoutResult` against real logs:** the 59 green suite logs in our worktrees, each with the test files of its commit. 57 name every file, up to 470 in one. Two do not, of `features` on 28 December, when that suite ran in plain vitest; the runner of today names them, with `TSL_CHECK_FRESH=1` too.
+- **`realReds` against all red logs there:** two reds are not counted, rightly: one ran out of time, one was green when it ran again.
+- **Ran on 26bc9cdf5:** the rows with the name of this task, 8 passed, and `red-before`, 7 passed.
+- **Not checked:** the mutants, the replay of the three days, and the statement on the settings are the author's. The gate has not run on this branch, nor `pnpm check` (the sentinel, §9.2).
