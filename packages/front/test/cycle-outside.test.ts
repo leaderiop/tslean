@@ -267,6 +267,21 @@ withProject({ repoRoot: ${JSON.stringify(dir)}, tsconfig: "tsconfig.json" }, ({ 
     }
   })
 
+  // What is kept of the files of Effect (T-P6-876) are the names that a file loads. Where they lead is asked anew: here the file is the same and its neighbour is not.
+  it("a file of Effect that nobody changed, beside one that leads back to the project", async () => {
+    const text = readFileSync(new URL("../../../node_modules/effect/dist/Symbol.js", import.meta.url), "utf8")
+    const answers: unknown[] = []
+    for (const back of ["", `import "../../b.js"\n`]) {
+      const files = dep(`import "./Symbol.js"\n${ESM}`, "es", { "node_modules/dep/Symbol.js": text, "node_modules/dep/Predicate.js": `${back}export const isSymbol = (x) => typeof x === "symbol"\n` })
+      const dir = project({ name: "", kind: "es", files, inNode: ["", ""] })
+      const before = WORK.texts
+      const { S, codes } = await judged(dir)
+      // Read as words are `index.js` and `Predicate.js`.
+      answers.push([S, codes, WORK.texts - before, inNode(dir)])
+    }
+    expect(answers).toEqual([["extracted", [], 2, ["6", "6"]], ["refused", ["TSL-E249"], 2, ["no program", "6"]]])
+  })
+
   // Space and comments are passed over in one step, and a comment that does not end is no comment to it.
   it.each([
     ["/* require('a') */ require('b') // require('c')\n/** import('d')\n */ import('e')", ["b", "e"]],
