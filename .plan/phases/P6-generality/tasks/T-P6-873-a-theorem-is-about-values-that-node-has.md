@@ -71,6 +71,8 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/translate/src/model-run/costs.ts"
   - "packages/translate/test/fixtures/constant-kernel-budget/refused.ts"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/test/collection-constructors-annotated.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

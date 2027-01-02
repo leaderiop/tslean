@@ -67,6 +67,7 @@ touches:
   - "packages/front/test/fixtures/wider-types.main.json"
   - "packages/front/test/support/wider-types.ts"
   - "packages/front/test/wider-types.test.ts"
+  - "packages/front/src/extract.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []
