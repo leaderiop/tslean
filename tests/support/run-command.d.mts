@@ -1,5 +1,8 @@
 export declare const LIMIT_MS: number
 
+/** The limit of a row that only waits for commands with `processorMs`. */
+export declare const ROW_OF_COMMANDS_MS: number
+
 export declare class CommandFailure extends Error {}
 
 export interface CommandOptions {
@@ -8,6 +11,10 @@ export interface CommandOptions {
   readonly input?: string | Uint8Array | undefined
   /** After this time the command and all that it started are killed; `LIMIT_MS` when it is not given. */
   readonly limitMs?: number | undefined
+  /** In place of `limitMs`: they are killed when they have used so much time of the processor, or stood still for `stillMs`. */
+  readonly processorMs?: number | undefined
+  /** Beside `processorMs`; `LIMIT_MS` when it is not given. */
+  readonly stillMs?: number | undefined
   readonly maxBuffer?: number
 }
 

@@ -61,8 +61,12 @@ export const ENV = (globalThis as unknown as { readonly process: { env: Record<s
 /** For a run that builds an oracle. */
 export const BUILDS_MS = 400_000
 
+/** For a run that builds nothing: the dearest here uses 7 s of processor time (T-P6-869). */
+export const PROCESSOR_MS = 50_000
+
+/** `limitMs` is by the clock, for a run that builds and may wait for another build. */
 export function runCli(args: string[], env: Record<string, string> = {}, limitMs?: number): { code: number; stdout: string; stderr: string } {
-  return runCommand(NODE, ["--experimental-strip-types", CLI, ...args], { env: { ...ENV, ...env }, limitMs })
+  return runCommand(NODE, ["--experimental-strip-types", CLI, ...args], { env: { ...ENV, ...env }, ...(limitMs === undefined ? { processorMs: PROCESSOR_MS } : { limitMs }) })
 }
 
 export function analyze(args: string[], env: Record<string, string> = {}, limitMs?: number): { code: number; stdout: string; stderr: string; report: Report; timings: Record<string, unknown> } {

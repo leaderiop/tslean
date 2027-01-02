@@ -6,7 +6,7 @@ import { describeLeft } from "../scripts/lib/leftovers.mjs"
 import { evaluateRatchet, formatRatchet, ratchetVitestArgs, testId, validateList } from "../scripts/lib/known-failures.mjs"
 import { acquireSlot } from "../scripts/lib/check-slots.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
-import { runCommand } from "./support/run-command.mjs"
+import { ROW_OF_COMMANDS_MS, runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
 
@@ -44,6 +44,9 @@ const knownIds = listed.map((entry) => entry.id)
 const healthy = (): Array<[string, string]> => [[OTHER, "passed"], ["tests/some-other.test.ts > suite > second", "passed"]]
 const stillFailing = (): Array<[string, string]> => knownIds.map((id) => [id, "failed"])
 
+/** A command here uses 1 to 2 s. One without `--step` would start the whole check. */
+const PROCESSOR_MS = 20_000
+
 /** Run the real CLI entry (`run-check.mjs --ratchet-report`) on a saved report, with the list above. */
 const LISTED = path.join(scratch, "listed.json")
 writeFileSync(LISTED, JSON.stringify(listed))
@@ -51,7 +54,7 @@ function cli(body: unknown, env: Record<string, string> = {}, extraArgs: string[
   const file = path.join(scratch, `report-${Math.random().toString(36).slice(2)}.json`)
   writeFileSync(file, JSON.stringify(body))
   // TSL_PARTIAL_OK=1 by default: this mode is a partial run, which exits 3 when green (tested below without it).
-  const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file, ...extraArgs], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", TSL_KNOWN_FAILURES_FILE: LISTED, ...env } })
+  const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file, ...extraArgs], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", TSL_KNOWN_FAILURES_FILE: LISTED, ...env }, processorMs: PROCESSOR_MS })
   return { status: result.code, out: `${result.stdout}${result.stderr}` }
 }
 
@@ -233,7 +236,7 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
       const errorsPath = path.join(dir, "errors.json")
       const vitest = runCommand(path.join(ROOT, "node_modules/.bin/vitest"), [...ratchetVitestArgs(reportPath, ["--root", dir]).slice(1)], {
         cwd: ROOT,
-        limitMs: 40_000,
+        processorMs: PROCESSOR_MS,
         env: { ...process.env, TSL_VITEST_ERRORS_FILE: errorsPath, CI: "1" },
       })
       const id = `${path.relative(ROOT, path.join(dir, "probe.test.ts")).split(path.sep).join("/")} > suite > listed failing`
@@ -241,7 +244,7 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
       writeFileSync(list, JSON.stringify([{ id, reason: "probe", owner: "test", retiredBy: "test" }]))
       const judged = runCommand(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", reportPath, "--errors", errorsPath], {
         cwd: ROOT,
-        limitMs: 15_000,
+        processorMs: PROCESSOR_MS,
         env: { ...process.env, TSL_PARTIAL_OK: "1", TSL_KNOWN_FAILURES_FILE: list, ...env },
       })
       return { vitestStatus: vitest.code, status: judged.code, out: `${judged.stdout}${judged.stderr}`, errorsPath }
@@ -255,7 +258,7 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
     expect(result.vitestStatus).not.toBe(0)
     expect(result.out).toContain("KNOWN-FAILURE ")
     expect(result.status).toBe(0)
-  }, 60_000)
+  }, ROW_OF_COMMANDS_MS)
 
   for (const [name, source] of Object.entries(variants)) {
     it(`exits 1 naming the hook error: ${name}`, () => {
@@ -263,7 +266,7 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
       expect(result.out).toContain("HOOK/MODULE ERROR")
       expect(result.out).toContain("hook boom")
       expect(result.status).toBe(1)
-    }, 60_000)
+    }, ROW_OF_COMMANDS_MS)
   }
 
   it("fails closed when the error record is missing (the reporter did not run)", () => {
@@ -282,14 +285,14 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
 
 describe("the heavy phase cannot hang on the slot semaphore (non-blocking review items)", () => {
   const heavy = (env: Record<string, string>) =>
-    runCommand(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/does-not-exist-anywhere.test.ts"], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", ...env }, limitMs: 60_000 })
+    runCommand(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/does-not-exist-anywhere.test.ts"], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", ...env }, processorMs: PROCESSOR_MS })
 
   it("a nested run inside a process that holds a slot fails fast with exit 6 and a clear message", () => {
     const dir = mkdtempSync(path.join(scratch, "slots-"))
     const result = heavy({ TSL_SLOT_DIR: dir, TSL_SLOTS: "1", TSL_CHECK_SLOT_HELD: String(process.pid) })
     expect(result.code).toBe(6)
     expect(`${result.stdout}${result.stderr}`).toContain("refusing to start a nested heavy phase")
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 
   it("a full slot directory times out after TSL_SLOT_WAIT_MIN instead of waiting forever (exit 6, holders named)", async () => {
     const dir = mkdtempSync(path.join(scratch, "slots-"))
@@ -305,7 +308,7 @@ describe("the heavy phase cannot hang on the slot semaphore (non-blocking review
     } finally {
       for (const holder of holders) holder.release()
     }
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 })
 
 describe("run-check.mjs --step <name>... runs only the named check-step modules (T-TRK-39)", () => {
@@ -324,10 +327,10 @@ describe("run-check.mjs --step <name>... runs only the named check-step modules 
   const slotDir = mkdtempSync(path.join(scratch, "step-slots-"))
 
   function step(args: string[], env: Record<string, string> = {}) {
-    // The timeout guards the red run against a run-check without --step (which would start the full gate).
+    // The limit guards the red run against a run-check without --step (which would start the full gate).
     const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--step", ...args], {
       cwd: ROOT,
-      limitMs: 60_000,
+      processorMs: PROCESSOR_MS,
       env: { ...process.env, TSL_CHECK_STEPS_DIR: stepsDir, TSL_SLOT_DIR: slotDir, TSL_CHECK_SLOT_HELD: "", TSL_PARTIAL_OK: "", ...env },
     })
     const out = `${result.stdout}${result.stderr}`
@@ -343,7 +346,7 @@ describe("run-check.mjs --step <name>... runs only the named check-step modules 
     const allowed = step(["11-beta"], { TSL_PARTIAL_OK: "1" })
     expect(allowed.status).toBe(0)
     expect(allowed.out).toContain("run-check: PARTIAL RUN (--step 11-beta)")
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 
   it("only the named steps run, in the order given, with no vitest phase; .mjs and an unambiguous slug are accepted", () => {
     const result = step(["72-alpha.mjs", "beta"], { TSL_PARTIAL_OK: "1" })
@@ -353,7 +356,7 @@ describe("run-check.mjs --step <name>... runs only the named check-step modules 
     expect(result.out).not.toMatch(/^> pnpm /m)
     expect(result.out).not.toMatch(/^STEP vitest /m)
     expect(result.out).not.toMatch(/lake-build/)
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 
   it("a heavy step (number > 19) runs after the heavy-phase slot is taken, under the per-run TMPDIR", () => {
     const result = step(["72-alpha"], { TSL_PARTIAL_OK: "1" })
@@ -365,7 +368,7 @@ describe("run-check.mjs --step <name>... runs only the named check-step modules 
     const statics = step(["10-alpha"], { TSL_PARTIAL_OK: "1" })
     expect(statics.status).toBe(0)
     expect(statics.out).not.toContain("run-check: heavy phase holds")
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 
   it("a failing step exits with its own status, with or without TSL_PARTIAL_OK, and stops the run", () => {
     const failed = step(["12-fails", "11-beta"], { TSL_PARTIAL_OK: "1" })
@@ -373,7 +376,7 @@ describe("run-check.mjs --step <name>... runs only the named check-step modules 
     expect(failed.ran).toEqual(["RAN 12-fails"])
     expect(failed.out).toContain("run-check: FAILED (exit 7)")
     expect(step(["12-fails"]).status).toBe(7)
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 
   it("refuses with exit 2 and the module list, before any step runs: an unknown name, a bare number, an ambiguous slug, no name", () => {
     for (const args of [["no-such-step"], ["71"], ["alpha"], [], ["11-beta", "no-such-step"]]) {
@@ -385,12 +388,12 @@ describe("run-check.mjs --step <name>... runs only the named check-step modules 
     }
     expect(step(["71"]).out).toContain("a bare number is ambiguous")
     expect(step(["alpha"]).out).toMatch(/"alpha" matches 2 modules/)
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 
   it("the real tree: the cheapest static step (13-idiom-freeze) runs alone through --step", () => {
     const result = step(["13-idiom-freeze"], { TSL_CHECK_STEPS_DIR: "" })
     expect(result.status).toBe(3)
     expect(result.steps).toEqual(["> check-step 13-idiom-freeze.mjs:"])
     expect(result.out).toContain("run-check: PARTIAL RUN (--step 13-idiom-freeze)")
-  }, 90_000)
+  }, ROW_OF_COMMANDS_MS)
 })

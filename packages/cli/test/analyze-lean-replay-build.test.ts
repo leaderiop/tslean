@@ -3,8 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, w
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it, onTestFinished } from "vitest"
-import { outputOf } from "../../../tests/support/run-command.mjs"
-import { analyze, analyzed, CLI, ENV, existsSync, fakeLake, LEAN_REPLAY, NAMES_NOTHING, NODE, once, removeTemp, REPO, runCli, tmp } from "./support/lean-replay.ts"
+import { outputOf, ROW_OF_COMMANDS_MS } from "../../../tests/support/run-command.mjs"
+import { analyze, analyzed, CLI, ENV, existsSync, fakeLake, LEAN_REPLAY, NAMES_NOTHING, NODE, once, PROCESSOR_MS, removeTemp, REPO, runCli, tmp } from "./support/lean-replay.ts"
 import type { Report } from "./support/lean-replay.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
@@ -24,7 +24,7 @@ const repository = (): string => {
 const APART = repository()
 afterAll(() => rmSync(APART, { recursive: true, force: true }))
 
-describe("the oracle of --project and --bench is built from the analyzed program, once, lazily, timed apart (T-RUN-04)", { timeout: 120000 }, () => {
+describe("the oracle of --project and --bench is built from the analyzed program, once, lazily, timed apart (T-RUN-04)", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const project = ["--project", join(LEAN_REPLAY, "tsconfig.json"), "--root", APART]
   /** A private TMPDIR for the CLI under test: what it leaves there is what the run leaked. */
   const privateTmp = (): string => tmp()
@@ -203,7 +203,7 @@ const waitFor = async (what: string, ready: () => boolean, ms = 120000): Promise
   }
 }
 
-describe("analyze: a hung oracle build is `oracle build timed out after <N>s`, exit as for any unavailable oracle (T-RUN-09)", { timeout: 180000 }, () => {
+describe("analyze: a hung oracle build is `oracle build timed out after <N>s`, exit as for any unavailable oracle (T-RUN-09)", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const project = ["--project", join(LEAN_REPLAY, "tsconfig.json"), "--root", APART]
   const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
   const TIMED_OUT = "oracle unavailable: oracle build timed out after 1s"
@@ -368,7 +368,7 @@ describe("analyze: an interrupt after the program oracle is settled still cleans
   })
 })
 
-describe("analyze: `--root` defaults to the repository holding the lakefile above the working directory (T-RUN-09)", { timeout: 120000 }, () => {
+describe("analyze: `--root` defaults to the repository holding the lakefile above the working directory (T-RUN-09)", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
   it("run from a subdirectory of the repository, the generated workspace requires the repository; `--root` still wins", () => {
     const dir = tmp()
@@ -376,7 +376,7 @@ describe("analyze: `--root` defaults to the repository holding the lakefile abov
     const out = join(tmp(), "a.json")
     const sub = join(REPO, "packages/cli")
     const home = tmp()
-    const run = (args: string[]): void => void outputOf(NODE, ["--experimental-strip-types", CLI, "analyze", ...project, "--out", out, "--keep-workspace", ...args], { cwd: sub, env: { ...ENV, TSL_LAKE: lake, TMPDIR: home } })
+    const run = (args: string[]): void => void outputOf(NODE, ["--experimental-strip-types", CLI, "analyze", ...project, "--out", out, "--keep-workspace", ...args], { cwd: sub, env: { ...ENV, TSL_LAKE: lake, TMPDIR: home }, processorMs: PROCESSOR_MS })
     run([])
     const workspace = readdirSync(home).filter((n) => n.startsWith("tslean-analyze-"))
     expect(workspace).toHaveLength(1)

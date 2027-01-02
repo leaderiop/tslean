@@ -3,11 +3,14 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { REPO, packRecording, programRequest, recordingFile, recordingName } from "../packages/translate/test/support/recorded-program.ts"
 import { CONFIG, DIRECTORY, LIST, NAME, TEST, copy, problems, scratch, text, useScratch } from "./support/recorded-tsir-copy.ts"
-import { runCommand } from "./support/run-command.mjs"
+import { ROW_OF_COMMANDS_MS, runCommand } from "./support/run-command.mjs"
 
 /** T-P6-363 (D-33): a stale recording would make a green test a lie. This plants each kind of fault in a copy and sees it reported with the
  * command that puts it right. That the committed recordings are what the front end gives now is `recorded-tsir-fresh-*.test.ts`. */
 useScratch()
+
+/** The dearest command here uses 12 s. Beside two gates it took more than 100 s by the clock (T-P6-869). */
+const PROCESSOR_MS = 60_000
 
 describe("the check sees each fault and names the command", { timeout: 120_000 }, () => {
   it("control: a copy with no fault passes, however its bytes were compressed", async () => {
@@ -80,19 +83,19 @@ describe("the check sees each fault and names the command", { timeout: 120_000 }
     expect(await problems(dir)).toEqual([expect.stringMatching(/^packages\/translate\/.* cannot be recorded any more: .*TypeScript accepts it/)])
   })
 
-  it("the command: exit 1 with the reason for a program it cannot record, and what it can record is made all the same", () => {
+  it("the command: exit 1 with the reason for a program it cannot record, and what it can record is made all the same", { timeout: ROW_OF_COMMANDS_MS }, () => {
     const dir = copy()
     writeFileSync(join(dir, LIST), JSON.stringify([{ tsconfig: CONFIG, illTyped: true }, { tsconfig: CONFIG }]))
     const good = text(dir)
     rmSync(join(dir, recordingFile(NAME)))
-    const run = runCommand(process.execPath, ["scripts/record-tsir.mjs", "--directory", dir, "--jobs", "1"], { cwd: REPO })
+    const run = runCommand(process.execPath, ["scripts/record-tsir.mjs", "--directory", dir, "--jobs", "1"], { cwd: REPO, processorMs: PROCESSOR_MS })
     expect([run.code, run.stdout, run.stderr]).toEqual([1, expect.stringContaining("1 recording(s) written"), expect.stringMatching(/^record-tsir: packages\/translate\/.*TypeScript accepts it/)])
     expect(text(dir)).toBe(good)
   })
 
-  it("the command: exit 1 with the problem, then it is put right, then exit 0; a repair does not touch what is good", () => {
+  it("the command: exit 1 with the problem, then it is put right, then exit 0; a repair does not touch what is good", { timeout: ROW_OF_COMMANDS_MS }, () => {
     const dir = copy()
-    const run = (...args: string[]) => runCommand(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO })
+    const run = (...args: string[]) => runCommand(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO, processorMs: PROCESSOR_MS })
     const good = text(dir)
     writeFileSync(join(dir, recordingFile(NAME)), packRecording(good.replace(/"name":"after"/, '"name":"afterwards"')))
     writeFileSync(join(dir, "notes.txt"), "")
@@ -113,9 +116,9 @@ describe("the check sees each fault and names the command", { timeout: 120_000 }
   })
 })
 
-it("a test file run by the script makes its recording and its list, the same as the committed ones", { timeout: 120_000 }, () => {
+it("a test file run by the script makes its recording and its list, the same as the committed ones", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const dir = scratch()
-  const run = (...args: string[]) => runCommand(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO })
+  const run = (...args: string[]) => runCommand(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO, processorMs: PROCESSOR_MS })
   const made = run(TEST)
   expect([made.code, made.stdout], made.stderr).toEqual([0, expect.stringContaining(`${TEST} asks for 1 program(s)`)])
   expect(text(dir)).toBe(text(DIRECTORY))
@@ -126,13 +129,13 @@ it("a test file run by the script makes its recording and its list, the same as 
   expect(readFileSync(join(dir, LIST), "utf8")).toBe(readFileSync(join(DIRECTORY, LIST), "utf8"))
 })
 
-it("after a red run the list keeps what it had, and a recording that cannot be read is made again", { timeout: 120_000 }, () => {
+it("after a red run the list keeps what it had, and a recording that cannot be read is made again", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const dir = copy()
   const foreign = "requests/translate/unnamed-union-across-modules.json"
   const foreignFile = join(dir, recordingFile(recordingName((JSON.parse(readFileSync(join(DIRECTORY, foreign), "utf8")) as ReturnType<typeof programRequest>[])[0]!)))
   copyFileSync(join(DIRECTORY, foreign), join(dir, foreign))
   writeFileSync(foreignFile, "damaged too")
-  const run = () => runCommand(process.execPath, ["scripts/record-tsir.mjs", TEST, "--directory", dir, "--jobs", "1"], { cwd: REPO })
+  const run = () => runCommand(process.execPath, ["scripts/record-tsir.mjs", TEST, "--directory", dir, "--jobs", "1"], { cwd: REPO, processorMs: PROCESSOR_MS })
   const good = text(dir)
   const other = { tsconfig: "packages/translate/test/fixtures/loops/tsconfig.json" }
   writeFileSync(join(dir, LIST), JSON.stringify([other]))
@@ -148,7 +151,7 @@ it("after a red run the list keeps what it had, and a recording that cannot be r
   expect(JSON.parse(readFileSync(join(dir, LIST), "utf8"))).toEqual([{ tsconfig: CONFIG }])
 })
 
-it("a test file fails at its end when it did not ask for all of its list", { timeout: 120_000 }, () => {
+it("a test file fails at its end when it did not ask for all of its list", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const dir = scratch()
   symlinkSync(join(REPO, "node_modules"), join(dir, "node_modules"))
   const test = "packages/translate/test/no-such.test.ts"
@@ -160,7 +163,7 @@ import { recordings } from ${JSON.stringify(join(REPO, "packages/translate/test/
 recordings(${JSON.stringify(new URL(`../${test}`, import.meta.url).href)}, { directory: ${JSON.stringify(dir)}, collect: undefined })
 it("asks for nothing", () => {})
 `)
-    return runCommand(process.execPath, [join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--cache=false", "--root", dir], { cwd: dir })
+    return runCommand(process.execPath, [join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--cache=false", "--root", dir], { cwd: dir, processorMs: PROCESSOR_MS })
   }
   const green = run([])
   expect(green.code, `${green.stdout}${green.stderr}`).toBe(0)

@@ -13,6 +13,7 @@ import { openReplayTarget } from "../src/replay-target.ts"
 import { analyze, analyzed, ENV, FAKE, fakeLake, FAULTS, LEAN_REPLAY, once, removeTemp, REPO, rowOf, runCli, tmp } from "./support/lean-replay.ts"
 import type { Report, Row } from "./support/lean-replay.ts"
 import { repositoryOfLinks } from "./support/fake-lake.ts"
+import { ROW_OF_COMMANDS_MS } from "../../../tests/support/run-command.mjs"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
 await sharedLean("tsl-oracle")
@@ -28,7 +29,7 @@ const extract = (tsconfig: string, root: string) => recorded(tsconfig, { root })
 
 removeTemp()
 
-describe("analyze --oracle <fake>: a translation divergence is a finding, never a verdict (D-06 Decision 7)", { timeout: 120000 }, () => {
+describe("analyze --oracle <fake>: a translation divergence is a finding, never a verdict (D-06 Decision 7)", { timeout: ROW_OF_COMMANDS_MS }, () => {
   it("the scripted wrong answer for `wrong` is a translation-divergence finding; the verdict is the TS side's", () => {
     const r = analyzed("--project", join(LEAN_REPLAY, "tsconfig.json"), "--oracle", FAKE)
     expect(r.code).toBe(0)
@@ -89,7 +90,7 @@ describe("analyze --oracle <fake>: a translation divergence is a finding, never 
   })
 })
 
-describe("an oracle that never ran is a skip with its cause; one that ran and died is the model leaving its fragment (review F2)", { timeout: 120000 }, () => {
+describe("an oracle that never ran is a skip with its cause; one that ran and died is the model leaving its fragment (review F2)", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
   const replayedRows = (report: Report): Row[] => report.functions.filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed")
   const strip = (rows: Row[]) => rows.map(({ lean: _l, findings: _f, ...rest }) => rest)
@@ -269,7 +270,7 @@ describe("the corpus oracle is built in the repository, not in the project direc
   })
 })
 
-describe("runner faults in a replay (D-06 A1): recorded and printed, never a change of verdict or exit code", { timeout: 120000 }, () => {
+describe("runner faults in a replay (D-06 A1): recorded and printed, never a change of verdict or exit code", { timeout: ROW_OF_COMMANDS_MS }, () => {
   const project = ["--project", join(FAULTS, "tsconfig.json"), "--oracle", join(FAULTS, "fake-oracle.mjs")]
 
   it("a false-ensures function whose module leaks a rejection is REFUTED with faults, a fault finding and a `fault:` line; the leak-free twin has none", () => {
