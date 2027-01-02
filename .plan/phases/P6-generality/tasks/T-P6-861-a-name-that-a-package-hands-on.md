@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/handed-on.ts"
   - "packages/front/src/lower/shown-exports.ts"
   - "packages/front/src/extract.ts"
+  - "packages/translate/test/recorded/**"
   - "spec/traceability.md"
   - "spec/invariants.md"
   - "spec/behaviors/007-p5-library-adapters.md"
