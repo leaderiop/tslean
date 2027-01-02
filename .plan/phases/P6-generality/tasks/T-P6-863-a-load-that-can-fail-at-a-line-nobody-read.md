@@ -33,6 +33,7 @@ touches:
   - "packages/front/src/lower/ends-normally.ts"
   - "packages/front/src/adapters/effect-types.ts"
   - "packages/front/src/lower/load-order.ts"
+  - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/unread-code.ts"
   - "packages/front/test/ends-normally.test.ts"
   - "packages/cli/src/assumption-families.ts"
