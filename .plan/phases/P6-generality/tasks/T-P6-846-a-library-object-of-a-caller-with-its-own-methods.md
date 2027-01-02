@@ -144,3 +144,21 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 - Deviations: none
 - Open: not run: `pnpm check`, whole suites, Stryker; generality-proofs is left to the gate. T-P6-840 changes the same sentences of `c:callers`: whichever lands second joins the two.
 - Next: landing place 1 takes it after the round of place 2. Then T-P6-844 (a868d9042a7000864) goes onto it. To go back: revert the 13 commits.
+
+### 2027-01-02T08:35Z · obj-O6 · review, repaired (code head 7da00c1cc)
+- **Head 5dd9d3e0a of the entry before is no longer right.** Landing place 1 found a red in its gate there: nested-tuples-written-out did not end in its time. `holdsType` remembered declarations, but not types that are written in place, so it went along every path: 2^30 for a tuple type that names the next one twice at 30 levels.
+- Did: `typesHolding` (made-by-program.ts) reads each declaration once, hands the answer on to all that name it, and keeps one answer for each type; a type that holds itself has the right answer whichever is asked first. `madeByProgram` and `kindsWithin` both ask it. The three kinds of library object stand in one table (library-object.ts), after the quick check `guards` was red on a list of them outside the catalogue.
+- Joined with T-P6-847 by hand in tests/fixtures/gate0/rows.mjs: the answers of both tasks stay, and G0-2, G0-4, G0-5 and G0-15 are out of `OPEN`. packages/front/src/extract.ts was read after the join.
+- The repair changes no answer: the derived files were made again on T-P6-847, and each that differs from before the repair is one that T-P6-847 changes. The report has the same 956 PROVEN, 13 theorems and 6 declarations with the entry. The census is byte for byte the same.
+- Acceptance, on 7da00c1cc: documents, test-lists, static-steps, source-rows, guards, source-readers, `plan-checks --above ba3b54d8d`, package types, test types, `check-gate-readers --any` → exit 0; the maker of the table of Effect moves nothing; gate 0 t06, t11, t12, t15, t20, t21, t24, t25, t28, t44 on Node 22.22.0 → exit 0.
+- Acceptance, on fa811d36f (without the census commit): `record-tsir --check` → exit 0, 639 recordings.
+- Acceptance, on 33e3b25a0 (the same patches on cd93952c1, without T-P6-871 and T-P6-876): outcomes → exit 3, a partial run that passed; 18 front test files that reach the change → exit 0, 1,389 rows; drt 44,407 cases → exit 0 on the second run, the first one ends red because its pins are old.
+- The red row, 30 levels: without the repair (a52138891) not ended after 300 s, then stopped. With it, whole files beside the base cd93952c1, at the same time: nested-tuples-written-out 10.9 s of user time against 11.0 s, 13 rows; lower-panic-fixtures 394 s against 410 s, 372 rows.
+- Tree: e2aa126ccd534f4a111a8869356e3672010978ce; base ba3b54d8db335f73aaf071f4e4a4504685c25f5d
+- Probes: 19 hand mutants of the repair. One lived at first (only the first declaration that a type names was asked) and has a row now; all are killed.
+- Regenerated artifacts: goldens, recordings, pr.json, report and digest, census, as in the entry before.
+- Flakes: none
+- Evidence: .reports/tsl/verify/report.json; 7da00c1cc
+- Deviations: none
+- Open: not run: the whole front suite and **generality-census; both have to run and be green in the gate of landing place 1**, before the merge. `pnpm check`, Stryker and generality-proofs are not run either.
+- Next: the final yes of ab8aa09ce4c03d8c2, then landing place 1. T-P6-844 goes onto it and takes `typesHolding` for hidden-then.ts. To go back: revert the 16 commits.
