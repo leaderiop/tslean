@@ -1,4 +1,4 @@
-import type { TsirFunction } from "@ts-lean/tsir"
+import type { ExternalId, LocalId, Place, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
 import { Option } from "effect"
 import { beforeEach, describe, expect, it } from "vitest"
 import * as elsewhere from "./fixtures/thenable/elsewhere.ts"
@@ -69,6 +69,7 @@ const ASSUMED: Readonly<Record<string, () => Promise<unknown>>> = {
   assumedAwait: () => outside.assumedAwait(second()),
   assumedAwaited: () => outside.assumedAwaited(second()),
   assumedCopy: () => outside.assumedCopy(rec()),
+  assumedMerge: () => outside.assumedMerge(rec(), true),
   assumedCopyOver: () => outside.assumedCopyOver(rec()),
   assumedFrozen: () => outside.assumedFrozen(rec()),
   // A function with a field `id` is a `Rec` of a caller.
@@ -226,14 +227,24 @@ describe("which async functions make an object with a `then` matter: each but th
       expect([name, message.includes(`such as \`${fn.name}\` (${DIR}/outside.ts, line ${fn.span.line}) by its \`return\` in line ${line}, and takes`)], message).toEqual([name, true])
     }
   })
-  it("a local that is written to is none of the list, which no accepted program has today", async () => {
-    const withWrite = (write: boolean) => buildBeside((fns) => fns.filter((fn) => fn.name === "knownLocal").map((fn) => {
-      const [first, ...rest] = fn.body
-      if (first?.k !== "let" || first.init === null) throw new Error("the first statement is `const r`")
-      return !write ? fn : { ...fn, body: [first, { k: "assign" as const, target: { k: "field" as const, base: { k: "local" as const, local: first.id }, name: "then" }, value: first.init }, ...rest] }
-    }))
-    expect(await withWrite(false)).toEqual([])
-    expect((await withWrite(true)).join()).toContain("such as `knownLocal`")
+  it("a local that is written to, stored or thrown, and a value from a package: none of the list, and no accepted program has one today", async () => {
+    const knownLocal = program.modules.flatMap((m) => m.functions).find((fn) => fn.name === "knownLocal")!
+    const [first, ...rest] = knownLocal.body
+    if (first?.k !== "let" || first.init === null) throw new Error("the first statement is `const r`")
+    const { init, id } = first
+    const r: TsirExpr = { k: "var", ref: id, type: init.type, span: init.span }
+    const then = (local: LocalId): Place => ({ k: "field", base: { k: "local", local }, name: "then" })
+    const bodies: Readonly<Record<string, readonly TsirStmt[]>> = {
+      "as it is": knownLocal.body,
+      written: [first, { k: "assign", target: then(id), value: init }, ...rest],
+      stored: [first, { k: "assign", target: then("l:other" as LocalId), value: r }, ...rest],
+      thrown: [first, { k: "throw", value: r }, ...rest],
+      "from a package": [{ k: "return", value: { k: "extCall", ext: "x:pkg#make" as ExternalId, args: [], type: init.type, span: init.span } }],
+    }
+    for (const [what, body] of Object.entries(bodies)) {
+      const said = await buildBeside((fns) => fns.filter((fn) => fn.name === "knownLocal").map((fn) => ({ ...fn, body })))
+      expect([what, said.length > 0, said.join().includes("such as `knownLocal`")]).toEqual(what === "as it is" ? [what, false, false] : [what, true, true])
+    }
   })
   it.each([
     ["method", "`load`"], ["inner", "`inner`"], ["partly", "`partly`"], ["generic", "`never`"],

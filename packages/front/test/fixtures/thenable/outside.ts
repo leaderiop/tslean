@@ -56,6 +56,7 @@ export async function knownRead(o: Rec): Promise<number> { const r = await assum
 
 // What the program makes, with what a caller gives in it.
 export async function assumedCopy(o: Rec): Promise<Rec> { return { ...o } }
+export async function assumedMerge(o: Rec, b: boolean): Promise<Rec> { return { ...o, ...(b ? { id: 7 } : {}) } }
 export async function assumedCopyOver(o: Rec): Promise<Rec> { const c = { ...o, id: 7 }; return c }
 export async function assumedFrozen(o: Rec): Promise<Rec> { return Object.freeze({ ...o }) }
 export async function assumedByKey(keys: readonly string[], o: Rec): Promise<Recs> { const r: Recs = Object.fromEntries(keys.map((k): [string, Rec] => [k, o])); return r }
