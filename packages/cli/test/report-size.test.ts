@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -202,6 +202,30 @@ describe("a report that cannot be written leaves the findings, and does not exit
     expect(said.out).toContain("NOTHING COMPARED")
     expect(said.err).toMatch(/^drt: THE REPORT WAS NOT WRITTEN to .*: ENOTDIR/)
     expect(readFileSync(file, "utf8")).toBe("")
+  })
+
+  it("drt, with a folder in the place of the report", { timeout: 60_000 }, async () => {
+    const out = temp()
+    mkdirSync(join(out, "pr.json"))
+    const said = await saying(() => runDrtCommand(["--root", REPO, "--no-build", "--only", "v:apps/json-depth-guard.ts#exceedsJsonDepthRec", "--out", out]))
+    expect([said.code, said.err]).toEqual([1, expect.stringMatching(/^drt: THE REPORT WAS NOT WRITTEN to .*: EISDIR/) as string])
+    expect(said.out).toContain("NOTHING COMPARED")
+  })
+
+  it("drt compares nothing where the report of an earlier run cannot be removed", { timeout: 60_000 }, async () => {
+    for (const name of ["pr.json", "divergences.json"]) {
+      const out = temp()
+      writeFileSync(join(out, name), "of an earlier run")
+      chmodSync(out, 0o555)
+      try {
+        const said = await saying(() => runDrtCommand(["--root", REPO, "--no-build", "--only", "v:apps/json-depth-guard.ts#exceedsJsonDepthRec", "--out", out]))
+        expect([said.code, said.err]).toEqual([2, expect.stringMatching(new RegExp(`^drt: what an earlier run wrote is still at .*/${name}, for it cannot be removed: EACCES`)) as string])
+        expect(said.out).not.toContain("COMPARED")
+        expect(readFileSync(join(out, name), "utf8")).toBe("of an earlier run")
+      } finally {
+        chmodSync(out, 0o755)
+      }
+    }
   })
 })
 

@@ -371,7 +371,13 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, signal: guard.signal })
   }
   // From here on code of the program runs, and a signal that it sends ends this process (T-P6-868): the report of an earlier run must not stand there as the one of this run.
-  if (args.shard === null) for (const out of args.zones ? ZONES.map((name) => resolve(root, args.out, name)) : [resolve(root, args.out)]) for (const name of [`${args.profile}.json`, "divergences.json"]) rmSync(join(out, name), { force: true })
+  if (args.shard === null) for (const out of args.zones ? ZONES.map((name) => resolve(root, args.out, name)) : [resolve(root, args.out)]) for (const name of [`${args.profile}.json`, "divergences.json"]) {
+    const left = removeEarlier(join(out, name))
+    if (left !== null) {
+      console.error(`drt: what an earlier run wrote is still at ${join(out, name)}, for it cannot be removed: ${left}`)
+      return 2
+    }
+  }
   // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12), by the process that draws.
   const draws = args.shard !== null || (args.jobs === 1 && args.zone === null && !args.zones)
   const functions = (draws ? await withSchemaDomains(schemas, selected, schemaDomains, join(root, CORPUS.sourceRoot), form.fileOf) : selected).map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))
@@ -488,6 +494,17 @@ async function runAndReport(args: DrtArgs, argv: readonly string[], root: string
     return 1
   }
   return exitOf(report, floorMet && (drift === null || pinHolds(drift)))
+}
+
+/** Removes a report of an earlier run, and gives the reason when it is still there. There is none below a file, and a folder is none: that no report can be written
+ * there is said at the end, beside the findings. */
+function removeEarlier(path: string): string | null {
+  try {
+    rmSync(path, { force: true })
+    return null
+  } catch (error) {
+    return ["ENOTDIR", "ERR_FS_EISDIR"].includes((error as { readonly code?: string }).code ?? "") ? null : (error as Error).message
+  }
 }
 
 /** The report with the verdict that the selection asks for (T-P6-411). A run without an exported function passes only when it is about
