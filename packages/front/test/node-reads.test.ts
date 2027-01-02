@@ -18,6 +18,9 @@ shareChecker()
 
 const TSC = fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url))
 
+/** Node as it is started plainly. With an `--import` in NODE_OPTIONS, which the recorder of the gate sets, Node 26 takes CommonJS files that it refuses otherwise. */
+const node = (args: readonly string[], options: { readonly input?: string } = {}): ReturnType<typeof runCommand> => runCommand(process.execPath, args, { ...options, env: { ...process.env, NODE_OPTIONS: "" } })
+
 /** Which of the groups Node does not load. Each file is made a module, or the function of a CommonJS file, and joined with what it imports; nothing of it runs. */
 const JUDGE = `
 const { SourceTextModule, compileFunction } = require("node:vm"), { existsSync, readFileSync } = require("node:fs"), { dirname, join } = require("node:path")
@@ -65,7 +68,7 @@ describe("each program that Node does not load is refused, with `// @ts-ignore` 
     programs.choose(asked.flatMap(namesOf), all)
     const written = new Set(programs.compile())
     const input = JSON.stringify(asked.map((group) => [group, namesOf(group).map((name) => name.replace(/ts$/, "js")).filter((name) => written.has(name))]))
-    const { code, stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--experimental-vm-modules", "-e", JUDGE, programs.out, format], { input })
+    const { code, stdout, stderr } = node(["--no-warnings", "--experimental-vm-modules", "-e", JUDGE, programs.out, format], { input })
     expect(code, stderr).toBe(0)
     const unread = JSON.parse(stdout) as ReadonlyArray<readonly [group: number, message: string]>
     expect(unread.filter(([group]) => !refused.has(group)).map(([group, message]) => [groups[group], message])).toEqual([])
@@ -140,7 +143,7 @@ describe("what Node says, in the place where it stands in the source", () => {
     expect(errorsOf(folder, texts, { noEmit: false, ...options })).toEqual([expect.stringMatching(REGEX)])
     expect(below(folder)).toEqual(before)
     // So the option would have written here.
-    runCommand(process.execPath, [TSC, "-p", join(files.root, folder), "--noCheck"])
+    node([TSC, "-p", join(files.root, folder), "--noCheck"])
     expect(statSync(join(files.root, folder, written), { bigint: true, throwIfNoEntry: false })).toBeDefined()
   })
   it("with `outFile`, which TypeScript refuses before anything is written", () => {
@@ -182,14 +185,14 @@ describe("what Node says, in the place where it stands in the source", () => {
   ])("with a mark of the order of bytes before a `#!` line, as Node does: %s", (name, file, text, options, isRead) => {
     const folder = `mark-${name.replaceAll(" ", "-")}`
     expect(errorsOf(folder, { [file]: text }, options)).toEqual(isRead ? [] : [expect.stringMatching(new RegExp(`^${file.replace(".", "\\.")}:1:\\d+ TSL-E015 .*SyntaxError: Invalid or unexpected token`))])
-    runCommand(process.execPath, [TSC, "-p", join(files.root, folder), "--noCheck", "--noEmit", "false", "--outDir", join(files.root, folder, "out")])
+    node([TSC, "-p", join(files.root, folder), "--noCheck", "--noEmit", "false", "--outDir", join(files.root, folder, "out")])
     // JavaScript runs as it stands.
     const ran = file.endsWith("ts") ? join("out", file.replace("ts", "js")) : file
-    expect(runCommand(process.execPath, [join(files.root, folder, ran)]).code === 0).toBe(isRead)
+    expect(node([join(files.root, folder, ran)]).code === 0).toBe(isRead)
   })
   describe("in JavaScript of the project, which Node can be given itself", () => {
     const JAVASCRIPT = { allowJs: true, checkJs: true }
-    const inNode = (folder: string, file: string): boolean => runCommand(process.execPath, ["--check", join(files.root, folder, file)]).code === 0
+    const inNode = (folder: string, file: string): boolean => node(["--check", join(files.root, folder, file)]).code === 0
     const D = "/** @type {any} */\nconst d = (/** @type {any} */ _, /** @type {any} */ _c) => {}\n"
     it.each<[string, Readonly<Record<string, string>>, object, readonly string[]]>([
       ["a decorator, which the compiler writes as a call", { "a.js": `${D}export class A { @d m() {} }` }, {}, ["a.js:3:18 TSL-E015 Syntax that Node does not read: a decorator. Node loads nothing of this file."]],
@@ -243,6 +246,8 @@ describe("what Node says, in the place where it stands in the source", () => {
     vi.stubEnv("NODE_OPTIONS", "--import=data:text/javascript,console.log(1)")
     try {
       expect(errorsOf("options-of-node", { "a.ts": TEXT })).toEqual([expect.stringMatching(REGEX)])
+      // With that option Node 26 itself takes this file.
+      expect(errorsOf("options-of-node-mark", { "a.cjs": "\uFEFF#!/usr/bin/env node\nexports.a = 1\n" }, { allowJs: true, checkJs: true })).toEqual([expect.stringMatching(/^a\.cjs:1:\d+ TSL-E015 .*SyntaxError: Invalid or unexpected token/)])
     } finally {
       vi.unstubAllEnvs()
     }
