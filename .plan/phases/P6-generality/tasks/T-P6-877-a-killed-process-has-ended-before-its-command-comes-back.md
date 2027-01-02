@@ -63,3 +63,9 @@ A killed process gives up its memory before it ends. Then `/proc/<pid>/environ` 
 - Regenerated artifacts: none. Flakes: none seen. Deviations: none.
 - Not run: `pnpm check`, whole suites, Stryker, and the Ubuntu box itself.
 - Next: review by a92d7a85af4dcdf1b, then a round that is free.
+
+### 2027-01-02T07:06Z · obj-O7-rev-421 · review, the proof of the Ubuntu box (b8ba46090)
+- **Ubuntu box**, run by the coordinator and not by me: `tests/run-command.test.ts` three times with `GITHUB_ACTIONS=true` at load 73 to 93 → 44 of 44 rows green each time. It was missing in the entry above.
+- **Review**: a92d7a85af4dcdf1b said yes at b8ba46090. He read the whole commit and did not run the tests again.
+- **Not closed, found in the review:** a marked process is in `exec` at the first look that finds nobody new, and within the 10 ms of the pause it starts another one and ends. That one is in `exec` at the next look, and is left out because it began after the first. It lives on and nothing names it. The old code passed over a process in `exec` too. To close it, the loop would have to wait for every newcomer again. The comment in `tests/support/command-family.mjs` does not say this yet; the sentence comes with the next change of that file.
+- Next: landing place 2 takes it in the round after T-P6-871, rebases it and sends the reviewer the range-diff and the head; the reviewer writes `done`.
