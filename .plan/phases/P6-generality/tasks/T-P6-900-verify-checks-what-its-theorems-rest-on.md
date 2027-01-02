@@ -62,7 +62,7 @@ On a calmer machine the whole checking program took 7.5 s for the small one, of 
 
 **What else the run reads of constants outside the closure, and what has to be true of it:**
 - *Notations, options, unexpanders:* loaded as data and reset to the toolchain's (`withToolchainExtensions`, `onlyBorneOut`). The replay says nothing about them today either.
-- *Structures, matchers, instances of our modules:* taken from entries of all modules. A structure is read from the kernel's constants, and a matcher counts where the kernel finds both forms equal (`checkedMatcher`). What a statement shows is named in it, so it is in the closure.
+- *Structures, matchers, instances of our modules:* taken from entries of all modules. A structure is read from the kernel's constants, and a matcher counts where the kernel finds both forms equal (`checkedMatcher`). What a statement shows is named in it, so it is in the closure. **Both readers refuted this last sentence; see "The two answers".**
 - *Opaque constants* (`opaquesIn`): the walk goes through all, but the answer is taken from the names in a statement, which are in the closure.
 - *A theorem that nobody can use* (`never.ts`): the search may find a proof that uses constants outside the closure, and `accepted` asks the kernel in the environment of the libraries, where these were not replayed. A wrong one could only add the warning. Still, the constants of such a proof have to be replayed too, or the proof does not count.
 - *Code that runs in place of a definition, a module with the name of a toolchain module, redeclared or reserved names, axioms and unsafe constants declared anywhere:* asked of all modules as today. Together they cost little.
@@ -101,8 +101,53 @@ A for the replay, with the rule for `never.ts`. Then A for the names, as a step 
 4. Is a finding about an unused constant of `TsLean` owed to the user, and if so for what reason?
 5. Which rows must be red before such a change is believed?
 
+## The two answers
+Neither found a way to a false PROVEN through A. Readers: a1784db934f6842b7 (first) and aa005cd24177a883f (second).
+
+| Form | first | second |
+| --- | --- | --- |
+| A, the replay | yes, 5 conditions | yes, 3 conditions |
+| A, the names | yes, on conditions | yes, 1 condition |
+| B, the shared walk | yes | yes |
+| B, one environment for both | no | no |
+| C | no | no |
+
+**What the design had wrong.** A statement's text does not depend only on constants that it names.
+- `structureOf?` reads the projections of a structure by names that it makes. Without them, the second reader saw `{ negative := false, … }` become `TsLean.Fraction.mk false 0 0`.
+- `checkedMatcher` compares with a matcher that Lean makes from `casesOn`. That comparison decides whether a reader sees a `match`. After A as first written it could rest on a `casesOn` that was not replayed. With a changed compiled file whose hash is committed too, that would be a way to a statement that shows something else than it says; an ill-typed one is found by the replay today. This follows from reading, and nobody tried it.
+- `never.ts` uses `noConfusion` and the like. Without these, two remarks of two were lost. It also runs in a process of its own, which replays nothing.
+
+**What the second reader tried:** the unchanged checking program on whole libraries and on the same ones cut down to the closure. For `TsLeanCorpus` with `TsLeanProofs` (956 theorems, 2,256 declarations) the report is the same but for the counts of the audit. Of a library written against the design, 4 of 5 theorems differed. With the larger closure below the verdict's report was the same again.
+
+**C has one more fault, found by the first reader:** if `TsLean` counts as trusted, the run no longer sees its opaque constants, and it believes the list of axioms in the compiled file. A theorem could then show too few premises.
+
+## The form after the answers
+1. **Roots:** every constant of a module that `repository-built.ts` does not name, by `declModule` and not by name; every theorem and declaration in the report; and a user's copies of theorems of `TsLean`.
+2. **Closure:** as `closureOutside`, and for each inductive type in it also its recursors, `casesOn`, `noConfusion` and the projections of a structure, until nothing is added.
+3. **What Lean makes while it reads:** a matcher counts only where all its constants outside the toolchain were replayed. For a remark of `never.ts`, what its proof uses is replayed in that process, and only where a proof was found; that costs one more loading of the toolchain, about 1.1 s.
+4. **Only the replay gets the smaller set.** The walk over the axioms stays over all, and the introspection gets all constants as today. The separate runs have the same form as the one run.
+5. **All is replayed** where `ownLibrary` is `changed`.
+6. **The report** says how many constants of `TsLean` were replayed, and that the rest is held by its hash alone. The replay of all of `TsLean` in the repository has to run on the very bytes whose hashes are committed.
+7. **The names** are a second step: the closure against all of `env.constants`, and the refused names over all, as today. `toolchain-name` stays over all modules.
+
+**Seconds, calculated again without the saving on axioms:** small 6,950 to about 2,290 ms, corpus 15,960 to about 12,120 ms. The larger closure of point 2 is not in these numbers; for a library of the second reader it was 141 constants in place of 114.
+
+**Rows that have to be red first:**
+- a constant that the kernel refuses, used by the statement, only by the proof, through an instance, by a definition of the program, and in a user's copy of a theorem
+- an axiom and an opaque constant of `TsLean` behind two definitions: still named
+- a wrong recursor and a wrong `casesOn` of a type of which only the type is used
+- a structure value, a matcher made by hand and the two remarks of `never`: the same report as before
+- a pair of names that look alike, in each direction, with the name of `TsLean` outside the closure
+- an unused constant that the kernel refuses: the audit of `TsLean` is red, a user's `verify` says nothing
+- `changed`: everything is replayed
+- in general: the report on a library cut down to the closure is the report on the whole one
+
+These rows need damaged libraries, made for the test. They need the coordinator's word before anybody makes one.
+
+**Open beside A, and the same today:** the replay never compares the record of an inductive type (`isRec`, `numIndices`) with the kernel's own, and `structureOf?` and `never.ts` read it.
+
 ## Acceptance criteria
-- [ ] Both readers have answered, each without seeing the other's answer
+- [x] Both readers have answered, each without seeing the other's answer
 - [ ] The coordinator has decided the form, and it stands here
 - [ ] The rest of the criteria is written with that decision
 
