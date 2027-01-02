@@ -22,8 +22,6 @@ export const OPEN = [
   { id: "G0-7", project: "t45-a-value-of-the-program-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
   { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "from_caller", decl: "v:main.ts#fromCaller", words: /`then`/ },
   { id: "G0-8", project: "t33-options-of-an-agent", theorem: "count_2", decl: "v:state.ts#count", words: /native code/i },
-  { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "next_2", decl: "v:main.ts#next", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
-  { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "inside_a", decl: "v:paths.ts#inside", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
   { id: "G0-11", project: "t39-an-es-module-that-says-what-require-gives", theorem: "total_3", decl: "v:main.ts#total", words: /module\.exports/i },
   { id: "G0-11", project: "t42-an-es-module-with-its-own-es-module-mark", theorem: "total_2", decl: "v:main.ts#total", words: /__esModule/ },
   { id: "G0-12", project: "t40-require-of-a-module-that-waits", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|top-level await/i },
@@ -69,6 +67,8 @@ export const REFUSED = [
   ...["s", "s2"].map((n) => ({ project: "t27-a-cycle-inside-the-project", decl: `v:b.ts#${n}`, code: "TSL-E217" })),
   { project: "t36-kill-by-a-value-that-may-be-process", decl: "v:state.ts#L", code: "TSL-E244" },
   { project: "t36-kill-by-a-value-that-may-be-process", decl: "v:state.ts#count", code: "TSL-E217", theorem: "count_2" },
+  { project: "t38-a-name-that-the-module-wrapper-has", decl: "v:main.ts#next", code: "TSL-E015", theorem: "next_2" },
+  { project: "t38-a-name-that-the-module-wrapper-has", decl: "v:paths.ts#inside", code: "TSL-E015", theorem: "inside_a" },
   { project: "t43-a-parameter-that-is-written-before-the-question", decl: "v:main.ts#own", code: "TSL-E305", theorem: "own_false" },
 ]
 
