@@ -3,7 +3,7 @@ id: T-P6-844
 title: "An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T23:31Z
 size: S
@@ -119,3 +119,12 @@ Rows: both functions of t32, `return await`, an async arrow, `for await` if it i
 - **Found late:** the quick checks were red at four places of mine, which bbe9701c0 repairs: a comparison of places and two readings of an id by hand, a test that starts Lean and was not in its list, and fixtures without their provenance row.
 - **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), the whole suites, and Stryker.
 - **Open:** none.
+
+### 2027-01-02T14:38Z · obj-O7-rev-421 (reviewer) · review → done (873dd4682)
+- Verdict: yes, for 873dd4682 (tree 16b5f1bea, on main 3abd5ea68). I judged the source at 3338cb24c. By my own `git range-diff` the twelve patches are equal there, on 6b022a32e and on 873dd4682. Between the last two only `what-a-load-gives.test.ts`, `scripts/await-against-engine.mjs` and files of the plan changed below them.
+- Gate of landing place 1 on 873dd4682, this task alone: GREEN, 30 checks, ended 13:28 local time. I read the numbers in its logs. `lean-build` was kept from an earlier gate, the others ran in this one. outcomes 508 s, generality-census 169 s, generality-proofs, report-claims, lean-scenarios, qadi-e2e and drt-pr green; recorded-tsir: 640 recordings are what the front end gives.
+- Test files, green in the gate, with what it took from older records: front 432 files, 25,025 rows, 400 RAN and 32 reused; cli 137 files, 3,362 rows and 1 skipped, 122 RAN and 15 reused; drt 53 files, 1,189 rows and 1 skipped, 37 RAN and 16 reused; translate 470 files, 5,930 rows, 38 RAN and 432 reused; script tests 64 files, 63 RAN and 1 reused; features 15 files, 231 rows, 12 RAN and 3 reused.
+- What I asked to be run and not reused, on this tree: lower-panic-fixtures 373 of 373 and lower-panic 174 of 174, RAN; import-layers 34 rows and mutation-scope 4 rows, RAN; recorded-tsir RAN. 418 front test files reach `tsapi.ts`, `packages-alone.ts` or `hidden-then.ts`: 398 RAN in the gate, and the 20 it had reused I ran by hand on 873dd4682, 20 of 20 green, 1,173 rows.
+- Gate 0, which no landing gate runs: run by me on 6b022a32e with Node 22.22.0, units t32, t45 and programsT, exit 0, 3 units, 0 RED. `from_caller` is named by `a:then.give.1`, `inside` is refused with TSL-E407 and has no proof.
+- Not run: `pnpm check` (the sentinel, §9.2), Stryker. No hand mutant was run again after the last source commits. The counts of qadi and of the outside projects were made on 7da00c1cc; generality-census is green on this head.
+- Next: none. T-P6-840, T-P6-861 and T-P6-845 stand on it.
