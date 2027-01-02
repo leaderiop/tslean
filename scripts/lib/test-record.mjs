@@ -870,17 +870,23 @@ export async function withScratch(root, work) {
  * the folders of the worktree and of the test are in it too. */
 export const MEASURE = "tm"
 
-/** Removes the folder of a run. The one with the shared modules has a folder that nobody may write to. */
-export function removeRun(folder) {
+/** Lets this user empty `folder` and every folder below it. A link is not followed: the recorded answers of Lean are behind one. */
+function unlock(folder) {
   try {
-    chmodSync(path.join(folder, "entries"), 0o700)
+    chmodSync(folder, 0o700)
+    for (const each of readdirSync(folder, { withFileTypes: true })) if (each.isDirectory()) unlock(path.join(folder, each.name))
   } catch {
-    // it has none
+    // It is gone, or of another user: the removal says so.
   }
+}
+
+/** Removes the folder of a run, also with folders in it that nobody may write to: the shared modules have one, and a test can leave one. */
+export function removeRun(folder) {
+  unlock(folder)
   rmSync(folder, { recursive: true, force: true })
 }
 
-/** Removes the folders of runs whose process was killed before it could do so. */
+/** Removes the folders of runs whose process was killed before it could do so. One that cannot be removed stays: it must not end every later check here. */
 export function pruneRuns(folder) {
   for (const name of namesIn(folder)) {
     const pid = Number(new RegExp(`^${MEASURE}(\\d+)-`).exec(name)?.[1])
@@ -888,7 +894,12 @@ export function pruneRuns(folder) {
     try {
       process.kill(pid, 0)
     } catch (error) {
-      if (error.code === "ESRCH") removeRun(path.join(folder, name))
+      if (error.code !== "ESRCH") continue
+      try {
+        removeRun(path.join(folder, name))
+      } catch {
+        // The run of the file that left it was red for it (`runAlone`).
+      }
     }
   }
 }
@@ -981,6 +992,7 @@ export function endingOf({ ended, counts }) {
  *
  * `spent`, null for a good run, is why this one is red whatever its tests said (T-P6-452): it took longer than `limitMs`, or it left processes alive, which the
  * tracer, or the mark of scripts/lib/leftovers.mjs, found LEFT_GRACE_MS after the end of the tests. Each is named with its command line and its age. `settledMs` is how long all of them took to end.
+ * Or its temporary folder could not be removed: that is the red of this file, and the files after it still run.
  *
  * @param {{
  *   root: string, file: string, settings: object, env?: NodeJS.ProcessEnv, tracer?: string | null, clock?: boolean, wrap?: readonly string[], signal?: AbortSignal,
@@ -989,6 +1001,7 @@ export function endingOf({ ended, counts }) {
  */
 export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal, limitMs = limitOf(), modules = null, program = "test-record-run.mjs" }) {
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
+  let run
   try {
     const log = path.join(own, "trace.log")
     const temporary = path.join(own, "t")
@@ -1017,9 +1030,22 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null && spent === null, ended: status, spent, settledMs, waited, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output: spent === null ? output : `${output}\n${spent}` }
-  } finally {
+    run = { green: status === 0 && counts !== null && spent === null, ended: status, spent, settledMs, waited, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output: spent === null ? output : `${output}\n${spent}` }
+  } catch (error) {
+    removeRun(own)
+    throw error
+  }
+  try {
     rmSync(own, { recursive: true, force: true })
+    return run
+  } catch (error) {
+    const why = `${file} left a temporary folder that cannot be removed: ${error.message}`
+    try {
+      removeRun(own)
+    } catch {
+      // It stays, and its name is in the message.
+    }
+    return { ...run, green: false, spent: run.spent === null ? why : `${run.spent}\n${why}`, output: `${run.output}\n${why}` }
   }
 }
 

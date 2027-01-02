@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { present } from "./support/present.ts"
 import {
-  buildTracer, changedDuring, changedParts, committed, completeList, differences, dropRecord, FIRST_RED, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
+  buildTracer, changedDuring, changedParts, committed, completeList, differences, dropRecord, FIRST_RED, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, MEASURE, measure, pruneRecords, pruneRuns, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, whyNoRecord, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
@@ -2107,6 +2107,27 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     test("first-only", `  if (fs.existsSync("data/been")) return\n  fs.writeFileSync("data/been", "")\n${LEAVES("first", '{ stdio: "ignore", detached: true }')}`, SPAWN)
     expect(await measured("tests/first-only.test.ts")).toMatchObject({ spent: expect.stringContaining("LEFT ALIVE 1 process") })
     await isGone(pidIn("first"))
+  })
+
+  // The superuser may empty every folder.
+  it.skipIf(process.getuid?.() === 0).each([["traced", true], ["without the tracer", false]])("a temporary folder that cannot be removed is the red of its file, and no error of the check: %s", async (_, traced) => {
+    const before = readdirSync(os.tmpdir()).filter((name) => name.startsWith(`${MEASURE}${process.pid}-`))
+    test("locks", '  const locked = path.join(tmpdir(), "outer/locked")\n  fs.mkdirSync(path.join(locked, "in"), { recursive: true })\n  fs.chmodSync(path.join(locked, "in"), 0o000)\n  fs.chmodSync(locked, 0o500)', 'import path from "node:path"\nimport { tmpdir } from "node:os"')
+    const file = "tests/locks.test.ts"
+    const run = traced ? await measured(file) : await runAlone({ root, file, settings })
+    expect(run).toMatchObject({ spent: expect.stringMatching(/^tests\/locks\.test\.ts left a temporary folder that cannot be removed: EACCES/), counts: { passed: 1 } })
+    expect("red" in run ? run.red : "output" in run ? run.output : "").toContain("cannot be removed")
+    expect(run).not.toHaveProperty("key")
+    expect(readdirSync(os.tmpdir()).filter((name) => name.startsWith(`${MEASURE}${process.pid}-`))).toEqual(before)
+  })
+
+  it.skipIf(process.getuid?.() === 0)("the next check removes a locked folder that a killed one left", () => {
+    const place = path.join(root, "runs")
+    const inner = path.join(place, `${MEASURE}999999999-abcdef/t/locked`)
+    mkdirSync(path.join(inner, "in"), { recursive: true })
+    chmodSync(inner, 0o500)
+    pruneRuns(place)
+    expect(readdirSync(place)).toEqual([])
   })
 
   it("what a stopped run leaves alive gets no time to end by itself: nobody waits for it", async () => {
