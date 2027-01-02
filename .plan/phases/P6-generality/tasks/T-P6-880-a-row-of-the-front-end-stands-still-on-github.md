@@ -69,3 +69,10 @@ The time that a user waits for the front end depends on the program, and not on 
 - **Mutants by hand, three of three killed:** no word when the thread ends, one realm for all programs, a dead thread that is kept.
 - **Checks on b807ab032:** documents, static-steps, guards, source-readers, source-rows, test-lists, plan-state and check-test-types. On the same four test files before the last rebase: 1,320 rows green with Node 22.22.0 in the box.
 - **Not run:** the other suites, `pnpm check` and Stryker. No file of the product is changed.
+
+### 2027-01-02T08:41Z · obj-O1 · two findings of the review are repaired; the head is c7fa6afeb
+- **Head:** c7fa6afeb, one commit on b807ab032. The head that the entry above names is no longer the one to land.
+- **A lost answer, a fault of the repair itself:** a thread can end right behind its answer, by a promise that nobody takes. Who asked and woke only then got "has ended by itself" in place of the answer; the reviewer lost 37 to 48 of 150 on a free machine. It could make a row red, never green. Now the asker looks for an answer first. New row: 60 such threads, 60 answers; without the repair 31.
+- **The guard saw too little:** not an import over several lines, not `export ... from`, and not a `require` or `import()` inside a function. It sees them now, with a row each. `syntax-against-node` and `unlinked-names` are on its list too: both are texts for a Node of their own. Still not seen: a name in backticks or in a variable, and one behind another quote of its line.
+- **Checks on c7fa6afeb:** all nine quick checks, exit 0 (the seven of the gate, `check-test-types.mjs` and `check-gate-readers.mjs --any`).
+- **Review:** yes of aa005cd24177a883f for c7fa6afeb. The reviewer ran realms-apart, 17 of 17, twice on each Node, and the three moved files, 1,308 of 1,308, on Node 22.22.0.
