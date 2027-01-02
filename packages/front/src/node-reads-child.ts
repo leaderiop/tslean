@@ -14,19 +14,21 @@ import { tmpdir } from "node:os"
 import { join, parse } from "node:path"
 import { SourceTextModule, compileFunction } from "node:vm"
 
+import { LEFT_OUT_OF_JAVASCRIPT } from "./compiler-options.ts"
 import type { Question, Unread } from "./node-reads.ts"
 
 /** What Node gives to the function that it makes of a CommonJS file: a `const` at the top of the file cannot have one of these names. */
 const WRAPPER = ["exports", "require", "module", "__filename", "__dirname"]
 
-const written = (options: Readonly<Record<string, string>>): ReadonlyArray<string> => Object.entries(options).flatMap(([name, value]) => [`--${name}`, value])
-/** The JavaScript of a project as its own options ask for it, and nothing beside it. No type decides what is written, so nothing is checked and no library is read. */
-const WRITES = written({
-  noEmit: "false", noCheck: "true", noLib: "true", noEmitOnError: "false", emitDeclarationOnly: "false", declaration: "false", declarationMap: "false", composite: "false",
-  incremental: "false", tsBuildInfoFile: "null", sourceMap: "false", inlineSourceMap: "true", inlineSources: "false", mapRoot: "null", sourceRoot: "null",
+/** The JavaScript of a project as its own options ask for it, and nothing beside it: each option of the project that is not about JavaScript is taken away
+ * (`null`), so none makes the compiler write another file, such as `generateTrace` into the folder of the project. No type decides what is written, so nothing is checked
+ * and no library is read. */
+const WRITES = Object.entries({
+  ...Object.fromEntries(LEFT_OUT_OF_JAVASCRIPT.map((name) => [name, "null"])),
+  noEmit: "false", noCheck: "true", noLib: "true", inlineSourceMap: "true",
   // `force` puts an `export {}` into JavaScript that is CommonJS by hand.
   moduleDetection: "auto",
-})
+}).flatMap(([name, value]) => [`--${name}`, value])
 const MAP = "\n//# sourceMappingURL=data:application/json;base64,"
 
 /** The error of Node for a text that it does not read, with the place that it names. */

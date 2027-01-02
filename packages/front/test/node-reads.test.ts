@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
@@ -113,15 +114,51 @@ describe("what Node says, in the place where it stands in the source", () => {
       { isolatedDeclarations: true, declaration: true }, { noEmitOnError: true }, { rootDir: "." }, { inlineSources: true, inlineSourceMap: true }, { rewriteRelativeImportExtensions: true },
     ].entries()) expect(errorsOf(`options-${index}`, { "a.ts": TEXT, "b.ts": "export const b: number = 1" }, options), JSON.stringify(options)).toEqual([expect.stringMatching(REGEX)])
   })
+  /** Every option of the compiler that writes a file or says where, with a file that the compiler itself then writes. (`generateCpuProfile` and `pprofDir` write nothing from a tsconfig.) */
+  const WRITING: readonly (readonly [options: object, written: string])[] = [
+    [{ generateTrace: "trace" }, "trace/trace.json"], [{ generateCpuProfile: "cpu.prof" }, "a.js"], [{ pprofDir: "pprof" }, "a.js"],
+    [{ incremental: true }, "tsconfig.tsbuildinfo"], [{ incremental: true, tsBuildInfoFile: "kept.tsbuildinfo" }, "kept.tsbuildinfo"], [{ composite: true }, "tsconfig.tsbuildinfo"],
+    [{ declaration: true }, "a.d.ts"], [{ declaration: true, declarationDir: "types" }, "types/a.d.ts"], [{ declaration: true, declarationMap: true }, "a.d.ts.map"], [{ declaration: true, emitDeclarationOnly: true }, "a.d.ts"],
+    [{ outDir: "out" }, "out/a.js"], [{ sourceMap: true }, "a.js.map"], [{ sourceMap: true, mapRoot: "maps" }, "a.js.map"], [{ sourceMap: true, sourceRoot: "sources" }, "a.js.map"], [{ inlineSourceMap: true }, "a.js"],
+    [{ generateTrace: "trace", composite: true, tsBuildInfoFile: "kept.tsbuildinfo", declarationDir: "types", declarationMap: true, sourceMap: true, outDir: "out" }, "trace/trace.json"],
+  ]
+  /** Each file below the folder, with what it holds and when it was written. */
+  const below = (folder: string): readonly string[] =>
+    readdirSync(join(files.root, folder), { recursive: true, encoding: "utf8" }).sort().map((name) => {
+      const path = join(files.root, folder, name)
+      const found = statSync(path)
+      return `${name} ${found.mtimeMs} ${found.isDirectory() ? "" : readFileSync(path, "utf8")}`
+    })
+  it.each(WRITING)("with %j, and the folder of the project is as it was", (options, written) => {
+    const folder = `writing-${WRITING.findIndex(([each]) => each === options)}`
+    const texts = { "a.ts": TEXT, "b.ts": "export const b: number = 1" }
+    // `errorsOf` writes the same texts, so it leaves these files alone.
+    for (const [file, text] of Object.entries({ "package.json": '{"type":"module"}', ...texts, "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, noEmit: false, ...options }, files: Object.keys(texts) }) })) files.write(`${folder}/${file}`, text)
+    const before = below(folder)
+    expect(errorsOf(folder, texts, { noEmit: false, ...options })).toEqual([expect.stringMatching(REGEX)])
+    expect(below(folder)).toEqual(before)
+    // So the option would have written here.
+    runCommand(process.execPath, [fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url)), "-p", join(files.root, folder), "--noCheck"])
+    expect(existsSync(join(files.root, folder, written))).toBe(true)
+  })
+  it("with `outFile`, which TypeScript refuses before anything is written", () => {
+    files.write("one/a.ts", TEXT)
+    files.write("one/tsconfig.json", programConfig({ compilerOptions: { ...OPTIONS, noEmit: false, outFile: "all.js" }, files: ["a.ts"] }))
+    const before = below("one")
+    expect(withProject({ repoRoot: join(files.root, "one"), tsconfig: "tsconfig.json" }, ({ errors }) => errors.map(({ typescriptCode }) => typescriptCode))).toContain(5102)
+    expect(below("one")).toEqual(before)
+  })
   it("in a file of a project that this one references, with the options of that one", () => {
-    files.write("referring/below/tsconfig.json", programConfig({ compilerOptions: { ...OPTIONS, noEmit: false, composite: true, outDir: "out" }, files: ["c.ts"] }))
+    files.write("referring/below/tsconfig.json", programConfig({ compilerOptions: { ...OPTIONS, noEmit: false, composite: true, outDir: "out", generateTrace: "trace" }, files: ["c.ts"] }))
     files.write("referring/below/c.ts", TEXT)
     files.write("referring/below/out/c.d.ts", "export declare const f: (x: {\n    a: 1;\n}, y?: 1) => RegExp;\n")
     files.write("referring/package.json", '{"type":"module"}')
     files.write("referring/a.ts", 'import { f } from "./below/c.js"\nexport const g: unknown = f')
     files.write("referring/tsconfig.json", programConfig({ compilerOptions: OPTIONS, files: ["a.ts"], references: [{ path: "./below" }] }))
+    const before = below("referring")
     const errors = withProject({ repoRoot: join(files.root, "referring"), tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, span }) => `${span.file}:${span.line} ${code}`))
     expect(errors).toEqual(["below/c.ts:4 TSL-E015"])
+    expect(below("referring")).toEqual(before)
   })
   it("in a file that only the options of such a project leave as Node does not read it: the target of this one would write its decorator as a call", () => {
     files.write("newer/below/tsconfig.json", programConfig({ compilerOptions: { ...OPTIONS, target: "esnext", noEmit: false, composite: true, outDir: "out" }, files: ["c.ts"] }))

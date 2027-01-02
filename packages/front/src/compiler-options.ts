@@ -15,76 +15,110 @@ export type OptionClass =
   | { readonly class: "refused"; readonly when: boolean; readonly why: string }
   | { readonly class: "refused"; readonly byTypeScript: true }
 
-const table = (entries: ReadonlyArray<readonly [names: string, entry: OptionClass]>): ReadonlyMap<string, OptionClass> =>
-  new Map(entries.flatMap(([names, entry]) => names.trim().split(/\s+/).map((name): [string, OptionClass] => [name, entry])))
+/**
+ * What the option has to do with the JavaScript that the compiler writes, when `node-reads-child.ts` lets it write a project of the user (T-P6-860).
+ *
+ * - `kept`: with another value the JavaScript of a file can be another text, or the program can hold other files.
+ * - `left out`: anything else, and so every option that makes the compiler write another file. That run has none of them, whatever the project says.
+ * - `no option`: not in a tsconfig, or nothing that can be taken away there.
+ */
+type InJavaScript = "kept" | "left out" | "no option"
 
 const OWN_LIBRARY = "the checker reads other declarations of the standard library than TypeScript's, and what it says of a text or a list may not be what JavaScript does"
 
 const MISSING_FILE = "the checker does not report an imported file that it did not find or read, and what that file writes is not seen"
 
-export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = table([
+const REPORT: OptionClass = { class: "neutral", where: "switches a report of the checker on or off; the types and the program stay the same" }
+const OUTPUT: OptionClass = { class: "neutral", where: "is about the files the compiler writes; the loader reads none of them, a build info file included" }
+const RUN: OptionClass = { class: "neutral", where: "is about how the compiler runs, or the order and the text of what it prints" }
+const STRICT: OptionClass = { class: "required", where: "`strictOptionErrors` in project.ts (TSL-E002)" }
+const FOUND_WITH: OptionClass = { class: "modelled", where: "`withProject` in project.ts: the program holds the files that the checker found with it. `importFindings` in imported-files.ts compares each import with the file that Node loads, by what is found and not by the option (TSL-E010, `a:files.1`)" }
+
+const TABLE: ReadonlyArray<readonly [names: string, inJavaScript: InJavaScript, entry: OptionClass]> = [
   // What the checker reports, and nothing else.
   [
     `allowUnreachableCode allowUnusedLabels erasableSyntaxOnly forceConsistentCasingInFileNames isolatedDeclarations
-     isolatedModules noFallthroughCasesInSwitch noImplicitOverride noImplicitReturns noPropertyAccessFromIndexSignature noUnusedLocals noUnusedParameters allowUmdGlobalAccess allowImportingTsExtensions`,
-    { class: "neutral", where: "switches a report of the checker on or off; the types and the program stay the same" },
+     noFallthroughCasesInSwitch noImplicitOverride noImplicitReturns noPropertyAccessFromIndexSignature noUnusedLocals noUnusedParameters allowUmdGlobalAccess`,
+    "left out",
+    REPORT,
   ],
+  // The first one decides which imports stay, the second one which there can be.
+  ["isolatedModules allowImportingTsExtensions", "kept", REPORT],
   [
     "skipLibCheck skipDefaultLibCheck",
+    "left out",
     { class: "neutral", where: "hides errors inside declaration files only: a type that is missing there is `any` (TSL-E100), and a wrong use of one is an error of the file that uses it" },
   ],
   // What the compiler writes, which nobody reads here.
   [
-    `composite declaration declarationDir declarationMap emitBOM emitDeclarationOnly importHelpers incremental
-     inlineSourceMap inlineSources mapRoot newLine noEmit noEmitHelpers noEmitOnError outDir preserveConstEnums
-     removeComments rewriteRelativeImportExtensions rootDir sourceMap sourceRoot stripInternal suppressOutputPathCheck
-     tsBuildInfoFile assumeChangesOnlyAffectDirectDependencies`,
-    { class: "neutral", where: "is about the files the compiler writes; the loader reads none of them, a build info file included" },
+    `composite declaration declarationDir declarationMap emitDeclarationOnly incremental inlineSourceMap inlineSources mapRoot noEmit
+     noEmitOnError outDir rootDir sourceMap sourceRoot stripInternal tsBuildInfoFile assumeChangesOnlyAffectDirectDependencies`,
+    "left out",
+    OUTPUT,
   ],
+  ["emitBOM importHelpers newLine noEmitHelpers preserveConstEnums removeComments rewriteRelativeImportExtensions", "kept", OUTPUT],
+  ["suppressOutputPathCheck", "no option", OUTPUT],
   // How the compiler runs and prints.
   [
-    `all diagnostics disableReferencedProjectLoad disableSizeLimit disableSolutionSearching explainFiles
-     extendedDiagnostics generateCpuProfile generateTrace ignoreDeprecations init listEmittedFiles listFiles
-     noErrorTruncation pprofDir plugins preserveWatchOutput pretty project quiet singleThreaded checkers
-     stableTypeOrdering traceResolution version configFilePath`,
-    { class: "neutral", where: "is about how the compiler runs, or the order and the text of what it prints" },
+    `diagnostics disableReferencedProjectLoad disableSizeLimit disableSolutionSearching explainFiles
+     extendedDiagnostics generateCpuProfile generateTrace ignoreDeprecations listEmittedFiles listFiles
+     noErrorTruncation pprofDir plugins preserveWatchOutput pretty quiet singleThreaded checkers
+     stableTypeOrdering traceResolution`,
+    "left out",
+    RUN,
   ],
+  ["all init project version configFilePath", "no option", RUN],
   [
     `help ignoreConfig listFilesOnly locale showConfig watch allowNonTsExtensions build builders clean dry
      excludeDirectories excludeFiles fallbackPolling force stopBuildOnErrors synchronousWatchDirectory verbose
      watchDirectory watchFile watchInterval`,
+    "no option",
     { class: "neutral", where: "belongs to the command line: TypeScript refuses it as a compiler option of a tsconfig (TSL-E001)" },
   ],
   // The checker itself.
   [
-    `strict alwaysStrict noImplicitAny noImplicitThis strictBindCallApply strictBuiltinIteratorReturn strictFunctionTypes
+    `noImplicitAny noImplicitThis strictBindCallApply strictBuiltinIteratorReturn strictFunctionTypes
      strictNullChecks strictPropertyInitialization useUnknownInCatchVariables`,
-    { class: "required", where: "`strictOptionErrors` in project.ts (TSL-E002)" },
+    "left out",
+    STRICT,
   ],
-  ["allowJs checkJs", { class: "required", where: "`uncheckedJavaScriptErrors` in project.ts, which reads the files and not the setting (TSL-E007)" }],
-  ["noCheck", { class: "refused", when: true, why: "the checker reports no type error in any file and its types are not evidence" }],
-  ["noLib libReplacement", { class: "refused", when: true, why: OWN_LIBRARY }],
+  // These can put a `"use strict"` into a CommonJS file.
+  ["strict alwaysStrict", "kept", STRICT],
+  ["allowJs checkJs", "kept", { class: "required", where: "`uncheckedJavaScriptErrors` in project.ts, which reads the files and not the setting (TSL-E007)" }],
+  ["noCheck", "left out", { class: "refused", when: true, why: "the checker reports no type error in any file and its types are not evidence" }],
+  ["noLib libReplacement", "left out", { class: "refused", when: true, why: OWN_LIBRARY }],
   // A file of the program that nobody is told about, and what it writes.
-  ["noResolve", { class: "refused", when: true, why: MISSING_FILE }],
-  ["noUncheckedSideEffectImports", { class: "refused", when: false, why: MISSING_FILE }],
-  ["preserveSymlinks", { class: "refused", when: true, why: "a file that is reached under two names is two files for the checker and one for Node, so a write through one name is not seen through the other" }],
-  ["noUncheckedIndexedAccess exactOptionalPropertyTypes", { class: "modelled", where: "`flagEvidence` in lower/context.ts" }],
-  ["lib", { class: "modelled", where: "chooses among the library files of TypeScript; a use of what is left out is a type error (TSL-E001)" }],
+  ["noResolve", "kept", { class: "refused", when: true, why: MISSING_FILE }],
+  ["noUncheckedSideEffectImports", "left out", { class: "refused", when: false, why: MISSING_FILE }],
+  ["preserveSymlinks", "kept", { class: "refused", when: true, why: "a file that is reached under two names is two files for the checker and one for Node, so a write through one name is not seen through the other" }],
+  ["noUncheckedIndexedAccess exactOptionalPropertyTypes", "left out", { class: "modelled", where: "`flagEvidence` in lower/context.ts" }],
+  ["lib", "left out", { class: "modelled", where: "chooses among the library files of TypeScript; a use of what is left out is a type error (TSL-E001)" }],
   // Which files the program holds: the extracted program is the one that the checker put together.
   [
-    `allowArbitraryExtensions customConditions deduplicatePackages maxNodeModuleJsDepth moduleDetection moduleResolution moduleSuffixes paths pathsBasePath
+    `allowArbitraryExtensions customConditions deduplicatePackages maxNodeModuleJsDepth moduleDetection moduleResolution moduleSuffixes paths
      resolveJsonModule resolvePackageJsonExports resolvePackageJsonImports rootDirs typeRoots types`,
-    { class: "modelled", where: "`withProject` in project.ts: the program holds the files that the checker found with it. `importFindings` in imported-files.ts compares each import with the file that Node loads, by what is found and not by the option (TSL-E010, `a:files.1`)" },
+    "kept",
+    FOUND_WITH,
   ],
-  ["disableSourceOfProjectReferenceRedirect", { class: "modelled", where: "chooses between the sources and the declarations of a referenced project; a project with references is opened without them, so both are read as the import names them (`compareWithOwn` in project-references.ts)" }],
+  ["pathsBasePath", "no option", FOUND_WITH],
+  ["disableSourceOfProjectReferenceRedirect", "kept", { class: "modelled", where: "chooses between the sources and the declarations of a referenced project; a project with references is opened without them, so both are read as the import names them (`compareWithOwn` in project-references.ts)" }],
   // What the compiler makes of the source.
-  ["target useDefineForClassFields", { class: "modelled", where: "`fieldsDefined` below" }],
-  ["experimentalDecorators emitDecoratorMetadata", { class: "modelled", where: "a class with a decorator is refused, of either kind (TSL-E242)" }],
-  ["jsx jsxFactory jsxFragmentFactory jsxImportSource reactNamespace", { class: "modelled", where: "a JSX expression is refused (TSL-E214)" }],
-  ["module verbatimModuleSyntax", { class: "modelled", where: "decide which modules start and in what order: the writes of every module of the program count, started or not (TSL-E217, TSL-E244); a constant read on an import cycle is T-P6-543" }],
-  ["allowSyntheticDefaultImports esModuleInterop", { class: "neutral", where: "always on in TypeScript 7, which refuses to switch them off (TSL-E001)" }],
-  ["baseUrl downlevelIteration outFile", { class: "refused", byTypeScript: true }],
-])
+  ["target useDefineForClassFields", "kept", { class: "modelled", where: "`fieldsDefined` below" }],
+  ["experimentalDecorators emitDecoratorMetadata", "kept", { class: "modelled", where: "a class with a decorator is refused, of either kind (TSL-E242)" }],
+  ["jsx jsxFactory jsxFragmentFactory jsxImportSource reactNamespace", "kept", { class: "modelled", where: "a JSX expression is refused (TSL-E214)" }],
+  ["module verbatimModuleSyntax", "kept", { class: "modelled", where: "decide which modules start and in what order: the writes of every module of the program count, started or not (TSL-E217, TSL-E244); a constant read on an import cycle is T-P6-543" }],
+  ["allowSyntheticDefaultImports esModuleInterop", "kept", { class: "neutral", where: "always on in TypeScript 7, which refuses to switch them off (TSL-E001)" }],
+  // TypeScript refuses the project before the compiler writes anything.
+  ["baseUrl downlevelIteration outFile", "left out", { class: "refused", byTypeScript: true }],
+]
+
+const byName = <T>(valueOf: (row: (typeof TABLE)[number]) => T): ReadonlyMap<string, T> =>
+  new Map(TABLE.flatMap((row) => row[0].trim().split(/\s+/).map((name): [string, T] => [name, valueOf(row)])))
+
+export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = byName(([, , entry]) => entry)
+
+/** The options that the run has not in which the compiler writes the JavaScript of a project for Node (`InJavaScript`). */
+export const LEFT_OUT_OF_JAVASCRIPT: ReadonlyArray<string> = [...byName(([, inJavaScript]) => inJavaScript)].flatMap(([name, inJavaScript]) => (inJavaScript === "left out" ? [name] : []))
 
 /** Whether these options define class fields (ECMA-262 class fields, `useDefineForClassFields`): the explicit value, else
  * `true` from the target ES2022 on (TypeScript's default); `undefined` when the options set neither (T-P6-09). */
