@@ -3,7 +3,7 @@ id: T-P6-847
 title: "A module whose loading always fails at a read that comes too early: its functions are accepted and proved"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T17:23Z
 size: M
@@ -177,3 +177,15 @@ This fails in one file. The front end accepts all four, the translator refuses `
   - `copies: not the real path`: the files that Node names are real paths already. Left are sources behind a link, and the program has their real path too. So the mutant can only name one copy of Effect more.
   - `unknown sign has the text before`: it can only add a load, and only in a file that Node refuses to read.
 - **From place 1's gate:** `lower-panic-fixtures` green, 372 rows in 837 s by the clock.
+
+### 2027-01-02T07:53Z · obj-O1-rev-430 (reviewer) · claimed → done (58ed6fc06)
+- **Read:** all twelve commits. By range-diff the twelve of 58ed6fc06 are equal to those of aa61f6354, and those to 5f45708ce, where the long gate ran. Between these heads only files of the plan, `.tasks/TRACKER.md` and `spec/CHANGES.md` differ.
+- **Long gate of landing place 1 on 5f45708ce, by its report:** green, 30 checks, 08:03 to 08:48, none red and none repeated. `lower-panic` ran, 174 of 174, and `lower-panic-fixtures`, 372 of 372. Ran too: generality-census, generality-proofs, report-claims, recorded-tsir, outcomes, features, script-tests and qadi-e2e. Of the front end 407 of 424 files ran, of translate 76 of 470, of cli 91 of 136, of drt 4 of 53; the others were reused. lean-build was kept from before.
+- **Short gate on aa61f6354, by its report:** green, 30 checks; documents, plan-state, spec-readers, static-steps, script-tests and gate-readers ran, the others were kept from the long one. The same gate on 58ed6fc06 was still running when this was written; the merge waits for it.
+- **372 rows of the panic fixtures, where main has 373:** the list of `panic-module-state` has `canonicalSymbol` no more. Fifteen other targets have it, and "every contained read" is green, so no read is left without a target.
+- **Cost of that file:** 455.0 s of processor time at aa61f6354, 446.3 s on main 54c951ea8, one run each (+2 %).
+- **Own checks:** 1,747 installed files through the old and the new reader, and no word differs; in random texts only U+1680 does, where the new one is right. The 493 files of Effect are read in about 0.7 s, where it was 1.02 s.
+- **Mutants:** 28 of the author's 41 were killed. I accept the reasons for the 13 others; two of them rest on reading alone. Five of the 13, whose code is right, and the gap `a file is a folder`, which was on main before, go to T-P6-862.
+- **Of T-P6-842, which this task takes along:** two of nine mutants had survived. One has its row here, the other (`format`) changes no answer. The row `value kept` of T-P6-826 comes here too.
+- **Known and open:** a file `.jsx` under `jsx: preserve`, and the sentence on what the realm assumption says of a load that fails, which goes to T-P6-863. In the study t41 stays open for T-P6-863, and t39, t40 and t42 for T-P6-862.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
