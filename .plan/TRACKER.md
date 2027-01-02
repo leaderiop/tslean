@@ -11,8 +11,8 @@
 | `in-progress` | 5 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
-| `review` | 5 |
-| `done` | 1195 |
+| `review` | 3 |
+| `done` | 1197 |
 | `dropped` | 37 |
 | **total** | **1417** |
 
@@ -1355,14 +1355,14 @@ Sizes: S = 675, M = 568, L = 174 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-883](phases/P6-generality/tasks/T-P6-883-the-judgement-of-module-state-asks-for-many-nodes-at-once.md) | The judgement about the state of modules asks the checker node by node: a fifth of an extraction of fixtures/apps and a third of one of qadi core | front | M |  | T-P6-847 |  | `review` | obj-O6 |
 | [T-P6-884](phases/P6-generality/tasks/T-P6-884-the-packages-are-opened-again-only-where-the-project-has-a-say.md) | The packages are opened a second time only where the project has a say in them | process | M | ★ | T-P6-881, T-P6-882 |  | `in-progress` | obj-O1 |
 | [T-P6-885](phases/P6-generality/tasks/T-P6-885-a-test-file-runs-once-in-a-gate.md) | A test file runs once in a gate, and not again in a second check of it | process | M | ★ | — |  | `done` | obj-landing-2 |
-| [T-P6-886](phases/P6-generality/tasks/T-P6-886-a-read-of-the-sweep-is-known-by-its-place.md) | A read of the panic sweep is known by its place in the script, and a question that two tests ask is run once | process | S |  | — |  | `review` | obj-O1 |
+| [T-P6-886](phases/P6-generality/tasks/T-P6-886-a-read-of-the-sweep-is-known-by-its-place.md) | A read of the panic sweep is known by its place in the script, and a question that two tests ask is run once | process | S |  | — |  | `done` | obj-O1 |
 | [T-P6-887](phases/P6-generality/tasks/T-P6-887-a-dear-line-of-the-sweep-is-asked-at-a-cheap-fixture.md) | A dear line of the panic sweep is asked at a cheaper fixture, where that proves the same | process | M |  | T-P6-884, T-P6-886 |  | `in-progress` | obj-O1 |
 | [T-P6-888](phases/P6-generality/tasks/T-P6-888-packages-that-contradict-each-other.md) | Where two installed packages contradict each other about one name, nothing rests on that name | front | M | ★ | — |  | `in-progress` | obj-O1-gate0 |
 | [T-P6-889](phases/P6-generality/tasks/T-P6-889-a-type-with-a-value-from-another-file.md) | An interface to which another file adds a value of the same name hides that no JavaScript gives it: the importing file is accepted, and Node loads nothing of it | front | S | ★ | T-P6-826 |  | `in-progress` | obj-O5 |
 | [T-P6-890](phases/P6-generality/tasks/T-P6-890-two-test-files-that-look-at-the-machine-get-a-key.md) | Two test files that look at the machine get a key | process | S | ★ | T-P6-885 |  | `review` | obj-landing-2 |
 | [T-P6-891](phases/P6-generality/tasks/T-P6-891-module-exports-of-a-commonjs-file.md) | An ES module that takes a CommonJS file's own "module.exports" has one value in Node 22 and another in Node 26: refused, and the rule for two Nodes stands in the spec | front | S | ★ | T-P6-862 |  | `in-progress` | obj-O5 |
 | [T-P6-892](phases/P6-generality/tasks/T-P6-892-a-name-that-only-some-node-has.md) | A file that imports a name which only some Node has loads only there: the premise says so, with the name | front | M |  | T-P6-863, T-P6-891 |  | `todo` | — |
-| [T-P6-893](phases/P6-generality/tasks/T-P6-893-changed-test-files-run-under-the-pinned-node-too.md) | The test files that a round changes run under the Node of GitHub too | process | S | ★ | T-P6-885 |  | `review` | obj-landing-2 |
+| [T-P6-893](phases/P6-generality/tasks/T-P6-893-changed-test-files-run-under-the-pinned-node-too.md) | The test files that a round changes run under the Node of GitHub too | process | S | ★ | T-P6-885 |  | `done` | obj-landing-2 |
 | [T-P6-894](phases/P6-generality/tasks/T-P6-894-a-replaced-module-does-not-stay.md) | A test that keeps the extraction takes that back before the next file of its worker, and a guard asks it of every test that replaces a module | process | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-895](phases/P6-generality/tasks/T-P6-895-a-foreign-mount-does-not-stop-a-verify.md) | A mount of another program that comes and goes does not stop a verify | process | S | ★ | T-P6-816 |  | `review` | obj-O9 |
 | [T-P6-896](phases/P6-generality/tasks/T-P6-896-what-the-source-alone-shows-is-read-once.md) | The judgement of module state reads once what the source alone shows | front | L |  | T-P6-883, T-P6-863 |  | `blocked` | obj-O6 |
