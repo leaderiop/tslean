@@ -18,6 +18,7 @@ touches:
   - "packages/front/test/support/object-literal-places.ts"
   - "packages/front/test/missing-answers.test.ts"
   - "packages/front/test/src-memo-order.test.ts"
+  - "scripts/lib/gate-rules.mjs"
 kpis: []
 adrs: []
 evidence: []
