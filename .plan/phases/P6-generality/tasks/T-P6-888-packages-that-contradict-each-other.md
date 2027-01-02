@@ -3,12 +3,12 @@ id: T-P6-888
 title: "Where two installed packages contradict each other about one name, nothing rests on that name"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O1-gate0
+claimed_at: 2027-01-02T09:38Z
 size: M
 priority: critical-path
-depends_on: [T-P6-884]
+depends_on: []
 human_gate: null
 touches:
   - "docs/getting-started.md"
@@ -131,3 +131,8 @@ With the true declaration where TypeScript takes it, the program is ill-typed an
 - [ ] A project in gate 0's fixtures holds the smallest program
 
 ## Progress log
+
+### 2027-01-02T09:38Z · obj-O1-gate0 · claimed, with two decisions of the coordinator
+- **No wait for T-P6-884:** this one repairs a wrong answer, that one only speed. It is built on main, and who lands second joins the two.
+- **The rule is our own and covers all twelve spellings:** a name that has declarations from more than one package (a package is its folder, not its name) is trusted only where they say the same about what is asked of it. Otherwise what rests on it is refused by that name. TypeScript's reports are a comparison in the tests, and not where the rule comes from.
+- **Ordinary joining stays accepted:** other members, or overloads with other arguments. Counted over qadi, tempo and the Effect fixtures; each theorem that is lost is listed with its reason.
