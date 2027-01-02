@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: [T-P6-862]
 human_gate: null
 touches:
+  - "packages/front/src/adapters/effect-ends.ts"
+  - "packages/front/src/adapters/effect-release.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
   - "fixtures/provenance/packages_front_test_fixtures_load-ends_tsconfig.json_tsconfig.fails.json_ends.ts_fails.ts.md"
   - "packages/front/src/node-syntax.ts"
   - "packages/front/test/fixtures/load-ends/**"
