@@ -123,3 +123,16 @@ This fails in one file. The front end accepts all four, the translator refuses `
 
 ### 2027-01-01T22:14Z · obj-landing-1 · note, the files that generators write
 - `touches` + `fixtures/golden/tsir/**`, `.reports/tsl/drt/pr.json`, `.reports/tsl/verify/report.json`, `packages/cli/test/golden/corpus.report.digest.json`: the new words of `a:unread-code` stand in the notes of eight golden files (fdd2f928e), so the comparison with Node is pinned to another TSIR, and the verify report and its digest follow. The joint gate of this round was red in `plan-state` and `drt-pr` by it.
+
+### 2027-01-02T00:38Z · obj-O5 · on the head of T-P6-852, its checks run
+- **Did:** the rule of `lower/failing-load.ts`, a cycle through a package or through JavaScript of the project counts as a cycle (G0-5), and the tests whose programs Node cannot load say so now. Branch tsl/T-P6-847-852 = 2cf1caf04, four commits on 6f80661b5 (T-P6-843, T-P6-852). It replaces fd0da3190 and the numbers of the entry before.
+- **Tests repaired:** the whole front suite on the old head had 5 red tests of 24,351. In each the program of the test ends with an error when Node loads it. Each has a program that loads now, or a row that says it is refused.
+- **Derived files, by their generators on this head:** 75 recordings (47 in notes and the hash alone, 28 programs of which a declaration is refused for a loading that fails); eight hashes and no count in `pr.json`; the same hashes, 11 sentences and the statement of `a:unread-code` in the report.
+- **Study with Node 22.22.0, on be96a0286 (the same four changes on e673fc266):**
+  - t25: ok, `s` and `s2` refused TSL-E217 for `S` and `S2` (TSL-E249). Node: 0 0 from a.ts, 5 5 from b.ts.
+  - t28: ok, the same four codes. Node: 0 0 from a.ts, 5 5 from b.ts.
+  - t41: RED, total_3 and other_3 are PROVEN and nothing says why. It is T-P6-863.
+  - t20 is refused too, and t27 keeps its 2 PROVEN. The rows stay in `OPEN` until aa005cd24177a883f moves them with his judge.
+- **Count:** 864 programs, 52,665 declarations: nothing is newly refused in qadi, in the five outside projects or in `fixtures/`; 10 declarations in test fixtures are, and each of those files fails in Node.
+- **Limits:** `wiring` of `schema-wiring-origin/endless.ts` stays "typeOnly" though the file never loads, which realm assumption 5 covers; T-P6-863 writes that down. `jsx: preserve` is not covered.
+- **Mutants:** every one that changes an answer is killed after about 17 new rows; the equal ones, with their reasons, are with the reviewer.
