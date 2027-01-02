@@ -3,7 +3,7 @@ id: T-P6-886
 title: "A read of the panic sweep is known by its place in the script, and a question that two tests ask is run once"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T09:14Z
 size: S
@@ -42,3 +42,14 @@ The panic sweeps cost less for the same questions and the same judgement.
 - [ ] Instructions before and after
 
 ## Progress log
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T14:36Z · obj-O1 · in-progress → review, head 9744e0062
+- **Did:** the two callers in the sweep know a read by script, position and function name of its frames (`ofPlaces` in `whole-stack.ts`), not by the text that V8 writes anew each time. A question that the sweep and a test of its own both ask of `panic-match` or `overloaded-functions` is run once in the file (`faultyRun`), and each test judges the run by itself.
+- **The first criterion does not hold as it is written, and this is what holds instead:** the new key is not the same as the old one for 339 of 8.4 million reads, where one function is called under several names. What counts is the answer. Over the whole sweep files, `panic-survivors` and `recurring-panic-reads`, each of the 16,420 distinct stack texts was mapped by itself and compared with the answer by place: 16,420 the same, none different (767 of 767 tests green in that run).
+- **Runs at 9744e0062:** the nine quick checks exit 0; `recurring-panic-reads` and the four sweep files whole, 721 of 721. The tests that share a run: 31 of 31 in the written order and in four shuffled ones.
+- **Instructions, the two dearest sweep files:** 3,306 G before, 3,111 G after, 5.9 % less.
+- **Tree:** 1c76810a6c0cb98d81eecab7b07172e2b3657c6e, one commit on main 1983bcf4d. Main has since then got T-P6-862's test and its script, the record of the night and plan files.
+- **Not shown:** no run under Node 22.22.0; the files are tests of the sweep and ask nothing of Node.
