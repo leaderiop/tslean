@@ -4,8 +4,8 @@ import { Worker } from "node:worker_threads"
 
 /* The Node of `programs-in-node.ts`: it runs each of the files that it is asked for in a thread of its own, and writes what each one said. */
 
-/** When a run is stopped, unless its program says otherwise: after so much processor time, in ms, or when it has stood still for so long. The clock
- * alone stops none: a busy machine is no fault of the program. */
+/** When a run is stopped, unless its program says otherwise: after so much processor time, in ms, or when it has stood still for so long. A
+ * thread that waits for a processor stands still too: the limit is so long that it gets its little time on a busy machine. */
 const PROCESSOR_MS = 20_000
 const STILL_MS = 60_000
 /** Less processor time than this, in ms, is standing still: a timer that wakes the thread for nothing needs some too. */

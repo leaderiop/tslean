@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
-import { programsInNode } from "./support/programs-in-node.ts"
+import { errorsOf, programsInNode } from "./support/programs-in-node.ts"
 import type { WrittenProgram } from "./support/programs-in-node.ts"
 
 /** T-P6-870: programs that are compiled and run together do not see each other. Each of the first ones would change its neighbours, if anything were
@@ -17,18 +18,19 @@ interface One {
   /** The text of `m.ts`, a CommonJS file. */
   readonly text: string
   readonly runs?: readonly (readonly string[])[]
+  readonly types?: readonly string[]
   readonly processorMs?: number
   readonly stillMs?: number
 }
 
 const RUN = `const m = await import("./m.js")\nprocess.stdout.write(String(m.default.read()))\n`
-const write = ({ text, runs = [[]], processorMs, stillMs }: One): WrittenProgram => {
+const write = ({ text, runs = [[]], types = [], processorMs, stillMs }: One): WrittenProgram => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-programs-in-node-test-"))
   made.push(dir)
   mkdirSync(join(dir, "out"))
   writeFileSync(join(dir, "m.ts"), text)
   writeFileSync(join(dir, "package.json"), "{}")
-  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { module: "nodenext", outDir: "out", types: [] }, files: ["m.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { module: "nodenext", outDir: "out", types: [...types] }, files: ["m.ts"] }))
   return { dir, runs, out: { "run.mjs": RUN, "package.json": "{}" }, ...(processorMs === undefined ? {} : { processorMs }), ...(stillMs === undefined ? {} : { stillMs }) }
 }
 
@@ -89,6 +91,18 @@ describe("the programs of a test file, compiled by one compiler and run by one N
     }
     expect(said(WRONG).match(/m\.ts\(.*/g)).toEqual(["m.ts(1,35): error TS2322: Type 'number' is not assignable to type 'string'."])
     expect(said(WRONG_TOO).match(/m\.ts\(.*/g)).toEqual(["m.ts(2,35): error TS2322: Type 'string' is not assignable to type 'number'."])
+  })
+
+  it("gives an error that names no file to nobody: it ends all", () => {
+    const own = "../b1/m.ts(1,14): error TS2322: Type 'number' is not assignable to type 'string'.\n  More of it.\n"
+    expect([...errorsOf(own, "/t/work", ["/t/b", "/t/b1"])]).toEqual([["/t/b1", own]])
+    for (const error of ["error TS2688: Cannot find type definition file for 'no-such'.\n  The file is in the program because: ...", "error TS6053: File '/t/b2/gone.ts' not found.", "../c/m.ts(1,1): error TS1: of another folder"]) {
+      expect(() => errorsOf(`${own}${error}\n`, "/t/work", ["/t/b1", "/t/b2"]), error).toThrow(`belongs to no program: ${error.split("\n")[0]}`)
+    }
+    // And the compiler does write one so.
+    const dirs = [WRONG, { ...FIRST, types: ["no-such"] }].map((one) => write(one).dir)
+    const { stdout } = runCommand(process.execPath, [resolve("node_modules/typescript/bin/tsc"), "-b", "--pretty", "false", ...dirs], { cwd: tmpdir(), processorMs: 60_000 })
+    expect(() => errorsOf(stdout, tmpdir(), dirs)).toThrow("belongs to no program: error TS2688")
   })
 
   it("has no answer for a program that it was not given", () => {

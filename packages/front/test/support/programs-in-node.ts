@@ -36,20 +36,29 @@ type Said = { readonly output: string } | { readonly failed: string }
  * beside that (`programs-in-node.mjs`). */
 const COMMAND_MS = 300_000
 
+/** The lines of `tsc -b` about each of the projects `dirs`; it ran in `from`, and writes each path from there. An error without a path, of a type library
+ * that is missing for example, can be of any of them: it is an error for all. */
+export function errorsOf(text: string, from: string, dirs: readonly string[]): ReadonlyMap<string, string> {
+  const errors = new Map<string, string>()
+  let of: string | undefined
+  for (const line of text.split("\n").filter((one) => one !== "")) {
+    // An indented line goes on with the error before it.
+    if (!/^\s/.test(line)) {
+      const named = /^(.*?)\(\d+,\d+\): error /.exec(line)?.[1]
+      of = named === undefined ? undefined : dirs.find((dir) => resolve(from, named).startsWith(`${dir}/`))
+    }
+    if (of === undefined) throw new Error(`the compiler says what belongs to no program: ${line}\nAll that it said:\n${text}`)
+    errors.set(of, `${errors.get(of) ?? ""}${line}\n`)
+  }
+  return errors
+}
+
 /** Compiles and runs them all. */
 function runAll(programs: readonly WrittenProgram[]): readonly RunProgram[] {
   const work = mkdtempSync(join(tmpdir(), "tsl-programs-in-node-"))
   try {
     const { code, stdout, stderr } = runCommand(process.execPath, [resolve("node_modules/typescript/bin/tsc"), "-b", "--pretty", "false", ...programs.map(({ dir }) => dir)], { cwd: work, processorMs: COMMAND_MS })
-    /** The lines of the compiler about each program. A path is written from the folder of the compiler. */
-    const errors = new Map<string, string>()
-    let of: string | undefined
-    for (const line of stdout.split("\n").filter((text: string) => text !== "")) {
-      const named = /^(.*?)\(\d+,\d+\): error /.exec(line)?.[1]
-      if (named !== undefined) of = programs.find(({ dir }) => resolve(work, named).startsWith(`${dir}/`))?.dir
-      if (of === undefined) throw new Error(`the compiler says what belongs to no program: ${line}\n${stderr}`)
-      errors.set(of, `${errors.get(of) ?? ""}${line}\n`)
-    }
+    const errors = errorsOf(stdout, work, programs.map(({ dir }) => dir))
     if (code !== 0 && errors.size === 0) throw new Error(`the compiler ended with exit code ${code} and named no program\n${stderr}`)
     const good = programs.filter(({ dir }) => !errors.has(dir))
     for (const { dir, out } of good) for (const [name, text] of Object.entries(out)) writeFileSync(join(dir, "out", name), text)
