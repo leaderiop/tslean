@@ -78,3 +78,8 @@ On 2027-01-02 at 08:00 `own-keys.test.ts` was red once: `bwrap` could not bind `
 - Deviations: 1. The trial's list of outside mounts was not in the order; it is the same disturbance.
 - Open: why premises-on-the-screen.test.ts was red at 08:01 on 2027-01-02 is still not known. If it comes again, its output says why.
 - Next: a review by somebody who did not write it. `rules` of the wall has changed, so kept builds of proof libraries are made once more.
+
+### 2027-01-02T15:11Z · obj-O9 · review → review
+- Did: the comparison of the view and the rights in the Ubuntu box too, by order of the coordinator; no file of the branch changed.
+- Acceptance: the same script, with the walls of main and of d0fda69a5 as they are: 3,259 lines, equal, and equal for main twice (Ubuntu 26.04.1, bubblewrap 0.11.1, Node 22.22.0). Eight idle processes ran beside it: without them neither version finds a wall there, see Open.
+- Open: in a container with few processes `bwrap` fails at `/proc/3/ns/ns`, on main as here. It is a line of *Found on the way* of O9.
