@@ -62,6 +62,8 @@ touches:
   - "packages/cli/src/lean/repository-built.ts"
   - "packages/cli/test/merged-values.test.ts"
   - "packages/cli/test/assumption-texts.test.ts"
+  - "packages/front/test/long-programs.test.ts"
+  - "packages/tsir/src/graph.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []

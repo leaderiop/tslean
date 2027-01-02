@@ -57,6 +57,18 @@ touches:
   - "docs/cli.md"
   - "docs/getting-started.md"
   - "spec/changes/CCR-EL-872.md"
+  - "packages/cli/test/premises-on-the-screen.test.ts"
+  - "packages/cli/test/theorem-notes-on-screen.test.ts"
+  - "packages/translate/src/expr/declared-types.ts"
+  - "packages/translate/src/expr/field.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/model-run/counters.ts"
+  - "packages/translate/src/model-run/sorted-keys.ts"
+  - "packages/translate/test/collection-constructors.test.ts"
+  - "packages/translate/test/constant-kernel-budget.test.ts"
+  - "packages/translate/test/fixtures/constant-kernel-budget/input.ts"
+  - "spec/components/015-jscollections-semantics.md"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
