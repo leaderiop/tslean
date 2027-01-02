@@ -117,7 +117,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   Effect type is mapped by the adapter first, `mapEffectType`),
   `packages/front/src/ownership/external.ts` (R-External: an Effect operand
   is writable through its success and error channels, the row's contract,
-  CCR-EL-327), `packages/front/src/no-prototype.ts` (the way of an object
+  CCR-EL-327), `packages/front/src/ownership/realm.ts` (the assumption on an
+  `Effect` that the program did not make, `LIBRARY_EFFECTS`, T-P6-846),
+  `packages/front/src/no-prototype.ts` (the way of an object
   without a prototype follows a function a row only calls, `effectOnlyCalls`,
   and the success and error channels of a computation, T-P6-432),
   `packages/front/src/predicate-uses.ts` (which types of Effect the model

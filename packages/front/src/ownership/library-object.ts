@@ -1,5 +1,5 @@
 import { resolveDecl, unaliased, walkExpr, walkStmts, type DeclId, type DeclTable, type TsirExpr, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
-import { builtinCallOf, isDateValueType, type BuiltinRef } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, isDateValueType, type BuiltinFacts, type BuiltinRef } from "@ts-lean/tsir/builtins"
 import type { LibraryApplications } from "../function-sources.ts"
 import { holdsMade, holdsType, lambdaReturns, madeByProgram } from "./made-by-program.ts"
 import { LIBRARY_EFFECTS, LIBRARY_OBJECTS, type LocatedReliance } from "./realm.ts"
@@ -14,8 +14,11 @@ type LibraryObject = "Date" | "Map" | "Set"
 /** The kind of library object that `type` is; a dictionary is none. */
 const libraryObject = (type: TsirType): LibraryObject | undefined => (type.k === "map" && type.plain !== true ? "Map" : type.k === "set" ? "Set" : isDateValueType(type) ? "Date" : undefined)
 
-/** What keeps an argument as it is, and asks it nothing. Any other built-in may ask: `xs.concat(m)` asks `m` whether it is to be spread. */
-const KEEPS_ARGUMENTS: ReadonlySet<string> = new Set(["add", "fill", "of", "push", "set", "splice", "toSpliced", "unshift", "with"])
+/** Whether a built-in puts its argument at the place `at` into a collection as it is, and asks it nothing. Any other may ask it: `xs.concat(m)` asks `m`
+ * whether it is to be spread, and `Array.from(m)` for its elements. No library object is a key of a map (`TSL-E113`). */
+const isKept = ({ valueArgs, elements }: BuiltinFacts, at: number): boolean =>
+  valueArgs.some(({ arg, rest, into, spread }) => (rest ? at >= arg : at === arg) && spread === undefined && /^(?:element|value)$/.test(into)) ||
+  elements.some((source) => "arg" in source && at >= source.arg && source.spread === undefined)
 
 const nameOf = (ref: BuiltinRef): string => (ref.placement === "instance" ? `\`${ref.owner}#${ref.member}\`` : ref.placement === "constructor" ? `\`new ${ref.owner}\`` : `\`${ref.owner}.${ref.member}\``)
 
@@ -47,7 +50,15 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
   const found: LocatedReliance[] = []
   const rely = (at: TsirExpr, assumed: string, what: string): void => void found.push({ decl, span: at.span, note: `${decl} relies on realm assumption 7 (${assumed}): ${what} (spec 007 §10)` })
   /** The kinds of library object in a value of `type`, at any depth. */
-  const kindsWithin = (type: TsirType): readonly LibraryObject[] => (["Date", "Map", "Set"] as const).filter((kind) => holdsType(type, decls, (part) => libraryObject(part) === kind))
+  const kindsWithin = (type: TsirType): readonly LibraryObject[] => {
+    const found = new Set<LibraryObject>()
+    holdsType(type, decls, (part) => {
+      const kind = libraryObject(part)
+      if (kind !== undefined) found.add(kind)
+      return false
+    })
+    return [...found].sort()
+  }
   /** Whether the program makes each library object that is in `value`. */
   const isMadeThroughout = (value: TsirExpr): boolean => {
     const own = unaliased(value.type, decls)
@@ -80,10 +91,11 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
   const ofCall = (call: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>): void => {
     const applied = call.k === "libCall" ? operandsOf(call) : undefined
     if (applied?.operands.some(givesEffect)) runsEffect(call, applied.by)
-    const ref = builtinCallOf(call)?.ref
-    if (ref === undefined) return
-    const keeps = KEEPS_ARGUMENTS.has(ref.member)
-    const asked = [...(call.receiver ? [call.receiver] : []), ...(keeps ? [] : call.args)]
+    const builtin = builtinCallOf(call)
+    if (builtin === undefined) return
+    const { ref, row: { facts } } = builtin
+    const keeps = call.args.some((_, at) => isKept(facts, at))
+    const asked = [...(call.receiver ? [call.receiver] : []), ...call.args.filter((_, at) => !isKept(facts, at))]
     // A built-in without a model may ask all that is in what it is given: `ds.join()` asks each date for its text.
     const kinds = call.k === "libCall" || keeps ? asked.flatMap(given) : asked.filter((value) => value.type.k !== "fn" && !isMadeThroughout(value)).flatMap((value) => kindsWithin(value.type))
     asksFor(call, nameOf(ref), kinds)

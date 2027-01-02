@@ -180,7 +180,7 @@ describe("a library object of a caller (T-P6-846)", () => {
   })
   it("no entry where the program makes the object, or nothing is asked of it", async () => {
     const own = Object.keys(input).filter((name) => name.startsWith("own") && name !== "ownDateSorted")
-    expect(await Promise.all(own.map((name) => call(name)))).toEqual([1, 1, 1, 1, 3, 3, 3, String(new Date(3)), 1, false, 0])
+    expect(await Promise.all(own.map((name) => call(name)))).toEqual([1, 1, 1, 1, 3, 3, 3, String(new Date(3)), 1, false, 0, 2, 2, 1])
     for (const name of own) expect([name, ...outcome(name, "input.ts"), says(name)]).toEqual([name, "extracted", []])
   })
   it("the value of a constant asks as a body does, and no condition of a specification can ask", () => {

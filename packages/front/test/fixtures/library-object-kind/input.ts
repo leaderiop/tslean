@@ -80,6 +80,9 @@ export const ownConstant = (): number | undefined => KEPT.get("a")
 export const ownQuestionless = (m: M | undefined = undefined): boolean => (m ? true : false)
 /** What is stored is asked nothing. */
 export const ownStored = (ds: readonly Date[] = []): number => { const all: Date[] = []; for (const d of ds) all.push(d); return all.length }
+export const ownStoredBoth = (d: Date = new Date(1), e: Date = new Date(2)): number => { const all: Date[] = []; all.push(d, e); return all.length }
+export const ownStoredOf = (d: Date = new Date(1), e: Date = new Date(2)): number => Array.of(d, e).length
+export const ownStoredValue = (d: Date = new Date(1)): number => { const all = new Map<string, Date>(); all.set("a", d); return all.size }
 
 // The dates are made here, and what a sort hands to its function is what the list holds.
 export const ownDateSorted = (n = 3): number => [new Date(n), new Date(1)].sort((a, b) => a.getTime() - b.getTime()).length

@@ -106,6 +106,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/front/src/no-prototype.ts": "the way of an object without a prototype follows a function an Effect row only calls (`effectOnlyCalls`) and the success and error channels of a computation (T-P6-432)",
   "packages/front/src/predicate-uses.ts": "which types of Effect the model knows, and what the fields of a data class are, is asked of the adapter; a type predicate in any other type is assumed (`isModelledType`, `isOfEffect`, `dataClassOfType`, T-P6-803)",
   "packages/front/src/ownership/external.ts": "R-External: an Effect operand is writable through its channels (the row's contract)",
+  "packages/front/src/ownership/realm.ts": "the assumption on an `Effect` that the program did not make, by its text and its subject (`LIBRARY_EFFECTS`, T-P6-846)",
   "packages/front/src/types/brand.ts": "a brand says nothing of a text; which member of an intersection marks a brand of Effect is asked of the adapter (`isBrandMark`, T-P6-807)",
   "packages/front/src/types/classes.ts": "a data class or a service tag is mapped by the adapter, not as a program class",
   "packages/front/src/types/collect.ts": "a data class or a service tag is collected by the adapter, not as a program class",
