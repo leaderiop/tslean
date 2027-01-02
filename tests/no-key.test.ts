@@ -13,7 +13,7 @@ describe("the files without a key", () => {
       row("a", `, 90 MiB, no key: ${OLD} (2 runs in a row have lost it for such a reason)`),
       `\u001b[32m${row("b", `, and 900ms a second time with nothing but its declared list, 90 MiB, no key: asks git about this repository; ${OLD}`)}\u001b[39m`,
       row("c", ", 90 MiB"),
-      ` = |unit| packages/p/test/d.test.ts (3 tests) reused, no key: ${OLD}`,
+      ` = |unit| packages/p/test/d.test.ts (3 tests) 1500ms alone, no key: ${OLD}`,
     ].join("\n").replaceAll("\u001b[32m ", " ").replaceAll("\u001b[39m", "")
     expect(withoutKey(log)).toEqual([file("a", OLD, 1500), file("b", `asks git about this repository; ${OLD}`, 1500)])
   })

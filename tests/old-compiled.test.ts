@@ -205,4 +205,10 @@ describe("removeOldCompiled", { timeout: 300_000 }, () => {
     expect(removeUnderLock(root, never as unknown as typeof lean)).toEqual([])
     expect(existsSync(path.join(root, ".lake"))).toBe(false)
   })
+
+  it("a worktree where nothing is compiled is not whole: the libraries are asked for too (T-P6-885)", async () => {
+    expect(await whole()).toMatch(/^A(?:\.Base)?$/)
+    expect(makeWhole(root, lean, ["A"])).toEqual({ status: 0, removed: [] })
+    expect(await whole()).toBeNull()
+  })
 })
