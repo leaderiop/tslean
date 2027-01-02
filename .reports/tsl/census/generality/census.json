@@ -619,11 +619,11 @@
       "verifyAgrees": true,
       "realmReliance": {
         "extracted": 67,
-        "reliant": 43,
+        "reliant": 39,
         "realms": {
           "realm.5": 0,
           "realm.6": 1,
-          "realm.7": 41,
+          "realm.7": 2,
           "realm.8": 37
         }
       },

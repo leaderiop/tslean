@@ -27,7 +27,7 @@ Before the D-13 corpus: TSL-C3 3.08 % (19/617) at `11abcc5b`, with `compare-vers
 | Library | Declarations | Re-export | Extracted | Type-only | Refused | Values end to end | Type-only end to end | TSL-C3 (H-15) | Realm-reliant | Values translated | Types translated |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | std-semver@f834d02 | 114 | 25 | 29 | 8 | 52 | 29/81 | 3/8 | 32/89 = 35.96 % | 0/29 (realm.5: 0, realm.6: 0, realm.7: 0, realm.8: 0) | 29/29 (0 refused) | 3/8 |
-| tempo@e80e7f2 | 220 | 72 | 67 | 24 | 57 | 67/123 | 8/24 | 75/148 = 50.68 % | 43/67 (realm.5: 0, realm.6: 1, realm.7: 41, realm.8: 37) | 67/67 (0 refused) | 8/24 |
+| tempo@e80e7f2 | 220 | 72 | 67 | 24 | 57 | 67/123 | 8/24 | 75/148 = 50.68 % | 39/67 (realm.5: 0, realm.6: 1, realm.7: 2, realm.8: 37) | 67/67 (0 refused) | 8/24 |
 | zod@ca42965 | 303 | 15 | 19 | 109 | 160 | 17/92 | 17/110 | 34/288 = 11.81 % | 0/18 (realm.5: 0, realm.6: 0, realm.7: 0, realm.8: 0) | 18/19 (1 refused) | 16/109 |
 
 Realm-reliant (T-P6-59, D-17): the extracted declarations that rest on a located reliance `a:realm.5.<name>.<n>`, `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>` or `a:realm.8.<name>.<n>` (EL-COMP-007 §10), over the extracted declarations. A declaration counts once per realm and once in the total, however many reliances it has; the module-wide `a:realm.<n>` entries every module carries are not counted. It is counted by the `realmReliance` of `packages/cli/src/tsl-c3.ts`, which `ts-lean verify` prints, and changes no TSL-C3 figure.
