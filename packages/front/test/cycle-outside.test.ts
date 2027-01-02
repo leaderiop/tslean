@@ -295,6 +295,7 @@ withProject({ repoRoot: ${JSON.stringify(dir)}, tsconfig: "tsconfig.json" }, ({ 
     ["f()\n/* a */ /b/.test(require('a'))", ["a"]],
     ["// a\u2028require('a')\n/**/require('b')", ["a", "b"]],
     ["require('a') /* require('b')", ["a"]],
+    ["#'a'; require('b')", ["b"]],
     ["const f = function (a) /*\n*/ { return arguments[0] }", []],
   ])("the loads of %j", (text, names) => expect(saidIn(`between ${text}`, text).loads.map(({ name }) => name)).toEqual(names))
 
