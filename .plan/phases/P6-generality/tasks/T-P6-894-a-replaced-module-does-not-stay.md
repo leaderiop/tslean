@@ -3,7 +3,7 @@ id: T-P6-894
 title: "A test that keeps the extraction takes that back before the next file of its worker, and a guard asks it of every test that replaces a module"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-02T14:47Z
 size: S
@@ -59,3 +59,10 @@ What a test file puts in place of a module is gone when the next file of its wor
 - **Mutants by hand:** 9 of the new rule, all killed. They replace the 6 above.
 - **Limits:** as above, and a method taken off `vi` first (`const { doMock } = vi`) is not seen.
 - **Not run:** the gate, `pnpm check`, a whole suite; the three files in one worker were not run again, for the two repaired ones are unchanged.
+
+### 2027-01-02T15:09Z · a91488634540f9860/obj-O3 (reviewer) · review → done (5176b9cb0)
+- **Read:** the whole change, and every present call of `vi.mock`, `vi.doMock`, `vi.doUnmock` and `vi.resetModules` in 3,830 test files. At d4c6fbb07 rule (i) missed four valid forms (type arguments, a chain, and two behind a template text); 5176b9cb0 asks the parser and has a row for each.
+- **Ran:** verify-shipped-build, ended-checker, walled-build-twice in this order in one worker, all rows, at d4c6fbb07: 13 of 13. With main's version of the first file: 2 red, with the values of GitHub. The three files did not change after that.
+- **Ran at 5176b9cb0:** `vitest-projects` and `blocking-calls-guard`, 55 of 55; `check-test-types` exit 0. With main's version of the shipped-build file rule (i) is red and names it.
+- **Limits, accepted:** the three that the author names.
+- **Not checked:** the author's nine mutants and the run under Node 22.22.0. **Not run:** the gate, whole suites, `pnpm check` (the sentinel, §9.2).
