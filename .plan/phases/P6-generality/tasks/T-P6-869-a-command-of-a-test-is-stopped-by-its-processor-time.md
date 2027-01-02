@@ -86,3 +86,10 @@ So the limit of the row has to give way too: each command in it has a limit of i
 - Not run: `pnpm check`, whole suites, Stryker, and a run with the machine as busy as in the two reds (load 244).
 - Open: a command that waits for the disk or for a lock for 100 s, without wanting the processor, counts as standing still. So runs that build Lean keep their limit by the clock. Without `/proc` the limit is `stillMs` by the clock.
 - Next: review by a92d7a85af4dcdf1b.
+
+### 2027-01-02T04:05Z · obj-O7-rev-421 · review → review (535bed183, after the findings of a92d7a85af4dcdf1b)
+- Did: two repairs in one commit on the one reviewed, which is unchanged by range-diff (98c8cd1b4). (1) The row about a full slot directory no longer measures 60 s by the clock. (2) An error of Node, such as too much output, comes before the answer that the watching process wrote. No row shows (2): neither the reviewer nor I have seen both at once.
+- Acceptance: on 535bed183, each at low weight: the nine quick checks green (documents, plan-state, static-steps, guards, source-readers, source-rows, test-lists, `check-test-types.mjs`, `check-gate-readers.mjs --any`); static-steps with `TSL_PARTIAL_OK=1`, as it is a part of the whole check. run-command, recorded-tsir-faults, run-check-known-failures and both analyze-lean-replay files: 110 rows green, 130 s, load about 67.
+- Tree: 8ac6131d2cc587ef1894ad4b9713e54d94b16dc9; base 5477c0150.
+- Open: analyze-lean-replay-build holds that each function takes less than 3.5 s by the clock, since the build of 4 s must not be in it. That is a measure and no limit, and it was never red in the kept outputs; it stays.
+- Not run: as in the entry before.
