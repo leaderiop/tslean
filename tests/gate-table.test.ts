@@ -365,9 +365,31 @@ describe("the table (T-P6-385)", () => {
       const beside = jobsOf([GOLDEN, "packages/cli/src/main.ts", "packages/translate/src/program.ts"])
       expect(whoRuns(beside, READER)).toEqual(["cli-suite"])
       for (const file of readers) expect(whoRuns(beside, file).filter((name) => name !== "guards" && name !== "source-readers"), file).toHaveLength(1)
-      expect(beside.find(({ name }) => name === "data-readers")).toMatchObject({ left: { "cli-suite": filesOf(alone, "data-readers").filter((file) => file.startsWith("packages/cli/")).length } })
+      expect(beside.find(({ name }) => name === "data-readers")).toMatchObject({ left: { "cli-suite": filesOf(alone, "data-readers").filter((file) => file.startsWith("packages/cli/")) } })
       // The suite that got them is never green from before the change.
       for (const name of ["cli-suite", "translate-suite"]) expect(affecting(CHECKS.find((check) => check.name === name)!, [GOLDEN]), name).toEqual([GOLDEN])
+    })
+
+    it("a changed script: the test files of a package run in its suite when that is asked for, and else beside the script; the changed paths of the command stay (T-P6-885)", () => {
+      const SCRIPT = "tests/support/run-command.mjs"
+      const SOURCE = "packages/cli/test/verify.test.ts"
+      const ofPackages = (jobs: ReturnType<typeof jobsOf>) => {
+        const command = jobs.find(({ name }) => name === "script-tests")!.commands[0]!
+        return command.slice(command.indexOf("--tests-only") + 1).filter((word) => word.startsWith("packages/"))
+      }
+      const alone = ofPackages(jobsOf([SCRIPT]))
+      expect(alone.filter((file) => file.startsWith("packages/cli/")).length).toBeGreaterThan(5)
+      const beside = jobsOf([SCRIPT, SOURCE])
+      const job = beside.find(({ name }) => name === "script-tests")!
+      expect(ofPackages(beside)).toEqual(alone.filter((file) => !file.startsWith("packages/cli/")))
+      expect(job.left).toEqual({ "cli-suite": alone.filter((file) => file.startsWith("packages/cli/")) })
+      expect(job.commands[0]).toContain(SOURCE)
+      for (const file of alone) expect(whoRuns(beside, file).filter((name) => name === "script-tests" || name === "cli-suite"), file).toHaveLength(1)
+      // The stress part runs beside the merge, which does not wait for it: its files stay.
+      const stress = STRESS_TESTS.find((file) => file.startsWith("packages/front/"))!
+      const own = { name: "script-tests", commands: [["node", "scripts/run-check.mjs", "--tests-only", stress]] }
+      expect(runOnce([own, { name: "front-suite", commands: FRONT_SUITE.first }])[0]!.commands).toEqual(own.commands)
+      expect(runOnce([own, { name: "front-suite", commands: FRONT_SUITE.whole }])[0]!.commands).toEqual([])
     })
 
     /** Each check of readers with the tracked files that ask for it, and the test files that these ask for. The support files of one package are asked together: they ask for the same tests outside it. */

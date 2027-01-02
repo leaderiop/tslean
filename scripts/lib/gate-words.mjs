@@ -6,6 +6,7 @@
  * (tests/support/gate-world.ts) and take minutes. They load this file and not the lists, so their results outlive a new name in one. Nothing here may import the lists.
  */
 import { readFileSync } from "node:fs"
+import { stripVTControlCharacters } from "node:util"
 import { FIGURE_DOCUMENTS } from "./qadi-figure.mjs"
 import { STRESS_TESTS } from "./stress-lane.mjs"
 
@@ -35,7 +36,8 @@ export const givesOneResult = ({ name, stage, leads = false }) => leads || (stag
 export const insideSlot = (run) => (run[1] === "scripts/heavy.mjs" ? run.slice(run.indexOf("--") + 1) : run)
 
 /** `--tests-only` holds the run against the whole list of known failures: without their test files it is never green. */
-export const withKnownFailures = (files) => [...new Set([...files, ...JSON.parse(readFileSync("tests/known-failures.json", "utf8")).map(({ id }) => id.split(" > ")[0])])]
+export const withKnownFailures = (files) => [...new Set([...files, ...knownFailures()])]
+const knownFailures = () => JSON.parse(readFileSync("tests/known-failures.json", "utf8")).map(({ id }) => id.split(" > ")[0])
 
 /** Each package by name: a new one has no suite in this table yet, so it asks for everything. */
 export const PACKAGES = ["cli", "drt", "front", "smt", "translate", "tsir"]
@@ -141,34 +143,74 @@ export function runsWhole(command) {
   return (file) => !(isFirst && STRESS_TESTS.includes(file)) && (names.includes(file) || folders.some((folder) => file.startsWith(folder)))
 }
 
+/** The check that runs single test files because a script changed that they load. Beside them it runs what the suites of the packages do not have. */
+const SCRIPTS = "script-tests"
+
+/** The words of `command` that it takes as test files: all of them, or, where the changed paths stand before, those behind `--tests-only`. */
+const testWords = (command) => new Set(command.flatMap((word, at) => (word.endsWith(".test.ts") && at > command.indexOf("--tests-only") ? [at] : [])))
+
+/** Without one test file it would run all, or nothing. The one that looks for the readers of changed paths itself goes on without. */
+const hasWork = (command) => testWords(command).size > 0 || command.includes("scripts/tests-of-packages.mjs")
+
 /**
- * The jobs of one gate, `{ name, commands }`, so that no two want one test file (T-P6-746): the `READERS` leave out what another check runs whole. No reader of a changed file is
+ * The jobs of one gate, `{ name, commands }`, so that no two want one test file (T-P6-746): the `READERS` leave out what another check runs whole, and `script-tests` what the suite of
+ * a package does (T-P6-885: in one gate 82 files ran in both, side by side, 12,351 s). No reader of a changed file is
  * lost by that: only a check that reads `CODE` takes one, so it is not green from before the change. `spec-readers` runs whole files too, and stays green when a fixture that they
- * read changes. `left` says of a job how many of its files it left to which check.
+ * read changes. `left` names the files that a job left, by the check that has each: a green gate holds them against its results (`withoutResult`).
  * @template {{ name: string, commands: readonly Command[] }} Job
  * @param {Job[]} jobs
- * @returns {(Job & { left?: Record<string, number> })[]}
+ * @returns {(Job & { left?: Record<string, string[]> })[]}
  */
 export function runOnce(jobs, checks) {
-  const isReader = ({ name }) => READERS.includes(name)
   const takes = new Set(checks.filter(({ reads }) => reads === CODE).map(({ name }) => name))
-  const others = jobs.filter((job) => !isReader(job) && takes.has(job.name)).flatMap(({ name, commands }) => commands.map((command) => ({ name, runs: runsWhole(command) })))
-  return jobs.map((job) => {
-    if (!isReader(job)) return job
-    /** @type {Record<string, number>} */
+  const whole = (job) => job.commands.map((command) => ({ name: job.name, runs: runsWhole(command) }))
+  /** `job` without the test files that one of `others` runs. */
+  const without = (job, others) => {
+    /** @type {Record<string, string[]>} */
     const left = {}
     const commands = job.commands.flatMap((command) => {
-      const isMine = (word) => {
-        const other = word.endsWith(".test.ts") ? others.find(({ runs }) => runs(word)) : undefined
-        if (other !== undefined) left[other.name] = (left[other.name] ?? 0) + 1
+      const tests = testWords(command)
+      const isMine = (word, at) => {
+        const other = tests.has(at) ? others.find(({ runs }) => runs(word)) : undefined
+        if (other !== undefined) (left[other.name] ??= []).push(word)
         return other === undefined
       }
       const mine = command.filter(isMine)
-      return mine.some((word) => word.endsWith(".test.ts")) ? [mine] : []
+      return mine.length === command.length || hasWork(mine) ? [mine] : []
     })
-    others.push(...commands.map((command) => ({ name: job.name, runs: runsWhole(command) })))
     return { ...job, commands, left }
+  }
+  const suites = jobs.filter(({ name }) => SUITES.some((suite) => name === `${suite}-suite`) && takes.has(name)).flatMap(whole)
+  // The files of the known failures stay: a run with `--tests-only` is held against the whole list (`withKnownFailures`).
+  const known = suites.length === 0 ? [] : knownFailures()
+  const ofSuites = suites.map(({ name, runs }) => ({ name, runs: (file) => !known.includes(file) && runs(file) }))
+  const once = jobs.map((job) => (job.name === SCRIPTS ? without(job, ofSuites) : job))
+  const others = once.filter(({ name }) => !READERS.includes(name) && takes.has(name)).flatMap(whole)
+  return once.map((job) => {
+    if (!READERS.includes(job.name)) return job
+    const mine = without(job, others)
+    others.push(...whole(mine))
+    return mine
   })
+}
+
+/** A row of a log with the result of one test file: it ran, or a run of it with the same inputs counts. */
+const RESULT = /^ *[=✓] +\|[\w-]+\| (\S+\.test\.ts) \(/gm
+/** What heavy.mjs says when a whole run with the same key counts: it names no file, and it is about each of the folder. */
+const WHOLE_RUN = /^heavy: REUSED /m
+
+/**
+ * Those of `files` that the log of a green check has no result of. It is asked for the files that another check left to this one: a file that nobody ran is never taken as green.
+ * @param {string | null} log
+ * @param {readonly string[]} files
+ * @returns {string[]}
+ */
+export function withoutResult(log, files) {
+  if (log === null) return [...files]
+  const text = stripVTControlCharacters(log)
+  if (WHOLE_RUN.test(text)) return []
+  const named = new Set([...text.matchAll(RESULT)].map(([, file]) => file))
+  return files.filter((file) => !named.has(file))
 }
 
 /**

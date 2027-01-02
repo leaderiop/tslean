@@ -46,7 +46,7 @@ const GOLDENS = "fixtures/golden/tsir/"
 const FIRST_GOLDENS = ["elir.json", "map.json", "lean"].map((kind) => `fixtures/golden/*.${kind}`)
 
 /** What needs none of the lists below. The functions that do stand at the end of this file. */
-export { ALWAYS, CODE, CONFIG_ROWS, givesOneResult, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, runsWhole, SUITES, withKnownFailures } from "./gate-words.mjs"
+export { ALWAYS, CODE, CONFIG_ROWS, givesOneResult, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, runsWhole, SUITES, withKnownFailures, withoutResult } from "./gate-words.mjs"
 export { isPlanDocument, PLAN_PATHS } from "./plan-paths.mjs"
 
 const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${folder}/${name}.test.ts`)

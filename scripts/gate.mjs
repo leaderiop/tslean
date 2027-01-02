@@ -69,7 +69,7 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
-import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, givesOneResult, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, AHEAD, ALWAYS, CHECKS, FRONT_SUITE, givesOneResult, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths, withoutResult } from "./lib/gate-rules.mjs"
 import { idleMeter, noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { judgedElsewhere, notABase, noteRound } from "./lib/gate-places.mjs"
 import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
@@ -304,7 +304,7 @@ function checksOf(base, tasks, values, to = treeNow()) {
     }
   }
   const once = runOnce(jobs)
-  return { paths, suites, jobs: once.filter(({ commands }) => commands.length > 0), left: once.flatMap(({ name, left = {} }) => Object.entries(left).map(([other, files]) => `${name} leaves ${files} test file(s) to ${other}`)) }
+  return { paths, suites, jobs: once.filter(({ commands }) => commands.length > 0), left: once.flatMap(({ name, left = {} }) => Object.entries(left).map(([other, files]) => ({ name, other, files }))) }
 }
 
 // --- running ---------------------------------------------------------------
@@ -868,12 +868,27 @@ async function prepare() {
   }
 }
 
+/**
+ * Has each test file that a check left to another one a result there (T-P6-885)? One without is red by its name, and the check that should have it has no record any more, so that the next gate
+ * runs it: a file that nobody ran is never green.
+ */
+function hasAll(left) {
+  const missing = left.flatMap(({ name, other, files }) => {
+    const none = withoutResult(existsSync(fileOf(other, "log")) ? readFileSync(fileOf(other, "log"), "utf8") : null, files)
+    if (none.length === 0) return []
+    rmSync(fileOf(other, "json"), { force: true })
+    return [`${other} has no result of ${none.join(", ")}, which ${name} left to it: it runs again with the next gate  ${fileOf(other, "log")}`]
+  })
+  for (const line of missing) say(`RED  ${line}`)
+  return missing.length === 0
+}
+
 /** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
 async function judge(values) {
   const base = git(root, "merge-base", "main", "HEAD")
   const { paths, suites, jobs, left } = checksOf(base, tasksOf(values), values)
   if (paths.length === 0) refuse("no change to main")
-  left.forEach(say)
+  for (const { name, other, files } of left) say(`${name} leaves ${files.length} test file(s) to ${other}${name === "script-tests" ? `: ${files.join(", ")}` : ""}`)
   if (suites.length > 0) say(`asked for with --suite, now or by an earlier gate of the task here: ${suites.join(", ")}`)
   const unknown = unknownPaths(paths)
   if (unknown.length > 0) say(`no rule knows ${unknown.join(", ")}: every check runs`)
@@ -900,7 +915,7 @@ async function judge(values) {
     say("the stress part of the front suite runs on its own: `node scripts/gate.mjs --wait` before the worktree is removed")
   }
   noteRound(root, tasksOf(values))
-  const ok = await runAll(open.filter(({ later }) => !later))
+  const ok = (await runAll(open.filter(({ later }) => !later))) && hasAll(left)
   noteRound(root, tasksOf(values), ok)
   if (ok && values.above !== undefined) say(`the touches were counted above ${values.above.slice(0, 9)}: once that is on main, give the gate once more without --above, and then --merge`)
   say(ok ? `GREEN: ${jobs.length} checks on tree ${treeNow().slice(0, 9)}` : "RED: a check above is red, and the later ones did not run")

@@ -203,6 +203,49 @@ describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
   })
 })
 
+describe("a test file of two checks runs in one of them (T-P6-885)", { timeout: 200_000 }, () => {
+  const KNOWN = { "twice/x": "1", "tests/known-failures.json": "[]" }
+  const row = (mark: string, file: string) => ` ${mark} |unit| packages/drt/test/${file}.test.ts (3 tests) 12ms`
+  /** A gate whose suite says `lines` of its files. */
+  const twice = (...lines: string[]) => {
+    const made = world(KNOWN)
+    const says = (...now: string[]) => writeFileSync(path.join(made.dir, "uses-drt-suite"), now.join("\n"))
+    says(...lines)
+    return { ...made, says }
+  }
+
+  it("the check of the scripts leaves the files of the suite to it and says which; what the suite ran or took over counts for both", () => {
+    const { gate, work } = twice(row("✓", "a"), `${row("=", "b")} reused`)
+    const { status, out } = gate()
+    expect(status, out).toBe(0)
+    expect(out).toContain("script-tests leaves 2 test file(s) to drt-suite: packages/drt/test/a.test.ts, packages/drt/test/b.test.ts")
+    const record = JSON.parse(readFileSync(path.join(git(work, "rev-parse", "--absolute-git-dir"), "tsl-gate/script-tests.json"), "utf8"))
+    expect(record.commands).toEqual([["node", "fake.mjs", "script-tests", "0", "twice/x", "--tests-only", "tests/c.test.ts"]])
+  })
+
+  it("a file without a result there is red by its name, also one that is red or was broken off in the log, and the suite runs again", () => {
+    const { gate, ran, says } = twice(row("✓", "a"), row("❯", "b"))
+    const first = gate()
+    expect(first.status, first.out).toBe(1)
+    expect(first.out).toContain("RED  drt-suite has no result of packages/drt/test/b.test.ts, which script-tests left to it")
+    expect(first.out).not.toContain("GREEN")
+    ran()
+    says(row("✓", "a"), row("✓", "b"))
+    const second = gate()
+    expect(second.status, second.out).toBe(0)
+    expect(started(ran())).toEqual(["drt-suite"])
+  })
+
+  it("a red suite makes the gate red, and a whole run that counts from before has a result of each file", () => {
+    const { dir, gate } = twice("heavy: REUSED npx vitest run packages/drt → exit 0. Nothing was run; --fresh runs it.")
+    writeFileSync(path.join(dir, "red-drt-suite"), "")
+    expect(gate().status).toBe(1)
+    rmSync(path.join(dir, "red-drt-suite"))
+    const { status, out } = gate()
+    expect(status, out).toBe(0)
+  })
+})
+
 describe("a round on the head of the other landing place (T-P6-841)", { timeout: 200_000 }, () => {
   const standing = () => {
     const made = world({ "a/x": "1", ...DONE })

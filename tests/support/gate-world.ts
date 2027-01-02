@@ -93,7 +93,7 @@ if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/s
 const RULES = `
 import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-words.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, givesOneResult, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, SUITES } = real
+export const { ALWAYS, CODE, CONFIG_ROWS, givesOneResult, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, SUITES, withoutResult } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
 export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)], cheap: { whole: [fake("cheap-whole")], first: [fake("cheap-first")] } }
 /** The processor has room for the second stage while \`ahead\` is there when the gate begins. */
@@ -113,6 +113,9 @@ export const CHECKS = [
   { name: "variables", seconds: 1, when: ["variables/"], run: [["node", "-e", "require('fs').writeFileSync(process.env.GATE_NOTES + '/variables', JSON.stringify(process.env))"]], why: "w" },
   { name: "partial", seconds: 1, when: ["variables/"], run: [["node", "scripts/run-check.mjs"]], why: "w" },
   { name: "judges", last: true, seconds: 0, when: ["last/"], early: (since) => [...fake(since === 0 ? "early" : "early-later"), "--since", String(since)], run: [fake("judges")], why: "w" },
+  // Two that want one test file (T-P6-885): what the fake suite says of its files stands in \`uses-drt-suite\`.
+  { name: "script-tests", seconds: 9, when: ["twice/", "tests/known-failures.json"], reads: CODE, run: [[...fake("script-tests"), "twice/x", "--tests-only", "packages/drt/test/a.test.ts", "packages/drt/test/b.test.ts", "tests/c.test.ts"]], why: "w" },
+  { name: "drt-suite", seconds: 8, when: ["twice/", "tests/known-failures.json"], reads: CODE, run: [[...fake("drt-suite"), "vitest", "run", "packages/drt"]], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
   { name: "late", stage: 1, seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
