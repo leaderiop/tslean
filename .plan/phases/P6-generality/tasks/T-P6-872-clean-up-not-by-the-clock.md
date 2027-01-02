@@ -3,7 +3,7 @@ id: T-P6-872
 title: "The clean-up after a test file is not red because the disk is busy"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-02T05:21Z
 size: S
@@ -56,10 +56,10 @@ The hooks that remove folders have the 120 s of the clock that `vitest.config.ts
 3. Say what the rows of another-program spend their time on that were red by their own 120 s. They work in the process of the test, so T-P6-869 does not help them. If they need another repair, file it.
 
 ## Acceptance criteria
-- [ ] A row: a removal that is slow but goes on does not turn a green file red
-- [ ] A row: a removal that stands still, and one that fails, are reported
-- [ ] No limit of the clock was raised
-- [ ] The rows of another-program have their answer (step 3)
+- [x] A row: a removal that is slow but goes on does not turn a green file red
+- [x] A row: a removal that stands still, and one that fails, are reported
+- [x] No limit of the clock was raised
+- [x] The rows of another-program have their answer (step 3)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -73,3 +73,21 @@ The hooks that remove folders have the 120 s of the clock that `vitest.config.ts
 ### 2027-01-02T05:21Z · obj-O6 · claim
 - By the coordinator's word. Base: 93f168498, which has T-P6-869. Reviewer: a92d7a85af4dcdf1b.
 - Order of the coordinator: first count what is removed and whether it has to be removed in a hook at all; no higher number; nothing stays behind after a run, a red or an ended one included; a real hang is found, by a row that shows it. The recorder is not touched.
+
+### 2027-01-02T07:01Z · obj-O6 · claimed → review (code head 21e81d1e8)
+- Did: no clock of vitest stands over the removal in the files that were red by it. One helper, tests/support/removed-at-end.mjs, removes, and reports an error or 100 s without one step, with the place. Where the runner gives a test file a folder of its own and removes it, the file removes nothing itself. kept-library makes its four copies (about 250 MB each) as clones.
+- Why no limit is lost: vitest looks at a limit on synchronous work only when that work has ended, so it never found a removal that hangs.
+- Step 1, the hooks: 359 in 330 files remove folders. Of 200 kept red outputs, "Hook timed out" stands in 7 files. Moved here: verify-run, written-files, another-program, unlinked-names, step-record. The about 350 others are in T-P6-875.
+- Step 3, another-program: a row uses 9 to 11 s of processor time for 1,548 programs, two thirds of it our front end in the process of the test. It took 28 to 55 s by the clock, 36 to 127 s with the recorder; the rest is waiting. 33 kept red outputs have a row over its limit and no failed expectation. That repair is T-P6-875.
+- Measured, one busy machine: 2,039 files are removed in 2 to 5 s by the clock and 0.17 s of processor time; a clone of the library took 8 s, a copy 18 s.
+- Acceptance, on 21e81d1e8: documents, plan-state, test-lists, static-steps, source-rows, guards, source-readers, package types, test types, `check-gate-readers --any` → exit 0; removed-at-end, 10 rows → green (before the move to today's main, same patch).
+- Acceptance, on a59cbc25e (without the last row, base 93f168498): all users of the two helpers, temporary-room and gate-table → exit 0, 56 files, 2,318 rows, 1 skipped. kept-library, 377 s for it and two small files → green, 37 rows, on this base. Not run again after the rebase.
+- Tree: ba5b84369ab6535f30632130db62c590a902afa8; base cfc2d2e33e56ad56599f2d06335b0157ba938ee5
+- Baseline-only: no
+- Probes: 18 hand mutants of the helper. 17 were killed at first; the last one followed a place that is itself a link, and has a row now.
+- Regenerated artifacts: none
+- Flakes: none
+- Evidence: 21e81d1e8
+- Deviations: none
+- Open: not run: `pnpm check`, whole suites, Stryker. A removal inside one call that never returns is not seen in a synchronous hook, here as before; this helper is asynchronous.
+- Next: review by a92d7a85af4dcdf1b, then a landing place. To go back: revert the 3 commits.
