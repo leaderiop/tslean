@@ -33,9 +33,12 @@ interface Options {
 /** The files that declare one module, as a text to compare. Where the file system does not tell the cases apart, a declaration has its path in lower case. */
 const asText = (paths: readonly string[]): string => [...new Set(paths)].sort().join("\n").toLowerCase()
 
-/** For each import of `file` the files that it leads to; none, where it leads nowhere. */
-const leadsOf = (adapter: CheckerAdapter, { imports }: SourceFile): readonly string[] =>
-  certain(() => adapter.symbolsAt(imports)).map((symbol) => (symbol === undefined ? "" : asText(adapter.declarationPaths(symbol))))
+/** For each import of each file the files that it leads to; none, where it leads nowhere. All are one question: packages load hundreds of files. */
+function leadsOf(adapter: CheckerAdapter, files: readonly SourceFile[]): readonly (readonly string[])[] {
+  const leads = certain(() => adapter.symbolsAt(files.flatMap(({ imports }) => [...imports]))).map((symbol) => (symbol === undefined ? "" : asText(adapter.declarationPaths(symbol))))
+  let next = 0
+  return files.map(({ imports }) => leads.slice(next, (next += imports.length)))
+}
 
 const textOf = (name: Node): string => (name as unknown as { readonly text: string }).text
 /** Neither a path nor a name from the manifest of the project: it can only be found among the packages. */
@@ -83,8 +86,9 @@ function shortForm({ files, program, adapter, isInstalled }: Compared, repoRoot:
   const options = program.getCompilerOptions() as Options
   const texts = new Map<string, string>()
   const expected: Leads[] = []
-  for (const file of files) {
-    const leads = leadsOf(adapter, file)
+  const leadsOfAll = leadsOf(adapter, files)
+  for (const [number, file] of files.entries()) {
+    const leads = leadsOfAll[number]!
     // One that leads nowhere has to lead nowhere there too: the checker says the same where it gives no answer.
     const imports = file.imports.map((name, index) => ({ text: textOf(name), leadsTo: leads[index]! })).filter(({ leadsTo }) => leadsTo === "" || leadsTo.split("\n").some(isInstalled))
     // `#name` stands in the manifest of the project, which says what types it has.
@@ -125,12 +129,15 @@ function modulesOfBoth({ program, adapter, isInstalled }: Compared, expected: re
       modules.set(leads[index]!, { path, position: positions[index]! })
       return (symbol === undefined ? "" : asText(second.adapter.declarationPaths(symbol))) === leads[index]
     }) === true
-  return expected.every(isSame) && paths.every((path) => {
-    const file = program.getSourceFile(path)
-    if (file === undefined) return false
-    const leads = leadsOf(adapter, file)
-    return leads.every((to) => to === "" || to.split("\n").every(isInstalled)) && isSame({ path, positions: file.imports.map((name) => name.getStart(file)), leads })
-  }) ? modules : undefined
+  if (!expected.every(isSame)) return undefined
+  const files = paths.map((path) => program.getSourceFile(path))
+  if (!files.every((file) => file !== undefined)) return undefined
+  const here = leadsOf(adapter, files)
+  if (!here.every((leads) => leads.every((to) => to === "" || to.split("\n").every(isInstalled)))) return undefined
+  // An installed file is the same one in both programs, so the nodes of the one tree name the places of the other.
+  const there = leadsOf(second.adapter, files)
+  files.forEach((file, number) => file.imports.forEach((name, index) => modules.set(here[number]![index]!, { path: paths[number]!, position: name.getStart(file) })))
+  return here.every((leads, number) => leads.every((to, index) => to === there[number]![index])) ? modules : undefined
 }
 
 /** What stands in the second program where `symbol` is declared: at its name or at the word `default`, or, of a whole module, at an import of it. */

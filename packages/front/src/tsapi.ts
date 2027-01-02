@@ -660,8 +660,8 @@ function decodeTypeFacts(checker: TsChecker, type: Type): TypeFacts {
     const o = v.objectFlags ?? 0
     if (has(o, ObjectFlags.Reference)) out.add("reference")
     if (has(o, ObjectFlags.Mapped)) out.add("mapped")
-    // `tuple` and `array` cost a native round trip each: decided on first ask.
-    out.defer(() => {
+    // `tuple` and `array` cost a native round trip each: decided on first ask. Both are type references: of anything else the checker says no.
+    if (has(o, ObjectFlags.Reference)) out.defer(() => {
       if (contain(() => checker.isTupleType(type), false, isNone)) out.add("tuple")
       if (contain(() => checker.isArrayType(type), false, isNone)) out.add("array")
     })
