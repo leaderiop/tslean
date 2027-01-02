@@ -71,11 +71,12 @@ let reader: (Kept & { asked: number }) | null | undefined
 /** Why a thread, and not this process as it is: Node gives `SourceTextModule`, its parser for an ES module, only with `--experimental-vm-modules`, which a thread can have
  * for itself. Why no process that stays: whoever starts ts-lean would wait for it or find it left over, and a thread ends with its process, however that ends.
  *
- * A thread shares the options of V8 with the process, and some of them change what is read (`--js-defer-import-eval`). Those that NODE_OPTIONS may hold do not. Where ts-lean
- * is a thread itself, it does not see the options of the process. Of the options of Node the reader has its own, and none that this process loads a file with. */
+ * A thread shares the options of V8 with the process, and some of them change what is read (`--js-defer-import-eval`). Those that NODE_OPTIONS may hold do not, but for the folder of
+ * the data about characters, of which nobody has shown that. Where ts-lean is a thread itself, it does not see the options of the process. Of the options of Node the reader has its own, and none that this process loads a file with. */
 function startReader(): Kept | null {
   const { execArgv, allowedNodeEnvironmentFlags } = process as unknown as { readonly execArgv: readonly string[]; readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }
-  if (!isMainThread || execArgv.some((option) => option.startsWith("-") && !allowedNodeEnvironmentFlags.has(option))) return null
+  const isOfV8 = (option: string): boolean => option.startsWith("-") && !allowedNodeEnvironmentFlags.has(option)
+  if (!isMainThread || execArgv.some(isOfV8) || /(?:^|\s)"?--icu[-_]data[-_]dir/.test([...execArgv, process.env.NODE_OPTIONS].join(" "))) return null
   const { port1: port, port2 } = new MessageChannel()
   const turn = new Int32Array(new SharedArrayBuffer(4))
   const thread = new Worker(READER, {
@@ -97,8 +98,13 @@ function startReader(): Kept | null {
 /** Whether the kept reader says that Node reads every file. False: it does not, or there is no answer. */
 function readsAll(question: Question): boolean {
   if (reader === undefined) {
-    const started = startReader()
-    reader = started === null ? null : { ...started, asked: 0 }
+    reader = null
+    try {
+      const started = startReader()
+      if (started !== null) reader = { ...started, asked: 0 }
+    } catch {
+      // This process may start programs and no threads (`--permission`).
+    }
   }
   if (reader === null) return false
   const { port, turn } = reader

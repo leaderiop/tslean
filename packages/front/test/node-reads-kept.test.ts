@@ -181,6 +181,19 @@ describe("a process that asks", () => {
     expect(run(`import { Worker } from "node:worker_threads"\nnew Worker(${JSON.stringify(join(files.root, "inner.mjs"))})`, ["--no-use-ic"]).stdout).toBe("[[0],1]\n")
   })
 
+  it("that may start no thread asks a fresh Node each time", () => {
+    const may = ["--permission", "--allow-fs-read=*", "--allow-fs-write=*", "--allow-child-process"]
+    const asked = [project("one", GOOD), project("bad", BAD)]
+    expect(run(program(asked), may).stdout).toBe("[[0,1],2]\n")
+    expect(run(program(asked), [...may, "--allow-worker"]).stdout).toBe("[[0,1],1]\n")
+  })
+
+  it("with other data about characters asks a fresh Node each time", () => {
+    const data = `--icu-data-dir=${files.root}`
+    expect(run(program([project("one", GOOD)]), [data]).stdout).toBe("[[0],1]\n")
+    expect(run(program([project("one", GOOD)]), [], { NODE_OPTIONS: data }).stdout).toBe("[[0],1]\n")
+  })
+
   it("has a reader without the files that it loads first itself", () => {
     files.write("first.cjs", `if (!require("node:worker_threads").isMainThread) process.exit(9)`)
     const first = join(files.root, "first.cjs")
