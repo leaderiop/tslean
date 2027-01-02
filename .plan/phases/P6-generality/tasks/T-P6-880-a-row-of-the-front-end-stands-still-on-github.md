@@ -3,7 +3,7 @@ id: T-P6-880
 title: "A search of the front end that takes 3 s needs up to 184 s now and then under Node 22"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T07:35Z
 size: M
@@ -48,9 +48,9 @@ The time that a user waits for the front end depends on the program, and not on 
 
 ## Acceptance criteria
 
-- [ ] The cause, shown by a measurement with and without it
-- [ ] A row that fails each time without the repair
-- [ ] Times of the row in ten runs in the box, before and after
+- [x] The cause, shown by a measurement with and without it
+- [x] A row that fails each time without the repair
+- [x] Times of the row in ten runs in the box, before and after
 
 ## Out of scope
 
@@ -58,4 +58,14 @@ The time that a user waits for the front end depends on the program, and not on 
 
 ## Handoff log
 
-(none yet)
+### 2027-01-02T08:24Z · obj-O1 · the cause, the repair and its checks
+- **Cause:** our tests together with Node 22, and not ts-lean. V8 knows for a whole thread that no prototype has elements. A program that puts one on a prototype ends that for good, in whichever realm of `node:vm` it runs. From then on each `push` takes a slow way, and in Node 22 that way gets dearer with the number of realms that are still in memory. In `shown-target` one row ran every function of the library on odd objects, and the row before the slow one made 3,914 realms, which stay until a large garbage collection.
+- **Shown:** 200,000 pushes with 2,000 realms take 6 ms, and 6,374 ms after one of them had an element on a prototype for a moment (Node 22.22.0). With Node 26.13.0 that is 5 to 6 ms, so the full checks here never showed it.
+- **Users are not concerned:** no file of `packages/*/src` makes a realm.
+- **Who did this until now:** `packages/front/test/shown-target.test.ts`, `packages/front/test/changed-built-in.test.ts` and `packages/front/test/script-files.test.ts`. A worker of vitest keeps its thread from file to file, so the files after them could be slow as well. By how much is to be read from GitHub's times before and after.
+- **Repair:** `tests/support/realms.mjs` runs such programs in one thread for each test file, begun by its first question. Their rows are what they were. If no program ends for 100 s, the error names the one that runs; a thread that has ended says so at once.
+- **Guard:** `tests/realms-apart.test.ts` reads the tests of all packages and `tests/`. It is red on each of the three files as they were. Two files are on its list with the reason: `is-date` (two realms that change nothing) and `node-reads` (a text for another Node, no realm). It sees a static import and a `require` or `import()` at the start of a line, and not one inside a function. Another row asks V8 itself: after 50 such programs the thread of the test still has its assumption and one realm.
+- **Ten runs of each in turn in the box** (Ubuntu 26.04, Node 22.22.0, as on GitHub), processor time of the search of the slow row, in s. Before: 78.2, 7.2, 5.3, 84.5, 11.3, 9.1, 2.6, 15.8, 72.5, 7.1. After: 0.75, 0.90, 0.87, 0.89, 0.78, 0.94, 0.84, 0.91, 0.97, 0.97. By the clock the row took up to 91.9 s before and up to 12.0 s after, that one while the machine was very busy.
+- **Mutants by hand, three of three killed:** no word when the thread ends, one realm for all programs, a dead thread that is kept.
+- **Checks on b807ab032:** documents, static-steps, guards, source-readers, source-rows, test-lists, plan-state and check-test-types. On the same four test files before the last rebase: 1,320 rows green with Node 22.22.0 in the box.
+- **Not run:** the other suites, `pnpm check` and Stryker. No file of the product is changed.
