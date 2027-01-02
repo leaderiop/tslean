@@ -12,6 +12,7 @@ depends_on: [T-P6-862]
 human_gate: null
 touches:
   - "packages/front/test/what-a-load-gives.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/front/src/held-early.ts"
   - "packages/front/src/lower/node-globals.ts"
