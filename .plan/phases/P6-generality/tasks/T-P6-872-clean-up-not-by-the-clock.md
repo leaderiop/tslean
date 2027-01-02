@@ -23,6 +23,7 @@ touches:
   - "vitest.config.ts"
   - "scripts/check-gate-readers.mjs"
   - "tests/gate-readers.test.ts"
+  - "scripts/lib/gate-rules.mjs"
 kpis: []
 adrs: []
 evidence: []
