@@ -213,9 +213,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2981292,
+    "bytes": 2982592,
     "format": "tsl-report/1",
-    "sha256": "bb4973dccd3835b8c5f240185610c989c1f685afc3f395f90447f8bba5b641e7"
+    "sha256": "962dc1855db45dfa741fc989e4cbc23ce535972dd4441f49be85f51c1d1da61f"
   },
   "steps": {
     "audit": "pass",

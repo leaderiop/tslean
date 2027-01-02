@@ -4820,51 +4820,51 @@
       ],
       "scope": "declaration",
       "source": null,
-      "statement": "true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). Neither this code, nor a text that it runs as a program, nor a function that it hands back and that makes code out of a text writes to a constant, a list, an object or a class of the project, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a `readonly` list, and then a claim about a declaration that reads the list is false. A method that a package declares is code of that package: under the name of such a method the package hands on no function and no object that the project gave it. This is assumed too where a declaration of the project (`declare global`) decides which type of the package stands there. The program runs such code: the package `effect` (apps/authorization-service.ts:12:1, apps/class-service-port.ts:14:1, apps/cross-module-tagged-error.ts:1:1, apps/decisions-fail-closed.ts:17:1, apps/identity-schema.ts:1:1, and 15 more)",
+      "statement": "true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). Neither this code, nor a text that it runs as a program, nor a function that it hands back and that makes code out of a text writes to a constant, a list, an object or a class of the project, or loads a file of the project, for that or for anything else. TypeScript does not prevent it: a package that runs a text can change a `readonly` list, and then a claim about a declaration that reads the list is false. Each file of the project can be the one that somebody loads first, and the files that an import is seen to lead back to are judged with it; code that loads another one lets the files run in an order that nobody judged, and then a constant is read before it has its value. A method that a package declares is code of that package: under the name of such a method the package hands on no function and no object that the project gave it. This is assumed too where a declaration of the project (`declare global`) decides which type of the package stands there. The program runs such code: the package `effect` (apps/authorization-service.ts:12:1, apps/class-service-port.ts:14:1, apps/cross-module-tagged-error.ts:1:1, apps/decisions-fail-closed.ts:17:1, apps/identity-schema.ts:1:1, and 15 more)",
       "uses": [
         {
           "decl": "v:apps/class-service-port.ts#Directory.findUser",
-          "what": "v:apps/class-service-port.ts#Directory.findUser holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/class-service-port.ts#Directory.findUser holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/class-service-port.ts#lookupName",
-          "what": "v:apps/class-service-port.ts#lookupName holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/class-service-port.ts#lookupName holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/evaluator-kernels.ts#ERROR_CODES",
-          "what": "v:apps/evaluator-kernels.ts#ERROR_CODES holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/evaluator-kernels.ts#ERROR_CODES holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/json-parse.ts#SAMPLE_TEXTS",
-          "what": "v:apps/json-parse.ts#SAMPLE_TEXTS holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/json-parse.ts#SAMPLE_TEXTS holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/payment-port.ts#checkout",
-          "what": "v:apps/payment-port.ts#checkout holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/payment-port.ts#checkout holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/payment-service.ts#initialPaymentState",
-          "what": "v:apps/payment-service.ts#initialPaymentState holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/payment-service.ts#initialPaymentState holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/service-port.ts#activate",
-          "what": "v:apps/service-port.ts#activate holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/service-port.ts#activate holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
-          "what": "v:apps/signature-history.ts#SignatureHistory.signaturesFor holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/signature-history.ts#SignatureHistory.signaturesFor holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/signature-history.ts#signatureCount",
-          "what": "v:apps/signature-history.ts#signatureCount holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/signature-history.ts#signatureCount holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/unknown-questions.ts#NAMES",
-          "what": "v:apps/unknown-questions.ts#NAMES holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/unknown-questions.ts#NAMES holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         },
         {
           "decl": "v:apps/unknown-questions.ts#standardNames",
-          "what": "v:apps/unknown-questions.ts#standardNames holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)"
+          "what": "v:apps/unknown-questions.ts#standardNames holds or reads module state, which the code named in a:unread-code could change, or a value that could be read before it is there if that code loaded a file of the project (EL-COMP-005 §2.1)"
         }
       ]
     },
@@ -42232,7 +42232,7 @@
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "738ad28d48834558e9beef73a9ca499b8441ab4ad73583a325ccfbd44fef3a58"
+        "tsirHash": "d9ad994e3ab9438ad2f5759070183283e3356353825ebc90a276277bc8022789"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -42252,7 +42252,7 @@
       },
       {
         "path": "apps/evaluator-kernels.ts",
-        "tsirHash": "c4e2d4476bf790b1a257049a480893eea7eebd1e014442ce8310cb3922fa6490"
+        "tsirHash": "ea6491aa74390a16df73cd91cb4cb8b709dc4b8f43ffb3f1ff9b91c1a6d24e11"
       },
       {
         "path": "apps/field-path-project.ts",
@@ -42296,7 +42296,7 @@
       },
       {
         "path": "apps/json-parse.ts",
-        "tsirHash": "40be7da413cbdb3f74a35372c2f214691633a6f92e9abc306fee2eba9fb2f665"
+        "tsirHash": "94d34418db654665b189ab85582573846da614335c36e59faf7942eb7f14cc77"
       },
       {
         "path": "apps/json-predicates.ts",
@@ -42328,11 +42328,11 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "5fe1c9e412bd6ea23d79ff4cf3882af518079b6a025ab5b3eb8b61cc1d4fe0e2"
+        "tsirHash": "e2a6d18ba709e1239c44133e92559840ace1e98f5c6946d6d99265cbb054af04"
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "eee260701a209959fdd3427f3e78507e2f5582b2b5d4b8e25c68e82b24bdf4ab"
+        "tsirHash": "6f0ed0986690f51867309b94aa7d59945734753fe0c48936f8238d1afd078680"
       },
       {
         "path": "apps/permission-key.ts",
@@ -42400,11 +42400,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "64dbfdfe47159236ced9da4487ea8c304c1a6a1a6384fe8b8aa0d4c96ca52adf"
+        "tsirHash": "0546401d48f3fd06687b74d8e19d1333fe04815ccbd8ce005c2f9e14e092f072"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "fe0e0660587e6d1b09085fa7c6f0e950cb8e26d56545cb78aa89ebf0f8f4293a"
+        "tsirHash": "cb9024b3c80c2bcf517a8f19fdeb6a25476bc34f831875824e98885fe260817c"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -42420,7 +42420,7 @@
       },
       {
         "path": "apps/unknown-questions.ts",
-        "tsirHash": "416c4957c5d829ba19d0bd2c10428998acfd9ee601fd05f2003dc17dfb48ebfc"
+        "tsirHash": "397eb3569cd7afb2f8edd3212ab79aec5b3c7307d65544162bf99d7484d5eb6c"
       },
       {
         "path": "apps/visible-fields.ts",
