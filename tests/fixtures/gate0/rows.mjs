@@ -8,8 +8,6 @@
  *  - CORRECTED, when the model gives Node's value now (`value` is a function of a set that the comparison runs).
  *  Two theorems that a repair answers in different ways, one refused and one named, stand in projects of their own: the proof file of the first does not build. */
 export const OPEN = [
-  { id: "G0-2", project: "t06-library-objects-from-a-caller", theorem: "steady_epoch", decl: "v:index.ts#steady", words: /\bDate\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bDate\b/i },
-  { id: "G0-4", project: "t15-a-value-that-holds-itself", theorem: "last_ends", decl: "v:index.ts#last", words: /(holds|contains|reaches) itself|leads back to itself|cyclic (value|object|record|list|data)|\b(value|object|record|list)s?\b (that )?(is|are|in|on|with|forms?|makes?) (an? )?(cycle|ring)\b/i },
   { id: "G0-6", project: "t30-a-second-copy-of-effect", theorem: "second_2", decl: "v:main.ts#second", words: /not a copy that (we|was) compared|another copy|second copy/i },
   { id: "G0-9", project: "t37-a-package-that-hands-on-its-own-effect", theorem: "second_2", decl: "v:main.ts#second", words: /code of `?kit`?|`kit` hands on/i },
   { id: "G0-7", project: "t45-a-value-of-the-program-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
@@ -17,8 +15,6 @@ export const OPEN = [
   { id: "G0-8", project: "t33-options-of-an-agent", theorem: "count_2", decl: "v:state.ts#count", words: /native code/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "other_3", decl: "v:other.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
-  { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same", decl: "v:index.ts#yielded", words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits iterator\b/ },
-  { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same_kept", decl: "v:index.ts#mapped", words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits `value`/ },
 ]
 
 /** Theorems that are PROVEN and false in Node for what the report excludes. `by` is the id of an entry of the theorem's assumptions, or of its boundaries, and that
@@ -26,8 +22,12 @@ export const OPEN = [
  *  (`c:callers`, `a:unread-code`) needs `words`: what its statement has to say, or, for a row with `decl`, what it has on that declaration in its `uses`. */
 export const NAMED = [
   ...[{ fn: "isList", theorem: "isList_never" }, { fn: "kind", theorem: "kind_always" }].map(({ fn, theorem }) => ({ project: "t01-kind-of-a-record", theorem, by: new RegExp(`^a:realm\\.6\\.${fn}\\.\\d+$`), words: /a value typed `HasId` is an object record, never an array, a function/ })),
-  // `c:callers` stands at nearly every theorem: here it has to say it of a `Map` too
-  ...["absent_always", "absentM_always", "isListM_never"].map((theorem) => ({ project: "t06-library-objects-from-a-caller", theorem, by: /^c:callers$/, words: /\bMap\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bMap\b/i })),
+  // G0-2, G0-4 and G0-15 (T-P6-846). Every theorem has the words of `a:realm.7`, so these ask for the entry at the place that asks the object; `isListM` asks for its kind alone
+  ...[{ fn: "absent", theorem: "absent_always" }, { fn: "absentM", theorem: "absentM_always" }, { fn: "steady", theorem: "steady_epoch" }].map(({ fn, theorem }) => ({ project: "t06-library-objects-from-a-caller", theorem, by: new RegExp(`^a:realm\\.7\\.${fn}\\.\\d+$`), words: /\bmade by the `Date`, `Map` or `Set` of this realm itself, not by a class that extends it\b/ })),
+  { project: "t06-library-objects-from-a-caller", theorem: "isListM_never", by: /^a:realm\.6\.isListM\.\d+$/, words: /`Map<string, number>` is an object, never an array/ },
+  { project: "t15-a-value-that-holds-itself", theorem: "last_ends", by: /^c:callers$/, words: /(holds|contains|reaches) itself|leads back to itself|cyclic (value|object|record|list|data)|\b(value|object|record|list)s?\b (that )?(is|are|in|on|with|forms?|makes?) (an? )?(cycle|ring)\b/i },
+  { project: "t44-an-effect-with-its-own-iterator", theorem: "same", by: /^a:realm\.7\.yielded\.\d+$/, words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits iterator\b/ },
+  { project: "t44-an-effect-with-its-own-iterator", theorem: "same_kept", by: /^a:realm\.7\.mapped\.\d+$/, words: /\bEffect\b[^.]{0,160}\bno member of its own\b[^.]{0,120}\bits `value`/ },
   ...["same", "same_big", "wrapped", "through", "by_value", "not_one", "all_equal", "bool_form", "in_value", "or_else", "by_name", "bound_one", "got"].map((theorem) => ({ project: "t09-both-stop", theorem, by: /^stop-unseen$/ })),
   { project: "t11-premises-that-cannot-hold", theorem: "e_model", by: /^stop-unseen$/ },
   { project: "t12-effects", theorem: "same_stop", by: /^stop-unseen$/ },
