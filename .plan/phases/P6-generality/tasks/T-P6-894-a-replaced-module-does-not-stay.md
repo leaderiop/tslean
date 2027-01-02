@@ -51,3 +51,11 @@ What a test file puts in place of a module is gone when the next file of its wor
 - **Limits:** the guard reads the text. It does not see a `vi.doMock` after the last `vi.doUnmock`, since an `afterAll` can stand above, nor a replacement by `vi.spyOn`, which changes an object and no module.
 - **Not run:** the gate, `pnpm check`, a whole suite. **Flakes, recordings, regenerated artifacts:** none.
 - **Baseline-only:** no.
+
+### 2027-01-02T15:02Z · obj-O1 · review → review at 5176b9cb0, after the finding of a91488634540f9860
+- **Did:** rule (i) read the text and missed a call with type arguments, a chained one, and one behind the signs of a remark or a quote in a template text. It now asks the parser (`parseAst` of vitest, as other guards do), and takes the call whatever it stands on, so also `vitest.doMock` and `vi["doMock"]`. Only `tests/vitest-projects.test.ts` changed since d4c6fbb07.
+- **Rows:** each of the four forms of the review, and five more.
+- **Commands:** the file, 17 of 17 under Node 26.13.0 and 22.22.0; `check-test-types` ok; red with main's version of either test file, and it names the file.
+- **Mutants by hand:** 9 of the new rule, all killed. They replace the 6 above.
+- **Limits:** as above, and a method taken off `vi` first (`const { doMock } = vi`) is not seen.
+- **Not run:** the gate, `pnpm check`, a whole suite; the three files in one worker were not run again, for the two repaired ones are unchanged.
