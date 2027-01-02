@@ -17,6 +17,7 @@ export const OPEN = [
   { id: "G0-5", project: "t25-a-cycle-through-a-package-esm", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s_is_5", decl: "v:b.ts#s", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
   { id: "G0-5", project: "t28-a-cycle-through-own-javascript", theorem: "s2_is_5", decl: "v:b.ts#s2", words: /loads? a file of the project (back|before|while|too early|first)|\b(import|load|file|module)\w*\b[^.]{0,60}\bcycle|\bcycle[^.]{0,60}\b(import|load|file|module)|before (it|the file|the constant) has (run|a value)/i },
+  { id: "G0-6", project: "t30-a-second-copy-of-effect", theorem: "second_2", decl: "v:main.ts#second", words: /not a copy that (we|was) compared|another copy|second copy/i },
   { id: "G0-9", project: "t37-a-package-that-hands-on-its-own-effect", theorem: "second_2", decl: "v:main.ts#second", words: /code of `?kit`?|`kit` hands on/i },
   { id: "G0-7", project: "t45-a-value-of-the-program-with-a-member-then", theorem: "inside_1", decl: "v:main.ts#inside", words: /`then`/, value: { set: "programsT", decl: "v:t01-then.ts#inside" } },
   { id: "G0-7", project: "t32-a-value-with-a-member-then", theorem: "from_caller", decl: "v:main.ts#fromCaller", words: /`then`/ },
@@ -49,7 +50,6 @@ export const NAMED = [
   { project: "t26-code-that-nobody-read", theorem: "count_2", by: /^a:unread-code$/, decl: "v:state.ts#count", words: /holds or reads module state, which the code named in a:unread-code could change/ },
   { project: "t26-code-that-nobody-read", theorem: "field_1", by: /^a:unread-code$/, decl: "v:state.ts#field", words: /holds or reads module state, which the code named in a:unread-code could change/ },
   { project: "t29-members-the-source-does-not-write-out", theorem: "count_2", by: /^a:unread-code$/, decl: "v:state.ts#count", words: /holds or reads module state, which the code named in a:unread-code could change/ },
-  { project: "t30-a-second-copy-of-effect", theorem: "second_2", by: /^a:installed-effect\.1$/, words: /not a copy that we compared/ },
 ]
 
 /** The same for what the model leaves out of every program alike: the depth of the stack, the greatest size of a text, a Proxy, a changed built-in. The report says
