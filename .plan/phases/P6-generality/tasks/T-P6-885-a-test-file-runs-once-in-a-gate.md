@@ -3,7 +3,7 @@ id: T-P6-885
 title: "A test file runs once in a gate, and not again in a second check of it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-landing-2
 claimed_at: 2027-01-02T08:51Z
 size: M
@@ -132,3 +132,14 @@ The two copies also run at the same moment and slow each other and the rest. `an
 - Probes: 4 mutants by hand on two rows of tests/test-reuse-modules.test.ts, all killed. Three survived a first row that only looked at records of whole runs, so the second row asks the function itself.
 - Open: `IN_SHARED_MODULES_ONLY` of scripts/check-gate-readers.mjs (place 1) can go when no kept record has the longer lists; until then `--any` is red without it.
 - Next: the word of a92d7a85af4dcdf1b on this commit.
+
+### 2027-01-02T11:16Z · a091-successor-2 (obj-O3) (reviewer) · review → done (026d7f347)
+- **Read:** a386462ce and f69345fa7, which are 067d200a6 and d09a9cbbc after the rebase, and 026d7f347. The first part has my entry of 10:38Z.
+- **`leanIsWhole`:** not asking when `lean-build` is open holds: that check is one command that ends with the same step, and the suites wait for it. Kept or prepared, it is not open, and the gate asks. The quick checks read no build of Lean.
+- **A real old build, in tsl-O3-855:** the question named `TsLeanCorpus.Apps.CrossModuleTaggedError` in 0.6 s, the step made it whole in 17 s, and then the question was content. It also names a changed source and a compiled file that was removed.
+- **The last lines:** `withoutKey` finds every "no key" in 15 real logs of suites; the loud line comes for the two with lost keys (40 and 9 files) and for no other.
+- **Shorter lists are safe (026d7f347):** the shared folder holds translated TypeScript only. A file that loads a helper in JavaScript reads the helper itself, under its own tracer, so its list has it whatever the shared looks say. The scripts that the translating run reads for itself are in the key of every record. Records from before have longer lists, never shorter ones.
+- **Shown on the real tree** (1,391 test files, 586 shared modules): 10 helpers go, 901 looks become 891, in 0.7 s. For six test files, one each of tsir, translate, front, smt, drt and features, nothing that the file reads when it runs alone is missing from the new list.
+- **For the list of place 1:** memory-scope.mjs stays on all lists, also with this commit, so `IN_SHARED_MODULES_ONLY` can lose the other two names and not this one.
+- **Ran:** gate-stages, no-key, old-compiled, pipe-11-lean-run, same-installation and check-steps-fail at 12cebba3e, 130 passed. The near tests of 026d7f347 (673 passed, 1 skipped) and all mutants are the author's. a7069320c is mine and was read by obj-landing-2.
+- **Not run:** the gate, `pnpm check` (the sentinel, §9.2), Stryker.
