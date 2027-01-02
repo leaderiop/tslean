@@ -36,6 +36,7 @@ touches:
   - "tests/pipe-11-lean-run.test.ts"
   - "tests/same-installation.test.ts"
   - "tests/test-record.test.ts"
+  - "tests/test-reuse-modules.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -71,6 +72,8 @@ The two copies also run at the same moment and slow each other and the rest. `an
 6. (2 January, decided by the coordinator after the measurement of three days.) A test file that was red for a real cause in a long check of a gate within the last 14 days joins the first stage of its suite. Nobody keeps the list: the gates write it, and a file leaves by itself when its days are over. Only a file with a changed input runs. The first stage gets at most 3 minutes longer; who does not fit runs first in the second stage, the likeliest red first. The log of a round names them. A history that is missing or cannot be read leaves the stages as they are, and the log says so.
 
 7. (2 January, ordered by the coordinator.) Before its first stage the gate asks whether the build of Lean in its worktree is whole and made from its sources, by the rule of the recorder: one function for the gate, the full check and a new worktree. If not, it is made so once, in the queue, and the log says so; if that fails, the gate is red with the name of the module. The last lines of a gate name how many test files ran without a key, their seconds and the most frequent reason, and more than five lost keys make a loud line.
+
+8. (2 January, ordered by the coordinator after the red gate-readers on 5bc098a4b.) The looks of the run that translates the shared modules go on the list of a test file without the helpers in JavaScript that another file gives by its imports. A look goes only when each file that can reach the helper has it by its own imports.
 
 ## Acceptance criteria
 - [ ] The settings of the checks that share files are compared, and the answer stands here
