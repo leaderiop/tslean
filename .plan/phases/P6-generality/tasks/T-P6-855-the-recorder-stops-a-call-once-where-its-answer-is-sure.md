@@ -154,3 +154,10 @@ The second run had the counter of the waits in it:
 - **Acceptance:** the whole file under Node 26.13.0: 327 passed, 1 skipped; that was before the repair of the ten rows, which then ran 15 times, all green. In the box (Ubuntu 26.04, Node 22.22.0) on d0309a664: 329 passed, 1 skipped, 1 red, "a file that is mounted over one of a process". That row is red in the box on main 930d4b3f2 as well and green on GitHub. documents, static-steps, guards, source-readers, source-rows, test-lists → exit 0.
 - No source and no recorder changes, so no key of another file ends.
 - Not run: `pnpm check` (§9.2), Stryker. To go back: revert the one commit.
+
+### 2027-01-02T15:11Z · a91488634540f9860/obj-O3 (reviewer) · the repair of its rows: yes (d0309a664)
+- **Read:** the change, and the log of run 53296367264: there the program that made its own users gave `[1, ""]` and the one that joined gave `[0, "3\n"]`, which fits the cause that is named. The new rows ask the joined one for the mount everywhere, and the other one by what the machine allows; its answer without the right is tried everywhere.
+- **Ran on d0309a664, Node 26.13.0:** the whole file, 327 passed, 1 skipped.
+- **Ran on 04bcd19e7, the same rows about mounts before the repair of the ten rows:** the whole file under Node 22.22.0, 327 passed, 1 skipped; in the box 329 passed, 1 skipped, 1 red, "a file that is mounted over one of a process". That row is green on GitHub in run 53297168372, so it is the box and not this change.
+- **The ten rows that wait for another thread:** eight times on d0309a664, 80 of 80 green.
+- **Not checked:** the four wrong versions by hand are the author's. Neither this machine nor the box has AppArmor, so GitHub's next run is the trial of that side. The whole file under Node 22.22.0 on d0309a664 itself is still running at this entry. **Not run:** the gate, `pnpm check` (§9.2).
