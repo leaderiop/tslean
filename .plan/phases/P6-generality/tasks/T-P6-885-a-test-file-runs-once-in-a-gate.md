@@ -26,6 +26,16 @@ touches:
   - "scripts/test-record.mjs"
   - "tests/red-before.test.ts"
   - "vitest.config.ts"
+  - "scripts/lib/old-compiled.mjs"
+  - "scripts/lib/no-key.mjs"
+  - "scripts/new-worktree.mjs"
+  - "scripts/check-steps/80-old-compiled-files.mjs"
+  - "tests/no-key.test.ts"
+  - "tests/old-compiled.test.ts"
+  - "tests/check-steps-fail.test.ts"
+  - "tests/pipe-11-lean-run.test.ts"
+  - "tests/same-installation.test.ts"
+  - "tests/test-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -60,10 +70,13 @@ The two copies also run at the same moment and slow each other and the rest. `an
 
 6. (2 January, decided by the coordinator after the measurement of three days.) A test file that was red for a real cause in a long check of a gate within the last 14 days joins the first stage of its suite. Nobody keeps the list: the gates write it, and a file leaves by itself when its days are over. Only a file with a changed input runs. The first stage gets at most 3 minutes longer; who does not fit runs first in the second stage, the likeliest red first. The log of a round names them. A history that is missing or cannot be read leaves the stages as they are, and the log says so.
 
+7. (2 January, ordered by the coordinator.) Before its first stage the gate asks whether the build of Lean in its worktree is whole and made from its sources, by the rule of the recorder: one function for the gate, the full check and a new worktree. If not, it is made so once, in the queue, and the log says so; if that fails, the gate is red with the name of the module. The last lines of a gate name how many test files ran without a key, their seconds and the most frequent reason, and more than five lost keys make a loud line.
+
 ## Acceptance criteria
 - [ ] The settings of the checks that share files are compared, and the answer stands here
 - [ ] Rows: a file of two checks runs once; its red makes the gate red; an interrupted one runs; a missing one is red by name
 - [ ] Rows for the red files of the last days: one that comes in, one that leaves, one that does not fit, and a history that is missing or cannot be read
+- [ ] Rows for the build of Lean: a module that a broken build left out, one that is older than its source, a library that is missing, one that does not build; and for the last lines
 - [ ] Each rule has a mutant by hand that is killed
 - [ ] The repeated seconds of three days, before and after
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
