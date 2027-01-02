@@ -12,6 +12,7 @@ useCompileCache()
 
 /** T-P6-670: the real command, queue and table in a repository of its own, whose generators are stand-ins that write down that they ran, and in which place. */
 
+const LOADS = "gen-effect-loads"
 const GOLDENS = "gen-tsir-goldens"
 const CORPUS = "gen-corpus-lean"
 const LOOPS = "gen-loop-examples"
@@ -90,7 +91,7 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
     const { code, out } = start()
     expect(out).toContain("run-generators: green: ")
     expect(code).toBe(0)
-    expect(names()).toEqual([GOLDENS, LOOPS, TSIR, PAGE])
+    expect(names()).toEqual([LOADS, GOLDENS, LOOPS, TSIR, PAGE])
     expect(new Set(ran().map(([, token]) => token)).size).toBe(1)
     expect(ran()[0]![1]).toMatch(/./)
     expect(ran()[0]![2]).toBe("[true]")
