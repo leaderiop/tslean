@@ -104,3 +104,9 @@ An assumption that reads as checked must be checked for the code that runs.
 - Probes, 8 by hand on the new lines: 7 were noticed at once, the last one after the seventh placement was added.
 - The cost: in five packages of qadi (core, audit, http, react, predicate-sql) no such name is declared, so nothing more is read; the walk takes 0.15 to 0.43 processor seconds there, before and after.
 - Next: the review reads the last three commits.
+
+### 2027-01-02T00:59Z · obj-O9 · the checks of §9.2, before the landing
+- The review said yes to the code at 23c4c399d (a92d7a85af4dcdf1b); `done` is his after the gate.
+- Not run by the author, for the gate of landing place 1 runs them for T-P6-859 and T-P6-860 together: `outcomes`, the two rows of the panic sweep, the whole suites of `front` and `cli`. A run of `outcomes` and one of 14 files of `cli` were begun here and stopped without a result.
+- A limit: nobody has measured a project that declares a name of Effect for all files. There the code of every import is read, and what that costs is not known.
+- Take back: a revert of the commits of this branch; no form of a file changes.
