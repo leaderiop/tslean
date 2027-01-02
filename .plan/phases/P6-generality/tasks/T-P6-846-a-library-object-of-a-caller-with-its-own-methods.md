@@ -39,6 +39,7 @@ touches:
   - "packages/cli/src/theorem-words.ts"
   - "features/step-definitions/ExtractSteps.ts"
   - "tests/fixtures/gate0/**"
+  - "tests/gate0-rows.test.ts"
   - "spec/behaviors/004-tier1-ownership.md"
   - "spec/components/005-tsir-v0.md"
   - ".reports/tsl/**"
@@ -78,6 +79,8 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 - The sentence on lists in `c:callers` is exact: the prototype is the `Array.prototype` of this program, and the list has no own member with the name of a built-in one, symbols included (`constructor`, which `map` and `slice` ask for the kind of the new list, and `Symbol.isConcatSpreadable`). It holds for lists inside records, lists, unions and dictionaries, and for what a handed-in function gives back. It no longer speaks of `Map` and `Set`. One test row for each line of the table holds the words against the value.
 - The lines of the report and of the screen for a theorem on `xs.map(f).length === xs.length` are shown to the coordinator.
 - drt never draws such values, and says so by the same entry.
+
+**An `Effect` of a caller (coordinator's question of 2027-01-02).** The entry stood at a `yield*` only, for an own iterator. `Effect.succeed(1)` with an own `value` of 7 gives 7 by `yield*` and `Effect.catch`, and 1 by `Effect.map`, so `Effect.map(e, (n) => n)` equal to `e` was PROVEN and false in Node. The sentence says now that the library made the `Effect` and that it has no member of its own in place of one of the library, and the entry stands at each function of `Effect` that runs one from outside. Of `Option` and `Result` only fields are read; `Exit`, `Cause` and `Chunk` are refused.
 - The types of Effect (Option, Either, Chunk, HashMap and so on) are looked at: a value from outside can be an object made by hand that type checks. So is a factory from a package.
 - Nothing falls between this task and T-P6-843: dictionaries and records with a function field are named there or here.
 
