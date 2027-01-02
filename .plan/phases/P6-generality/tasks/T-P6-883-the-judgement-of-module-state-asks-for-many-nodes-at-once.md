@@ -95,3 +95,14 @@ In a profile of qadi core 57 % of the time of the judgement in Node goes through
 - Deviations: depends_on no longer names T-P6-882: the two change different lines of tsapi.ts, and nothing here needs it.
 - Open: the whole front suite, the panic files among it, waits in the queue and has NOT run on this head. Not run: `pnpm check`, Stryker.
 - Next: review by aa005cd24177a883f, then a landing place. To go back: revert the 2 commits.
+
+### 2027-01-02T11:30Z · obj-O6 · the front suite, and a third commit (code head c5708c15b)
+- The whole front suite ran on e540afc45: 420 of 425 files green, 14 of 24,641 rows red in 5 files.
+  - 8 rows were ours, 6 in tsapi.test.ts and 2 in call-flows.test.ts: they plant a panic on the class `Checker` after the adapter exists, and the memory had bound the methods when the adapter was made. A method is looked up at each question now. One of these rows asked the same walk twice on one checker and expected the second to ask again; the panic gets a fresh program.
+  - 6 rows were not ours (long-programs, names-in-paths, thrown-type-long-chain): the suite was started without the `TMPDIR` inside the repository that the gate sets.
+- The hand mutants again, on the final rule, 15: 14 killed. The one that lived kept the type at the end of a chain of more than 50 links; it has a row now, and that row kills it.
+- Acceptance on c5708c15b: all nine quick checks → exit 0. The five files that were red, sibling-declarators and kept-answers, whole, with the gate's `TMPDIR` → exit 0. The whole suite was not run again after the third commit.
+- The goldens, recordings and outcomes of the entry before were made on e540afc45. The third commit changes only how a method is found, not what is kept.
+- Review: yes of aa005cd24177a883f, on e540afc45 and gone over to c5708c15b.
+- Tree: 61434733b84934ee4aa5d7b4de65e11c476e1d3f
+- Next: `done` by the reviewer, then landing place 2. To go back: revert the 3 commits.
