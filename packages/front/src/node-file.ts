@@ -82,15 +82,50 @@ const isRecord = (value: unknown): value is Manifest => typeof value === "object
 /** `exports` of another type than these is as if it were not there. */
 const hasExports = ({ exports }: Manifest): boolean => typeof exports === "string" || (typeof exports === "object" && exports !== null)
 
+/** How often the disk was asked about a path, and how many texts of packages were read as words: a test holds the numbers, for a clock shows repeated work only by chance. */
+export const WORK = { paths: 0, texts: 0 }
+
+/** What the disk says of a path. Each is asked once, so one of these is for as long as the files do not change: the time of one extraction. */
+export class Disk {
+  readonly #kinds = new Map<string, "file" | "folder" | undefined>()
+  readonly #real = new Map<string, string>()
+
+  #kindOf(path: string): "file" | "folder" | undefined {
+    if (!this.#kinds.has(path)) {
+      WORK.paths++
+      const found = statSync(path, { throwIfNoEntry: false })
+      this.#kinds.set(path, found?.isFile() === true ? "file" : found?.isDirectory() === true ? "folder" : undefined)
+    }
+    return this.#kinds.get(path)
+  }
+  isFile(path: string): boolean {
+    return this.#kindOf(path) === "file"
+  }
+  isFolder(path: string): boolean {
+    return this.#kindOf(path) === "folder"
+  }
+  /** The path behind every link. It throws where there is nothing. */
+  real(path: string): string {
+    const known = this.#real.get(path)
+    if (known !== undefined) return known
+    WORK.paths++
+    const found = realpathSync(path)
+    this.#real.set(path, found)
+    return found
+  }
+}
+
 /** With one memory for the files that were read, for as long as they do not change. */
-export function filesOfNode(): FileOfNode {
+export function filesOfNode(disk: Disk = new Disk()): FileOfNode {
+  const isFile = (path: string): boolean => disk.isFile(path)
+  const isFolder = (path: string): boolean => disk.isFolder(path)
   const manifests = new Map<string, Manifest | "unreadable" | undefined>()
   /** The package.json in `folder`. */
   const manifestIn = (folder: string): Manifest | "unreadable" | undefined => {
     if (!manifests.has(folder)) {
       const path = join(folder, "package.json")
       let value: Manifest | "unreadable" | undefined
-      if (statSync(path, { throwIfNoEntry: false })?.isFile() === true) {
+      if (isFile(path)) {
         try {
           const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown
           value = isRecord(parsed) ? parsed : "unreadable"
@@ -102,9 +137,7 @@ export function filesOfNode(): FileOfNode {
     }
     return manifests.get(folder)
   }
-  const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
-  const isFolder = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
-  const fileAt = (path: string, query = ""): NodeFile => (isFile(path) ? { is: "file", path: realpathSync(path), query } : { is: "none", wanted: path })
+  const fileAt = (path: string, query = ""): NodeFile => (isFile(path) ? { is: "file", path: disk.real(path), query } : { is: "none", wanted: path })
 
   const atUrl = (url: URL, how: ImportKind): NodeFile => {
     if (url.protocol === "node:") return { is: "builtin" }
@@ -128,16 +161,10 @@ export function filesOfNode(): FileOfNode {
     return undefined
   }
 
-  const answerOf = (importer: string, text: string, how: ImportKind): NodeAnswer => {
+  /** `from`: the real path of a file that imports. Only its folder matters. */
+  const answerOf = (from: string, text: string, how: ImportKind): NodeAnswer => {
     const otherwise: Array<{ conditions: ReadonlyArray<string>; answer: NodeFile }> = []
     const held = new Set([...DEFAULT_CONDITIONS, how])
-    let from: string
-    try {
-      from = realpathSync(importer)
-    } catch {
-      return { answer: { is: "unknown", why: "the file that imports is not on the disk" }, otherwise }
-    }
-
     const unreadable = (folder: string): NodeFile => ({ is: "unknown", why: `${join(folder, "package.json")} cannot be read` })
 
     /** One text of `exports` or `imports`. `star` is what the pattern stands for, `undefined` without a pattern. */
@@ -282,8 +309,14 @@ export function filesOfNode(): FileOfNode {
 
   const answers = new Map<string, NodeAnswer>()
   return (importer, text, how) => {
-    const key = `${how} ${dirname(importer)}\0${basename(importer)}\0${text}`
-    const known = answers.get(key) ?? answerOf(importer, text, how)
+    let from: string
+    try {
+      from = disk.real(importer)
+    } catch {
+      return { answer: { is: "unknown", why: "the file that imports is not on the disk" }, otherwise: [] }
+    }
+    const key = `${how} ${dirname(from)}\0${text}`
+    const known = answers.get(key) ?? answerOf(from, text, how)
     answers.set(key, known)
     return known
   }

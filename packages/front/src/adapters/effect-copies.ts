@@ -1,11 +1,11 @@
-import { readFileSync, realpathSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { pushAll } from "@ts-lean/tsir"
-import { filesFor, isNoCode, loadsOf } from "../lower/loads-the-project.ts"
+import { filesFor, isNoCode, saidIn } from "../lower/loads-the-project.ts"
 import { children, isModule, textOf } from "../lower/syntax-shape.ts"
 import { sourcesOf } from "../imported-files.ts"
-import { filesOfNode } from "../node-file.ts"
+import { Disk, filesOfNode } from "../node-file.ts"
 import { isEsLibraryPath } from "../origin.ts"
 import { SyntaxKind, type CheckerAdapter, type Node, type SourceFile } from "../tsapi.ts"
 
@@ -34,14 +34,6 @@ interface Package {
   readonly root: string
   readonly name: string | undefined
   readonly version: string
-}
-
-const realOf = (path: string): string => {
-  try {
-    return realpathSync(path)
-  } catch {
-    return path
-  }
 }
 
 /** The packages that files lie in, each package.json read once. */
@@ -90,7 +82,16 @@ const declaresForAll = (file: SourceFile): boolean =>
 /** By folder, the version of each copy of `effect` that a loaded file imports, in one of the `versions`, and of each that code loads whose declarations lead to
  * `effect`, in any. */
 export function copiesThatRun({ adapter, program }: ProgramFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
-  const ask = filesOfNode()
+  const disk = new Disk()
+  const ask = filesOfNode(disk)
+  const realOf = (path: string): string => {
+    try {
+      return disk.real(path)
+    } catch {
+      return path
+    }
+  }
+  const filesBehind = (importer: string, name: string): readonly string[] => filesFor(ask, importer, name, (path) => disk.isFile(path)).files.map(realOf)
   const packages = new Packages()
   const copies = new Map<string, string>()
   /** By the folder of the package that declares it, the code that Node loads for an import; and the packages that import what a package declares. */
@@ -106,7 +107,7 @@ export function copiesThatRun({ adapter, program }: ProgramFiles, versions: Read
   })
   adapter.symbolsAt(imports.map(({ node }) => node)).forEach((module, index) => {
     const { file, own, node } = imports[index]!
-    const files = filesFor(ask, file, (node as unknown as { readonly text: string }).text).files.map(realOf)
+    const files = filesBehind(file, (node as unknown as { readonly text: string }).text)
     const others: string[] = []
     for (const each of files) {
       const { root, name, version } = packages.of(dirname(each))
@@ -140,7 +141,7 @@ export function copiesThatRun({ adapter, program }: ProgramFiles, versions: Read
     seen.add(file)
     const { root, name, version } = packages.of(dirname(file))
     if (name === "effect") copies.set(root, version)
-    else if (!isNoCode(file)) for (const load of loadsOf(readFileSync(file, "utf8"))) if (load.name !== undefined) pushAll(open, filesFor(ask, file, load.name).files.map(realOf))
+    else if (!isNoCode(file)) for (const load of saidIn(file, readFileSync(file, "utf8")).loads) if (load.name !== undefined) pushAll(open, filesBehind(file, load.name))
   }
   return copies
 }

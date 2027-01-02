@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -6,7 +6,8 @@ import { afterAll, describe, expect, it } from "vitest"
 
 import { outputOf, runCommand } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
-import { loadsOf } from "../src/lower/loads-the-project.ts"
+import { saidIn } from "../src/lower/loads-the-project.ts"
+import { WORK } from "../src/node-file.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -203,11 +204,11 @@ describe("an import cycle through code that is not of the program (T-P6-847)", (
   it.each(LOADS)("%s: a load that does not say what it loads", (_, code) => {
     const dir = project({ name: "", kind: "commonjs", inNode: ["NaN", "6"], files: dep(`${code}\n${CJS}`, "commonjs") })
     expect(inNode(dir)).toEqual(["NaN", "6"])
-    expect(loadsOf(code).map(({ name }) => name)).toContain(undefined)
+    expect(saidIn("a.cjs", code).loads.map(({ name }) => name)).toContain(undefined)
   })
 
   it.each(NO_LOADS)("%s: no load", (code) => {
-    expect(loadsOf(code)).toEqual([])
+    expect(saidIn("a.cjs", code).loads).toEqual([])
   })
 
   it("the package can put the files in an order in which they load: none of them is taken for one that never does", async () => {
@@ -242,5 +243,38 @@ describe("an import cycle through code that is not of the program (T-P6-847)", (
     for (const name of ["a.ts", "b.ts"]) rmSync(join(dir, name))
     if (isBuilt) expect(inNode(dir, "dist")).toEqual(["NaN", "6"])
     expect((await judged(dir, "src/b.ts")).codes).toEqual(["TSL-E249"])
+  })
+
+  // A clock shows repeated work only by chance, so these hold how often a text is read as words, and a path asked for.
+  describe("what is done once", () => {
+    const work = async (dir: string) => {
+      const before = { ...WORK }
+      const { S } = await judged(dir)
+      return { S, texts: WORK.texts - before.texts, paths: WORK.paths - before.paths }
+    }
+    /** Five files that load each other, each `times` times, and one of another package. */
+    const linked = (times: number): string => {
+      const names = ["f0", "f1", "f2", "f3", "f4"]
+      const code = names.map((name) => [`node_modules/dep/${name}.js`, Array.from({ length: times }, () => names.map((other) => `import "./${other}.js"\n`).join("")).join("")] as const)
+      const files = { ...dep(`import "./f0.js"\nimport "other"\n${ESM}`, "es", Object.fromEntries(code)), ...other("export {}\n", "module") }
+      return project({ name: "", kind: "es", inNode: ["6", "6"], files })
+    }
+
+    it("each text of a package is read as words once in a process, and once more when it has changed", async () => {
+      const dir = linked(1)
+      const first = await work(dir)
+      expect([first.S, first.texts]).toEqual(["extracted", 7])
+      expect(await work(dir)).toEqual({ S: "extracted", texts: 0, paths: first.paths })
+      const changed = join(dir, "node_modules/dep/f3.js")
+      writeFileSync(changed, readFileSync(changed, "utf8").replace(`import "./f4.js"`, `import "../../b.js"`))
+      expect(await work(dir)).toMatchObject({ S: "refused", texts: 1 })
+      // Of the same length: only the content tells.
+      expect([`import "x"`, `import "y"`].map((text) => saidIn("same.js", text).loads.map(({ name }) => name))).toEqual([["x"], ["y"]])
+    })
+
+    it("how often a file is imported does not change how often the disk is asked", async () => {
+      const [once, often] = [await work(linked(1)), await work(linked(8))]
+      expect(often).toEqual(once)
+    })
   })
 })
