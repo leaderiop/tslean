@@ -270,7 +270,13 @@ export function filesOfNode(disk: Disk = new Disk()): FileOfNode {
       for (let at = folder, below = ""; at !== below; below = at, at = dirname(at)) {
         const place = join(at, "node_modules", packageName)
         // `require` does not look for a folder node_modules in one of that name.
-        if ((search === "require" && basename(at) === "node_modules") || !isFolder(place)) continue
+        if (search === "require" && basename(at) === "node_modules") continue
+        if (!isFolder(place)) {
+          // `require` takes a file of that name too, also with one of its endings.
+          const file = search === "require" ? required(`${place}${rest ?? ""}`) : NONE
+          if (file.is !== "none") return file
+          continue
+        }
         const manifest = manifestIn(place)
         if (manifest === "unreadable") return unreadable(place)
         if (manifest !== undefined && hasExports(manifest)) return ofExports(place, manifest.exports, subpath, given)

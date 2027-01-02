@@ -72,7 +72,20 @@ const ROWS: ReadonlyArray<Row> = [
   { name: "a main file that is missing", files: installed({ main: "gone" }, "index.js"), texts: ["p"] },
   { name: "no main file", files: installed({}, "index.js"), texts: ["p"] },
   { name: "nothing to load", files: installed({}, "x.js"), texts: ["p"] },
-  { name: "a file where the folder of the package would be, and the package further up", files: { ...installed({ exports: "./i.mjs" }, "i.mjs"), "d/node_modules/p": "" }, from: "d/a", texts: ["p"] },
+  { name: "a file where the folder of the package would be, and the package further up", files: { ...installed({ exports: "./i.mjs" }, "i.mjs"), "d/node_modules/p": "" }, from: "d/a", texts: ["p", "p/i.mjs"] },
+  {
+    name: "a file with the name of a package and an ending",
+    files: { ...installed({ exports: "./i.cjs" }, "i.cjs"), "d/node_modules/p.js": "", "d/node_modules/p.mjs": "", "node_modules/j.json": "{}", "node_modules/@s/p.js": "", "node_modules/p.js": "" },
+    from: "d/a", texts: ["p", "p.js", "p.mjs", "j", "j.json", "@s/p", "q", "p/i"],
+  },
+  {
+    name: "a folder and a file with the name of a package",
+    files: {
+      ...installed({ exports: "./i.cjs" }, "i.cjs"), "node_modules/p.js": "", "node_modules/q/package.json": '{"main":"m.js"}', "node_modules/q/m.js": "", "node_modules/q.js": "",
+      "node_modules/r/index.js": "", "node_modules/r.json": "{}", "node_modules/@s/t/index.js": "", "node_modules/@s/t.js": "",
+    },
+    texts: ["p", "q", "q/", "q.js", "r", "r/", "@s/t"],
+  },
   { name: "without a package.json", files: js("node_modules/q/x.cjs"), texts: ["q", "q/x.cjs"] },
   { name: "a name with a scope", files: { "node_modules/@s/p/package.json": pkg({ exports: { ".": "./i.mjs", "./x": "./i.mjs" } }), ...js("node_modules/@s/p/i.mjs") }, texts: ["@s/p", "@s/p/x", "@s", "@s/", "@s/q"] },
   { name: "names that no package can have", files: {}, texts: ["%70", "a\\b", "gone", "@/v", "~/v"] },
