@@ -3,7 +3,7 @@ id: T-P6-860
 title: "Every error that a comment hides and after which Node does not load the file is refused"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2027-01-01T20:00Z
 size: M
@@ -73,10 +73,10 @@ Node ends with a SyntaxError, and the project is accepted: TypeScript's error fo
 
 ## Acceptance
 
-- [ ] Each code that TypeScript gives for a program that Node refuses is in a list, or the reason why not is written
-- [ ] A program in Node for each new code
-- [ ] The row for codes that nobody has judged, shown red
-- [ ] What is refused newly in the corpus, qadi and the outside projects
+- [x] Each code that TypeScript gives for a program that Node refuses is in a list, or the reason why not is written
+- [x] A program in Node for each new code
+- [x] The row for codes that nobody has judged, shown red
+- [x] What is refused newly in the corpus, qadi and the outside projects
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -89,3 +89,12 @@ The plan asked for lists of codes. By the coordinator's word Node itself decides
 - **The version:** the forms of `node-syntax.ts` stay and come first. They hold for Node 22 too, and the engine can only add refusals.
 - **With it:** finding G0-10 (T-P6-857): a CommonJS file with `const module = …`, and every other declaration at its top with a name that Node's wrapper has; and the circle of TS2303, in `unlinked-names.ts`.
 - **The row over all codes of the compiler stays**, as the second net.
+
+### 2027-01-02T00:31Z · obj-O1 · claimed → review (branch `tsl/T-P6-860`, head 537a93e53)
+- **Deviation from the plan:** Node itself is asked about the JavaScript of every file, and the refusal is `TSL-E015`, instead of lists of TypeScript's codes and `TSL-E013`. So the first box is met without a list: what Node does not read is refused whatever its code is. The circle of TS2303 is `TSL-E016`.
+- **Also in it:** JavaScript of the project is asked about as it stands, and the entry `a:files.1` names a file with an `export` that is said to be CommonJS. An answer of the checker for fewer imports or places than were asked is asked again one by one (the older hole beside T-P6-829). Node is asked once about a project that one process opens again.
+- **Refused newly:** nothing in 32 projects with 1,520 files (corpus, qadi, outside projects); the same errors and notes before and after. 9 of the 32 do not open in either tree, so the count says nothing about them.
+- **Gate 0 study (T-P6-857), its 40 theorem projects with Node 22.22.0:** 22 red lines, all rows of `OPEN` for other findings; no green row turned red. The two rows of `t38` (G0-10) are refused with `TSL-E015`. They stay in `OPEN` here: aa005cd24177a883f moves them after this landing, with a judge that takes a wholly refused project.
+- **Cost:** 2.8 to 4.6 % of the processor time of an extraction (corpus, core of qadi; single runs).
+- **Green on 693c869c6,** the same patches before the rebase: the whole front suite (418 files, 24,295 tests, lower-panic with it) and `outcomes`. **On main e673fc266:** the nine quick checks (on e87880e5c, the same tree as this head) and nine front files, 443 tests.
+- Yes of a92d7a85af4dcdf1b for 537a93e53. Not run: `pnpm check`; the front suite after the rebase, which the gate runs.
