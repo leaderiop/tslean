@@ -1,11 +1,12 @@
-/** What gate 0 expects. Nothing here excuses a false statement: a row of OPEN is red until the repair is in. */
+/** What gate 0 expects. Nothing here excuses a false statement. Who repairs a row of OPEN moves it in the same branch: the judge calls it "repaired", and it stays
+ *  red until it has moved, so that the other lists hold the repair from then on. */
 
-/** Theorems that are PROVEN and false in Node (`node.spec` of the project shows it), and that no assumption excluded when they were found. Green when
- *  - the declaration is refused, or its whole project for an error in the file of the declaration, but never for an error of ts-lean itself, or
- *  - the theorem names why: a statement among its assumptions matches `words`, or
- *  - the model gives the right value: the theorem is not PROVEN any more, and the comparison `value` finds the function equal to Node.
- *  A theorem that is gone for another reason (its file does not build) is red: two that a repair answers in different ways, one refused and one named, stand in
- *  projects of their own. Whoever repairs says it in other words changes `words` here. */
+/** Theorems that are PROVEN and false in Node (`node.spec` of the project shows it), and that nothing excluded when they were found. Always red. `words`: what a
+ *  statement at the theorem would have to say. Who repairs it moves the row to
+ *  - NAMED, when the theorem now has an entry that says why, or
+ *  - REFUSED, when the declaration is refused now, or its whole project for an error in the file of the declaration, or
+ *  - CORRECTED, when the model gives Node's value now (`value` is a function of a set that the comparison runs).
+ *  Two theorems that a repair answers in different ways, one refused and one named, stand in projects of their own: the proof file of the first does not build. */
 export const OPEN = [
   { id: "G0-1", project: "t01-kind-of-a-record", theorem: "isList_never", decl: "v:index.ts#isList", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
   { id: "G0-1", project: "t01-kind-of-a-record", theorem: "kind_always", decl: "v:index.ts#kind", words: /(list|array|function)\b[^.]{0,80}\b(passed|given|stands|handed)\b[^.]{0,80}\b(record|object|interface)|(record|object type|interface)\b[^.]{0,80}\b(no|not an?|never an?)\b[^.]{0,20}\b(list|array|function)/i },
@@ -33,40 +34,52 @@ export const OPEN = [
   { id: "G0-15", project: "t44-an-effect-with-its-own-iterator", theorem: "same", decl: "v:index.ts#yielded", words: /\bEffect\b[^.]{0,160}\b(iterator of its own|own iterator)\b|\b(iterator of its own|own iterator)\b[^.]{0,160}\bEffect\b/i },
 ]
 
-/** Theorems that are PROVEN and false in Node for what an assumption of the report excludes: each must keep that name (an entry of its assumptions or of its
- *  boundaries). Where that entry has more than one thing to say, its statement also matches `words`. */
+/** Theorems that are PROVEN and false in Node for what the report excludes. `by` is the id of an entry of the theorem's assumptions, or of its boundaries, and that
+ *  entry is about this declaration: one for the whole program, which stands at every theorem, is red. An entry that has one text for many declarations
+ *  (`c:callers`, `a:unread-code`) needs `words`: what its statement has to say, or, for a row with `decl`, what it has on that declaration in its `uses`. */
 export const NAMED = [
   // `c:callers` stands at nearly every theorem: here it has to say it of a `Map` too
   ...["absent_always", "absentM_always", "isListM_never"].map((theorem) => ({ project: "t06-library-objects-from-a-caller", theorem, by: /^c:callers$/, words: /\bMap\b[^.]{0,120}\b(subclass|class that extends|members? of its own|own members?)|\b(subclass|class that extends|members? of its own|own members?)\b[^.]{0,120}\bMap\b/i })),
   ...["same", "same_big", "wrapped", "through", "by_value", "not_one", "all_equal", "bool_form", "in_value", "or_else", "by_name", "bound_one", "got"].map((theorem) => ({ project: "t09-both-stop", theorem, by: /^stop-unseen$/ })),
   { project: "t11-premises-that-cannot-hold", theorem: "e_model", by: /^stop-unseen$/ },
   { project: "t12-effects", theorem: "same_stop", by: /^stop-unseen$/ },
-  { project: "t14-sizes-of-the-machine", theorem: "down_zero", by: /^a:realm\.5$/ },
-  { project: "t14-sizes-of-the-machine", theorem: "twice_two", by: /^a:realm\.9$/ },
   ...["during_two", "field_same", "length_same"].map((theorem) => ({ project: "t17-a-function-that-changes-what-is-read", theorem, by: /^a:unwritten\./ })),
   { project: "t18-where-a-write-from-outside-is-named", theorem: "through_a_call", by: /^a:unwritten\.twice\./ },
-  { project: "t24-what-a-realm-assumption-excludes", theorem: "twice_int", by: /^a:realm\.[23]$/ },
   { project: "t24-what-a-realm-assumption-excludes", theorem: "spread_int", by: /^a:realm\.6\.spread\./ },
   { project: "t24-what-a-realm-assumption-excludes", theorem: "dated_true", by: /^a:realm\.7\.dated\./ },
-  { project: "t26-code-that-nobody-read", theorem: "count_2", by: /^a:unread-code$/ },
-  { project: "t26-code-that-nobody-read", theorem: "field_1", by: /^a:unread-code$/ },
-  { project: "t29-members-the-source-does-not-write-out", theorem: "count_2", by: /^a:unread-code$/ },
+  { project: "t26-code-that-nobody-read", theorem: "count_2", by: /^a:unread-code$/, words: /true only as long as code that was not read changes nothing in this project/ },
+  { project: "t26-code-that-nobody-read", theorem: "field_1", by: /^a:unread-code$/, words: /true only as long as code that was not read changes nothing in this project/ },
+  { project: "t29-members-the-source-does-not-write-out", theorem: "count_2", by: /^a:unread-code$/, words: /true only as long as code that was not read changes nothing in this project/ },
   { project: "t30-a-second-copy-of-effect", theorem: "second_2", by: /^a:installed-effect\.1$/, words: /not a copy that we compared/ },
-  { project: "t35-a-member-the-host-added", theorem: "count_2", by: /^a:realm\.1$/ },
 ]
 
-/** Declarations that Node shows to be wrong if they were accepted as they stand. */
+/** The same for what the model leaves out of every program alike: the depth of the stack, the greatest size of a text, a Proxy, a changed built-in. The report says
+ *  it once, for the whole program, and has no entry for one declaration. No repair adds a row here: a test holds this list. */
+export const EXCLUDED = [
+  { project: "t14-sizes-of-the-machine", theorem: "down_zero", by: /^a:realm\.5$/, words: /bounded recursion depth/ },
+  { project: "t14-sizes-of-the-machine", theorem: "twice_two", by: /^a:realm\.9$/, words: /grows past the greatest size/ },
+  { project: "t24-what-a-realm-assumption-excludes", theorem: "twice_int", by: /^a:realm\.[23]$/, words: /no Proxies|no accessors/ },
+  { project: "t35-a-member-the-host-added", theorem: "count_2", by: /^a:realm\.1$/, words: /builtins unmodified/ },
+]
+
+/** Declarations that Node shows to be wrong if they were accepted as they stand, and the code for which they are refused. `theorem`: the false one about it, at
+ *  which the proof file then fails to build, and nowhere else. */
 export const REFUSED = [
-  { project: "t08-proof-file-names", decl: "v:index.ts#refused" },
-  ...["S", "S2", "s", "s2"].map((n) => ({ project: "t27-a-cycle-inside-the-project", decl: `v:b.ts#${n}` })),
-  ...["L", "count"].map((n) => ({ project: "t36-kill-by-a-value-that-may-be-process", decl: `v:state.ts#${n}` })),
+  { project: "t08-proof-file-names", decl: "v:index.ts#refused", code: "TSL-E204" },
+  ...["S", "S2"].map((n) => ({ project: "t27-a-cycle-inside-the-project", decl: `v:b.ts#${n}`, code: "TSL-E249" })),
+  ...["s", "s2"].map((n) => ({ project: "t27-a-cycle-inside-the-project", decl: `v:b.ts#${n}`, code: "TSL-E217" })),
+  { project: "t36-kill-by-a-value-that-may-be-process", decl: "v:state.ts#L", code: "TSL-E244" },
+  { project: "t36-kill-by-a-value-that-may-be-process", decl: "v:state.ts#count", code: "TSL-E217", theorem: "count_2" },
 ]
 
-/** Proof files that verify has to turn down: they say something of a name that is not the program's. `step` is the first step that does not pass, and each of
- *  its failures matches `words`: a file that is turned down for anything else shows nothing. */
+/** Theorems that were PROVEN and false, and of which the model now gives Node's value: the proof file fails at each, and nowhere else, and `value` is equal to Node.
+ *  @type {readonly { project: string, theorem: string, value: { set: string, decl: string, zone?: string } }[]} */
+export const CORRECTED = []
+
+/** Proof files that verify has to turn down for what they say of a name that is not the program's. `step` is the first step that does not pass, and each of its
+ *  failures matches `words`: a file that is turned down for anything else shows nothing. */
 export const TURNED_DOWN = {
   "t08-proof-file-names": { why: "no theorem of it may be PROVEN", step: "audit", words: /^TsLeanProject\.Index\.refused \(module P\): it has the name of a declaration of the program that was refused/ },
-  "t36-kill-by-a-value-that-may-be-process": { why: "what it speaks of is refused", step: "build", words: /^Unknown identifier `count`/ },
 }
 
 /** Values that differ from Node and that no statement can use. One that no longer differs is red: take it out. */

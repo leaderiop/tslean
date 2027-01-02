@@ -28,14 +28,17 @@ const decl = (codes: string[] = [], at: "extraction" | "translation" = "extracti
   const good = { status: "extracted", codes: [] }
   return { id: "v:a.ts#f", extraction: good, translation: good, ...(codes.length === 0 ? {} : { [at]: { status: "refused", codes } }) }
 }
+const callers = { id: "c:callers", scope: "declaration", statement: "no list is given for a record" }
 /** One function `f` of `a.ts`, and the theorem `t` about it, PROVEN under `c:callers`. */
 const report = (other: Partial<Report> = {}): Report => ({
-  verdict: "pass", steps: passes, assumptions: [{ id: "c:callers", statement: "no list is given for a record" }], declarations: [decl()],
+  verdict: "pass", steps: passes, assumptions: [callers], declarations: [decl()],
   theorems: [{ name: "P.t", status: "PROVEN", assumptions: ["c:callers"], boundaries: ["not-compared"] }], ...other,
 })
 const nothing = { verdict: "fail", declarations: [], theorems: [] }
 const red = (given: Rows, of: Report, compare: Given["compare"] = () => undefined): string[] => judge({ name: "p", report: of, rows: given, compare }).filter((l) => !l.ok).map((l) => l.text)
 const row = { id: "G0-0", project: "p", theorem: "t", decl: "v:a.ts#f", words: /a date/ }
+/** The theorem `t` with these entries at it. */
+const under = (...entries: Report["assumptions"]) => report({ assumptions: entries, theorems: report().theorems.map((t) => ({ ...t, assumptions: entries.map((a) => a.id) })) })
 
 describe("the study for gate 0", () => {
   it("lists each set of programs and each project once", () => {
@@ -58,6 +61,7 @@ describe("the study for gate 0", () => {
     ["a theorem", { NAMED: [{ project: open.project, theorem: "isList", by: /x/ }] }, ["theorems/t01-kind-of-a-record: no theorem isList"]],
     ["a declaration", { REFUSED: [{ project: open.project, decl: "v:index.ts#isLis" }] }, ["theorems/t01-kind-of-a-record: index.ts has no isLis"]],
     ["a declaration without its kind", { REFUSED: [{ project: open.project, decl: "index.ts#isList" }] }, ["theorems/t01-kind-of-a-record: no file for index.ts#isList"]],
+    ["a theorem that is refused, or has the right value", { REFUSED: [{ ...open, theorem: "a" }], CORRECTED: [{ ...open, theorem: "b", value: { set: "programs0", decl: "v:a.ts#f" } }] }, ["theorems/t01-kind-of-a-record: no theorem a", "theorems/t01-kind-of-a-record: no theorem b", "programs0: no file for v:a.ts#f"]],
     ["a set of a value", { OPEN: [{ ...open, value: { set: "programs0", decl: "v:a.ts#f" } }] }, ["programs0: no file for v:a.ts#f"]],
     ["a proof file that is turned down", { TURNED_DOWN: { "t00-none": "why" } }, ["theorems/t00-none: no proof file"]],
     ["an exception", { EXCEPTIONS: [{ set: "programs3", decl: "v:f20-cls.ts#GONE", why: "" }] }, ["programs3: f20-cls.ts has no GONE"]],
@@ -89,16 +93,27 @@ describe("the judge of a report: a row of OPEN", () => {
 
   it("is red while the theorem is PROVEN and does not say why", () => {
     expect(red({ OPEN }, report())).toEqual([unnamed])
-    expect(red({ OPEN }, report({ assumptions: [{ id: "a:realm.7", statement: "a date" }] }))).toEqual([unnamed])
+    expect(red({ OPEN }, report({ assumptions: [{ id: "a:date.f.1", scope: "declaration", statement: "a date" }] }))).toEqual([unnamed])
+  })
+
+  it("is not repaired by an entry for the whole program, which stands at every theorem", () => {
+    const general = { id: "a:realm.7", scope: "module", statement: "a date" }
+    expect(red({ OPEN }, under(general))).toEqual(["p: G0-0 t: PROVEN, false in Node, and only an entry for the whole program says why: a:realm.7"])
+    expect(red({ OPEN }, under(general, { id: "a:realm.7.f.1", scope: "declaration", statement: "f takes a date" }))).toEqual(["p: G0-0 t: repaired: move this row to NAMED with the exact entry, a:realm.7.f.1"])
   })
 
   it.each([
-    ["the theorem says why", report({ assumptions: [{ id: "c:callers", statement: "no class extends a date" }] })],
-    ["the front end refuses the declaration", report({ declarations: [decl(["TSL-E305"])] })],
-    ["the translator refuses it", report({ declarations: [decl(["TSL-E500"], "translation")] })],
-    ["the project is refused for its file", refusedProject("b.ts:1:1: TSL-E010 x", "a.ts:3:7: TSL-E015 x")],
-  ])("is green when %s", (_, of) => {
-    expect(red({ OPEN }, of)).toEqual([])
+    ["the theorem says why", under({ ...callers, statement: "no class extends a date" }), "NAMED with the exact entry, c:callers"],
+    ["an entry says it of the declaration", under({ ...callers, uses: [{ decl: "v:a.ts#f", what: "a date" }] }), "NAMED with the exact entry, c:callers"],
+    ["the front end refuses the declaration", report({ declarations: [decl(["TSL-E305"])] }), "REFUSED with its code, TSL-E305"],
+    ["the translator refuses it", report({ declarations: [decl(["TSL-E500"], "translation")] }), "REFUSED with its code, TSL-E500"],
+    ["the project is refused for its file", refusedProject("b.ts:1:1: TSL-E010 x", "a.ts:3:7: TSL-E015 x"), "REFUSED with its code, TSL-E015"],
+  ])("is red when it is repaired, and says where it goes: %s", (_, of, where) => {
+    expect(red({ OPEN }, of)).toEqual([`p: G0-0 t: repaired: move this row to ${where}`])
+  })
+
+  it("does not take what an entry has on another declaration", () => {
+    expect(red({ OPEN }, under({ ...callers, uses: [{ decl: "v:a.ts#g", what: "a date" }] }))).toEqual([unnamed])
   })
 
   it.each([
@@ -131,15 +146,15 @@ describe("the judge of a report: a row of OPEN", () => {
 
   it("is red when another declaration, or a step, has such an error: the refusal can come from it", () => {
     const other = { ...decl(["TSL-E599"], "translation"), id: "v:a.ts#g" }
-    expect(red({ OPEN }, report({ declarations: [decl(["TSL-E507"], "translation"), other] }))).toEqual(["p: an error of ts-lean itself: v:a.ts#g TSL-E599"])
-    expect(red({ OPEN }, report({ declarations: [decl(["TSL-E305"])], steps: stops("translate", "ts-lean internal error: a.ts: x") }))).toEqual(["p: an error of ts-lean itself: ts-lean internal error: a.ts: x"])
+    expect(red({ OPEN }, report({ declarations: [decl(["TSL-E507"], "translation"), other] }))).toContain("p: an error of ts-lean itself: v:a.ts#g TSL-E599")
+    expect(red({ OPEN }, report({ declarations: [decl(["TSL-E305"])], steps: stops("translate", "ts-lean internal error: a.ts: x") }))).toContain("p: an error of ts-lean itself: ts-lean internal error: a.ts: x")
     expect(["TSL-E241", "TSL-E599", "TSL-E240", "TSL-E2410"].map(isDefect)).toEqual([true, true, false, false])
   })
 
-  it("is green for a theorem that is gone only when the model gives the value of Node", () => {
+  it("is repaired for a theorem that is gone only when the model gives the value of Node", () => {
     const value = { set: "programs", decl: "v:b.ts#g" }
     const of = report({ verdict: "fail", theorems: [] })
-    expect(red({ OPEN: [{ ...row, value }] }, of, (v) => v === value ? { verdict: "equal", returned: 3 } : undefined)).toEqual([])
+    expect(red({ OPEN: [{ ...row, value }] }, of, (v) => v === value ? { verdict: "equal", returned: 3 } : undefined)).toEqual(["p: G0-0 t: repaired: the model gives Node's value: move this row to CORRECTED"])
     for (const [answer, said] of [[{ verdict: "equal", returned: 0 }, "equal"], [{ verdict: "different", returned: 3 }, "different"], [undefined, "nothing"]] as const) {
       expect(red({ OPEN: [{ ...row, value }] }, of, () => answer)).toEqual([`p: G0-0 t: not PROVEN, and the comparison says ${said} of v:b.ts#g`])
     }
@@ -147,23 +162,78 @@ describe("the judge of a report: a row of OPEN", () => {
 })
 
 describe("the judge of a report: the other rows", () => {
+  const named = { project: "p", theorem: "t", by: /^c:callers$/, words: /no list/ }
+  const proven = "p: t is PROVEN and false in Node, and"
+
   it("wants the name at a theorem of NAMED, and its words where the row has some", () => {
-    const named = { project: "p", theorem: "t", by: /^c:callers$/ }
     expect(red({ NAMED: [named] }, report())).toEqual([])
-    expect(red({ NAMED: [{ ...named, by: /^not-compared$/ }] }, report())).toEqual([])
-    expect(red({ NAMED: [{ ...named, words: /no list/ }] }, report())).toEqual([])
-    expect(red({ NAMED: [{ ...named, by: /^stop-unseen$/ }] }, report())).toEqual(["p: t is PROVEN and false in Node, and /^stop-unseen$/ is not at the theorem any more"])
-    expect(red({ NAMED: [{ ...named, words: /a Map/ }] }, report())).toEqual(["p: t is PROVEN and false in Node, and /^c:callers$/ does not say why any more"])
+    expect(red({ NAMED: [{ project: "p", theorem: "t", by: /^stop-unseen$/ }] }, report({ theorems: report().theorems.map((t) => ({ ...t, boundaries: ["stop-unseen"] })) }))).toEqual([])
+    expect(red({ NAMED: [{ ...named, by: /^stop-unseen$/ }] }, report())).toEqual([`${proven} /^stop-unseen$/ is not at the theorem any more`])
+    expect(red({ NAMED: [{ ...named, words: /a Map/ }] }, report())).toEqual([`${proven} /^c:callers$/ does not say why any more`])
     expect(red({ NAMED: [named] }, report({ declarations: [decl(["TSL-E305"])], theorems: [] }))).toContain("p: t is not PROVEN any more: if what it speaks of is refused, move the row to REFUSED")
   })
 
-  it("wants a declaration of REFUSED refused for what the program does", () => {
-    const REFUSED = [{ project: "p", decl: "v:a.ts#f" }]
+  it("does not take an entry of NAMED that stands at every theorem", () => {
+    const general = { id: "a:realm.7", scope: "module", statement: "no list" }, exact = { id: "a:realm.7.f.1", scope: "declaration", statement: "no list" }
+    const everywhere = (by: RegExp, ids: string) => [`${proven} ${by} takes what stands at every theorem, ${ids}: give the entry of the declaration`]
+    for (const by of [/^a:realm\.7$/, /^a:realm\.7/]) expect(red({ NAMED: [{ ...named, by }] }, under(general, exact))).toEqual(everywhere(by, "a:realm.7"))
+    expect(red({ NAMED: [{ ...named, by: /^not-compared$/ }] }, report())).toEqual(everywhere(/^not-compared$/, "not-compared"))
+    expect(red({ NAMED: [{ ...named, by: /^a:realm\.7\.f\./ }, { project: "p", theorem: "t", by: /^a:realm\.7\.f\./ }] }, under(general, exact))).toEqual([])
+  })
+
+  it("wants the words of an entry that has one text for many declarations, there or in what it has on the declaration", () => {
+    expect(red({ NAMED: [{ project: "p", theorem: "t", by: named.by }] }, report())).toEqual([`${proven} /^c:callers$/ has one text for many declarations: give the row its \`words\``])
+    const of = under({ ...callers, uses: [{ decl: "v:a.ts#f", what: "f takes a Map" }] })
+    expect(red({ NAMED: [{ ...named, words: /a Map/, decl: "v:a.ts#f" }] }, of)).toEqual([])
+    expect(red({ NAMED: [{ ...named, words: /a Map/, decl: "v:a.ts#g" }] }, of)).toEqual([`${proven} /^c:callers$/ does not say why any more`])
+    // in the statement, which speaks of each declaration, and not in what it has on this one
+    expect(red({ NAMED: [{ ...named, decl: "v:a.ts#f" }] }, of)).toEqual([`${proven} /^c:callers$/ does not say why any more`])
+  })
+
+  it("takes an entry for the whole program in EXCLUDED only, with its words, and no other there", () => {
+    const general = under({ id: "a:realm.5", scope: "module", statement: "bounded depth" }), by = /^a:realm\.5$/
+    expect(red({ EXCLUDED: [{ ...named, by, words: /depth/ }] }, general)).toEqual([])
+    expect(red({ EXCLUDED: [{ ...named, by, words: /size/ }] }, general)).toEqual([`${proven} ${by} does not say why any more`])
+    expect(red({ EXCLUDED: [named] }, report())).toEqual([`${proven} /^c:callers$/ is an entry of one declaration: move the row to NAMED`])
+    expect(rows.EXCLUDED.map((r) => r.theorem)).toEqual(["down_zero", "twice_two", "twice_int", "count_2"])
+  })
+
+  it("wants a declaration of REFUSED refused for what the program does, with its code", () => {
+    const REFUSED = [{ project: "p", decl: "v:a.ts#f", code: "TSL-E305" }]
     const accepted = "p: v:a.ts#f is not refused for what the program does"
     expect(red({ REFUSED }, report({ declarations: [decl(["TSL-E305"])] }))).toEqual([])
+    expect(red({ REFUSED }, report({ declarations: [decl(["TSL-E306"])] }))).toEqual(["p: v:a.ts#f is refused for TSL-E306, and not for TSL-E305"])
     expect(red({ REFUSED }, report())).toEqual([accepted])
     expect(red({ REFUSED }, report({ declarations: [decl(["TSL-E241"])] }))).toContain(accepted)
     expect(red({ REFUSED }, report(nothing))).toContain(accepted)
+  })
+
+  const unbuilt = (theorems: (string | null)[], other: Partial<Report> = {}) => report({ verdict: "fail", theorems: [], declarations: [decl(["TSL-E305"])], steps: stops("build").map((s) => s.step === "build" ? { ...s, failures: theorems.map((theorem) => ({ theorem, message: "x" })) } : s), ...other })
+
+  it("wants the proof file to fail at the theorem of a row of REFUSED, and nowhere else", () => {
+    const refused = { project: "p", decl: "v:a.ts#f", code: "TSL-E305", theorem: "t" }, REFUSED = [refused]
+    expect(red({ REFUSED }, unbuilt(["t", "t"]))).toEqual([])
+    for (const of of [unbuilt(["t", "u"]), unbuilt(["t", null]), unbuilt(["u"]), unbuilt([]), report({ declarations: [decl(["TSL-E305"])] }), unbuilt(["t"], { verdict: "pass" }), unbuilt(["t"], { theorems: report().theorems }), unbuilt(["t"], { steps: stops("translate", "x") })]) {
+      expect(red({ REFUSED }, of)).toEqual([expect.stringMatching(/the proof file has to fail at t and nowhere else/)])
+    }
+    expect(red({ REFUSED: [refused, { ...refused, theorem: "u" }] }, unbuilt(["t"]))).toHaveLength(1)
+    // a row without its theorem: the project has to pass
+    expect(red({ REFUSED: [{ project: "p", decl: "v:a.ts#f", code: "TSL-E305" }] }, unbuilt(["t"]))).toEqual(["p: verify says fail; 0 PROVEN, 0 of them false in Node and named"])
+  })
+
+  it("takes a project that is refused as a whole, for an error in the file of the row", () => {
+    const REFUSED = [{ project: "p", decl: "v:a.ts#f", code: "TSL-E015", theorem: "t" }]
+    expect(red({ REFUSED }, report({ ...nothing, steps: stops("extract", "a.ts:3:7: TSL-E015 x") }))).toEqual([])
+    expect(red({ REFUSED }, report({ ...nothing, steps: stops("extract", "b.ts:3:7: TSL-E015 x") }))).toEqual(["p: v:a.ts#f is not refused for what the program does"])
+  })
+
+  it("wants the value of Node, and no proof, for a row of CORRECTED", () => {
+    const CORRECTED = [{ project: "p", theorem: "t", value: { set: "programs", decl: "v:b.ts#g" } }]
+    const of = unbuilt(["t"], { declarations: [decl()] }), equal = () => ({ verdict: "equal", returned: 3 })
+    expect(red({ CORRECTED }, of, equal)).toEqual([])
+    expect(red({ CORRECTED }, of, () => ({ verdict: "different", returned: 3 }))).toEqual(["p: t: the comparison says different of v:b.ts#g"])
+    expect(red({ CORRECTED }, report(), equal)).toHaveLength(1)
+    expect(red({ CORRECTED }, report({ ...nothing, steps: stops("extract", "a.ts:3:7: TSL-E015 x") }), equal)).toHaveLength(1)
   })
 
   const turnedDown = (step: string) => ({ TURNED_DOWN: { p: { why: "why", step, words: /^no `f`/ } } })
@@ -198,15 +268,13 @@ describe("the judge of a report: the other rows", () => {
 
 describe("the words of the rows", () => {
   const statements = [
-    ["G0-3", "the offset of the zone is cut to whole minutes"],
-    ["G0-4", "no value of a caller holds itself"],
-    ["G0-4", "no object of a caller is part of a cycle, or leads back to itself"],
-    ["G0-5", "the imports of two files form a cycle"],
+    ["t13", "the offset of the zone is cut to whole minutes"],
+    ["t15", "no value of a caller holds itself"],
+    ["t15", "no object of a caller is part of a cycle, or leads back to itself"],
+    ["t20", "the imports of two files form a cycle"],
     ["none", "truncate.ts:109 calls `truncate`, which has a cycle"],
   ] as const
-  it.each(["G0-3", "G0-4", "G0-5"])("of %s take the statements about it, and none of the others", (id) => {
-    const all = rows.OPEN.filter((r) => r.id === id)
-    expect(all.length).toBeGreaterThan(0)
-    for (const { words } of all) expect(statements.filter(([, text]) => words.test(text))).toEqual(statements.filter(([about]) => about === id))
+  it.each(["t13", "t15", "t20"])("of %s take the statements about it, and none of the others, as long as it is in OPEN", (project) => {
+    for (const { words } of rows.OPEN.filter((r) => r.project.startsWith(`${project}-`))) expect(statements.filter(([, text]) => words.test(text))).toEqual(statements.filter(([about]) => about === project))
   })
 })

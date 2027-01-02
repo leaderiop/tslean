@@ -4,7 +4,7 @@
  *  answers; the theorems of real packages, and 1,000 drawn calls for each; `steady`, a library call repeated; `powers`, the exact powers.
  *  What is expected stands in rows.mjs, and judge.mjs holds a report against it. Exit 0: all of it holds. 1: a line with RED. Output under
  *  `.tmp/gate0-all`, a folder for each unit, so shards can run beside each other. `--list` shows the units and their seconds, with any Node.
- *  No check of main and no gate of a landing runs it: T-P6-316 does, and who repairs a row of OPEN runs its project. */
+ *  No check of main and no gate of a landing runs it: T-P6-316 does, and who repairs a row of OPEN runs its project and moves the row. */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
