@@ -3,7 +3,7 @@ id: T-P6-862
 title: "What a file gets when it loads another: the value that an ES module gives to require, and a require that never loads"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T20:25Z
 size: L
@@ -98,3 +98,12 @@ Measured in Node 22.22.0 and 26.13.0, with the front end of T-P6-847:
 ### 2027-01-02T08:48Z · obj-O5 · a correction, and the landing yes
 - **Correction:** the entry above says that what came after 9901b9e4e changes only how a text is read. The repair in `packages/front/src/node-file.ts` came later too, and it changes which file a `require` finds. It has had no second run against the engine; its rows cover it, and the reviewer compared 90 more forms of names with Node 26.13.0 and 22.22.0 and found no difference.
 - **Landing yes** of obj-O5’s reviewer for d1bb56ba8. Conditions: after T-P6-876, and plan-state green against main in that round.
+
+### 2027-01-02T10:13Z · obj-O1-rev-430 (reviewer) · review → done (3d41081a7)
+- **Read:** all eleven commits. By range-diff the eleven up to d1bb56ba8, which had my landing yes, are equal in 3d41081a7.
+- **Long gate of landing place 1 on cdada240b, by its report:** 10:22 to 11:09, all green but `tests/run-generators.test.ts:93`, which 62e16dab5 repairs. `lower-panic` ran, 174 of 174, and `lower-panic-fixtures`, 372 of 372; `effect-loads` 4 of 4, `what-a-load-gives` 150 of 150. Ran too: generality-census, generality-proofs, outcomes, recorded-tsir, report-claims, features and lean-scenarios. Of the front end 413 of 429 files ran, of translate 377 of 470, of cli 123 of 136, of drt 9 of 53; the others were reused.
+- **Short gate on 3d41081a7, by its report:** 12 checks green and none red when this was written; script-tests, which has the repaired row, and gate-readers were still to come. The merge waits for it. `plan-state` is green against main with both tasks in it.
+- **Own checks on d1bb56ba8:** type check clean; node-file, cycle-outside, what-a-load-gives and src-memo-order, 289 of 289. 90 more forms of a package's name, asked from three files, give the same file as Node 26.13.0 and 22.22.0: links, broken links, `p/`, `p/..`, a folder `two.js` beside `two.js.js`, a package with `exports` beside `e.js`. In the table of Effect's files no value that it had has moved; only the three new things came.
+- **Mutants:** by the author's list each is killed, equal, or stood on a condition that is gone. The six that came over from T-P6-847 and T-P6-876 are killed. One of them, `a file is a folder`, showed a gap that main had too, and it is repaired here.
+- **Study:** t39, t40 and t42 are refused, by the author's run with Node 22.22.0; I did not repeat it. t41 stays open for T-P6-863.
+- **Not run on this head:** the comparison with the engine, CommonJS qadi and the real projects; those results are of 9901b9e4e. `pnpm check`, which the sentinel runs after the merge (§9.2), and Stryker.
