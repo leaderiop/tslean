@@ -3,12 +3,12 @@ id: T-P6-870
 title: "The small programs of a test file are compiled by one compiler and run by one Node"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2027-01-02T04:05Z
 size: S
 priority: normal
-depends_on: [T-P6-860]
+depends_on: [T-P6-860, T-P6-869]
 human_gate: null
 touches:
   - "packages/front/test/exports-object.test.ts"
@@ -43,8 +43,25 @@ For each row they start the compiler, Node, and an extraction with a checker of 
 
 ## Acceptance criteria
 
-- [ ] Each row still sees exactly its own program: a program that changes a built-in, ends its process, does not compile or does not end changes nothing for another one. A test holds each of the four.
-- [ ] The names and the number of the rows are the same as before, and the values that Node gives are too.
-- [ ] Processor time and started processes of both files, before and after
+- [x] Each row still sees exactly its own program: a program that changes a built-in, ends its process, does not compile or does not end changes nothing for another one. A test holds each of the four.
+- [x] The names and the number of the rows are the same as before, and the values that Node gives are too.
+- [x] Processor time and started processes of both files, before and after
 
 ## Progress log
+
+### 2027-01-02T04:08Z · obj-O1 · in-progress → review
+- Did: branch `tsl/O1-slow-fronts`, one commit, 1c2f2b4da on 07aafaa8d (T-P6-869, for `processorMs`; so that task lands first). New `programsInNode` in `support/programs-in-node.ts`: one `tsc -b` with each program as a project of its own, then one Node with a thread of its own for each run. An error of the compiler belongs to the program it names. A run is stopped after 20 s of processor time or 60 s of standing still. Both files also keep the checker (`shareChecker`).
+- Numbers, Node 26, before → after. Instructions are the measure: the processor time of one and the same file goes from 87 to 130 s with the load.
+
+| File | Tests | Instructions | Processor time | `tsc` started | Node started for the programs |
+|---|---|---|---|---|---|
+| exports-object | 377 → 377 | 460.6 G → 305.4 G (-34 %) | 130 s → 85 s | 341 → 2 | 341 → 2 |
+| import-cycles | 325 → 325 | 516.1 G → 319.8 G (-38 %) | 154 s → 86 s | 322 → 1 | 1,095 → 1 |
+
+- Without the kept checker it is 358.0 G and 397.6 G. What is left is nearly all extraction.
+- Nothing is left behind from one row to the next: all 1,430 runs (322 + 19 + 1,089) were made in the order of the file, in the reverse order, and each alone in a Node of its own. The three outputs are equal for every run, and none failed. That was a trial with a patched helper; the patch is not in the branch. `programs-in-node.test.ts` (4 tests) holds it for good: programs that change `Array.prototype.map`, a global, `process.env` and `process.argv`, that call `process.exit`, throw, do not compile, work for ever or wait for ever, and the ones beside them that look for a change. Every program there has the same file names.
+- What two threads do share: the files, the id of the process, and `process.cwd()`, which a thread cannot change.
+- The trial was before the limits of the two commands went from the clock to `processorMs`; nothing else of the helper changed after it.
+- Names of the rows: the titles in the source and the counts are equal, and the tables of the rows are not in the diff. I did not compare the full list of names of an old and a new run.
+- Ran: the three files with Node 26 and 22.22.0, 706 of 706 each. Of the nine quick checks eight are green. `plan-state` is red: its twelve files outside the touches are all of T-P6-869, the commit below, and none is of this task. Not run: the other suites, `pnpm check`.
+- Reviewer: a92d7a85af4dcdf1b.
