@@ -94,7 +94,7 @@ describe("what the first stage takes", () => {
     expect([...fitting([file(A, 180_001)], 8)]).toEqual([])
     expect([...fitting([file(A, Infinity)], 8)]).toEqual([])
     // On one place they run one after the other.
-    expect([...fitting([file(A, 100_000), file(B, 100_000, 2), file(C, 80_000)], 1)]).toEqual([B, C])
+    expect([...fitting([file(A, 100_000, 1, 9), file(B, 100_000, 2), file(C, 80_000)], 1)]).toEqual([B, C])
     // On four: 400 s / 4 + 3/4 × 100 s is 175 s, and one more is 200 s.
     const five = [1, 2, 3, 4, 5].map((n) => file(`${n}.test.ts`, 100_000, 1, n))
     expect([...fitting(five, 4)]).toEqual(["5.test.ts", "4.test.ts", "3.test.ts", "2.test.ts"])

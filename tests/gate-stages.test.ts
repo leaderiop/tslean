@@ -223,6 +223,16 @@ describe("a test file of two checks runs in one of them (T-P6-885)", { timeout: 
     expect(record.commands).toEqual([["node", "fake.mjs", "script-tests", "0", "twice/x", "--tests-only", "tests/c.test.ts"]])
   })
 
+  it("a file with a known failure stays with the scripts, whose run is held against the whole list", () => {
+    const { dir, gate, work } = world({ ...KNOWN, "tests/known-failures.json": '[{ "id": "packages/drt/test/a.test.ts > it fails" }]' })
+    writeFileSync(path.join(dir, "uses-drt-suite"), [row("✓", "a"), row("✓", "b")].join("\n"))
+    const { status, out } = gate()
+    expect(status, out).toBe(0)
+    expect(out).toContain("script-tests leaves 1 test file(s) to drt-suite: packages/drt/test/b.test.ts")
+    const record = JSON.parse(readFileSync(path.join(git(work, "rev-parse", "--absolute-git-dir"), "tsl-gate/script-tests.json"), "utf8"))
+    expect(record.commands[0]).toContain("packages/drt/test/a.test.ts")
+  })
+
   it("a file without a result there is red by its name, also one that is red or was broken off in the log, and the suite runs again", () => {
     const { gate, ran, says } = twice(row("✓", "a"), row("❯", "b"))
     const first = gate()
