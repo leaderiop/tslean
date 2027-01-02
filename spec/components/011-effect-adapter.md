@@ -68,6 +68,10 @@ that it is not a copy that was compared with them. Nothing is refused for it.
   everything that it loads, and every copy found there counts, of any version. The
   declarations can lie elsewhere than the code: in `@types/kit`, in a `declare module` of
   the program, in a file that `paths` names.
+  They can also have Effect from a name that every file sees (`declare global`, a file that
+  is no module, a `declare module` that adds to another, `export as namespace`), and no
+  import tells who uses it. Where a package that leads to `effect` declares one, the code of
+  every import is followed.
 - *What is not seen.* A load whose name the code of a package computes (`require(x)`).
   Nor is it asked whether a package that hands on `Effect` gives the one that it loads:
   its code can export a function of its own under that name.

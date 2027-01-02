@@ -428,6 +428,9 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     const reg = kit("export interface Reg { readonly n: number }\n", "export {}\n", { name: "reg" })
     const plug = kit('import { Effect as E } from "effect"\ndeclare module "reg" {\n  interface Reg { readonly fx: typeof E }\n}\nexport {}\n', "export {}\n", { name: "plug" })
     await copies('import type { Reg } from "reg"\nexport declare const Fx: Reg["fx"]\n', { more: { reg, plug }, source: `import "plug"\n${USES}` })
+    // And a global of that type: nobody imports the package that has it.
+    const regAll = kit("export interface Reg { readonly n: number }\ndeclare global {\n  const RegAll: Reg\n}\n", "export {}\n", { name: "reg" })
+    await copies('export declare const Fx: (typeof RegAll)["fx"]\n', { more: { reg: regAll, plug }, types: ["reg", "plug"] })
   })
 
   it("no other copy runs", async () => {
