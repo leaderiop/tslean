@@ -13,8 +13,10 @@ human_gate: null
 touches:
   - "vitest.config.ts"
   - "tests/vitest-projects.test.ts"
+  - "tests/blocking-rows.test.ts"
   - "tests/support/**"
   - "packages/front/test/another-program.test.ts"
+  - "packages/front/test/declared-twice.test.ts"
   - "packages/front/test/syntax-against-node.test.ts"
   - "packages/front/test/unlinked-names.test.ts"
   - "packages/cli/test/kept-library.test.ts"
