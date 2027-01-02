@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 145 |
-| `claimed` | 15 |
+| `claimed` | 14 |
 | `in-progress` | 7 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 1 |
+| `review` | 2 |
 | `done` | 1193 |
 | `dropped` | 37 |
 | **total** | **1413** |
@@ -1313,7 +1313,7 @@ Sizes: S = 673, M = 568, L = 172 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-841](phases/P6-generality/tasks/T-P6-841-a-round-says-on-which-head-it-stands.md) | A round that stands on the other place's round says on which head | process | S | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
 | [T-P6-842](phases/P6-generality/tasks/T-P6-842-a-file-that-preserve-writes-as-commonjs.md) | A file that `module: preserve` writes as CommonJS is taken for an ES module, and a value is wrong | front | S | ★ | T-P6-835 |  | `done` | obj-O5 |
 | [T-P6-843](phases/P6-generality/tasks/T-P6-843-the-kind-of-a-value-with-a-record-type.md) | A value with a record type can be a list, a function or a boxed primitive: `Array.isArray(o)` and `typeof o` are proven false of Node, and nothing in the report says so | front | M | ★ | T-P6-839 |  | `done` | obj-O1 |
-| [T-P6-844](phases/P6-generality/tasks/T-P6-844-an-async-function-and-a-hidden-then.md) | An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives | front | S | ★ | T-P6-843, T-P6-846 |  | `claimed` | obj-O1 |
+| [T-P6-844](phases/P6-generality/tasks/T-P6-844-an-async-function-and-a-hidden-then.md) | An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives | front | S | ★ | T-P6-843, T-P6-846 |  | `review` | obj-O1 |
 | [T-P6-845](phases/P6-generality/tasks/T-P6-845-a-match-has-a-type-of-its-own.md) | A match has a type of its own: `m.index`, `m.input` and `m.groups` are accepted and proven | front | L |  | T-P6-840 |  | `claimed` | obj-O1 |
 | [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `done` | obj-O6 |
 | [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `done` | obj-O5 |

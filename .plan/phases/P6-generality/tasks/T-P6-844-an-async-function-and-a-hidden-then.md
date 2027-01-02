@@ -3,7 +3,7 @@ id: T-P6-844
 title: "An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2027-01-01T23:31Z
 size: S
@@ -104,3 +104,18 @@ Rows: both functions of t32, `return await`, an async arrow, `for await` if it i
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-02T11:54Z · obj-O1 · claimed → review, head 6b022a32e
+- **Did:** Node takes an object apart that an async function gives back, or that is awaited, when it has a member `then` that can be called. The model did not know that. Now each such `return` or `await` of a value that can be an object out of sight has the entry `a:then.<name>.<n>`. In a program where that can happen, an object, a class, a dictionary or a type with a `then` that can be called is refused, `TSL-E407`. New: `packages/front/src/hidden-then.ts`; the rest is in `adapters/async.ts`, the differential test (no case hands in such a `then`) and CCR-EL-867.
+- **Heads:** the landing head is 6b022a32e (tsl/T-P6-844-on-main, tree 7ce04ec414d38f04db04bc158e87079bcc785365), twelve commits on main 1983bcf4d. The runs below were made on two earlier places of the same twelve commits: db2bf4e65 (on 5bc098a4b) and 3338cb24c (on fb9d51b2b). By range-diff all twelve patches are equal on the three. Between 5bc098a4b and fb9d51b2b came T-P6-881/882, and after it only scripts and tests of the gate, `vitest.config.ts` and files of the plan.
+- **On db2bf4e65, all run and none reused:** `outcomes` exit 0, 428 s. 121 front test files, whose programs have async functions or that name this entry or refusal, 10,165 rows, exit 0. Under Node 22.22.0 the four files that ask Node (thenable, hidden-then, drt-blind-spots, other-kind), 167 rows, exit 0. By landing place 1: the nine quick checks and `recorded-tsir`, exit 0.
+- **On 3338cb24c:** `lower-panic` and `lower-panic-fixtures`, 547 of 547, 582 s of processor time. On its base fb9d51b2b 547 of 547 in 562 s. One run each.
+- **On 6b022a32e nothing has run yet.** The gate of place 1 does.
+- **Derived files, made anew on db2bf4e65:** nothing moved. Against the base the recordings are all that differs: entries `a:then.*` in programs with async functions, no other change in any, and one old double is gone. Goldens, report, digest, `pr.json` and the census of the outside projects are as on the base; of 956 theorems none has another list of assumptions.
+- **Counts, on 7da00c1cc:** no entry and no refusal in the corpus, in qadi core, http, react and audit, in compare-versions, luxon, std-semver, tempo and zod. My control file, 120 functions with 110 async ones, has 65 entries and 52 refusals.
+- **Gate 0, with Node 22.22.0 on 7da00c1cc:** t32 `from_caller` is NAMED by `a:then.give.1`, t45 `inside` is REFUSED with `TSL-E407`, and the set programsT has no difference; 3 units, 0 RED. Both rows have moved out of OPEN.
+- **Mutants by hand:** 126, of which 120 were killed. I judge the other six equal, and the reviewer had their names: `entry without owners`, `let in assumeCast`, `here typeof some`, `type early`, `lib own`, `passes some`. **No mutant was run again on this head;** they were run on an earlier one, before the base moved and before the last source commits (the search for a shown `then`, `new` of a class with such a member, and the helpers for spans and ids).
+- **Cost:** `type early` changes no answer, but it is there for the time: **without it every program with an open async function pays for the walk over all types.**
+- **Found late:** the quick checks were red at four places of mine, which bbe9701c0 repairs: a comparison of places and two readings of an id by hand, a test that starts Lean and was not in its list, and fixtures without their provenance row.
+- **Not run:** `pnpm check`, which the sentinel runs after the merge (§9.2), the whole suites, and Stryker.
+- **Open:** none.
