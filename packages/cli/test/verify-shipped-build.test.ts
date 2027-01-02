@@ -1,6 +1,6 @@
 import { cpSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { misplacedModules } from "../src/lean/judge.ts"
 import { BUILD, changeEntry, contents, PIN, put, withCache } from "./support/shipped-build.ts"
@@ -14,18 +14,26 @@ await sharedLean("TsLean", "TsLeanCorpus", "TsLeanProofs", "TsLeanJudge")
 /* Compiled files that came with a project (T-P6-513). Lake takes a compiled file for that of the source when the trace beside it says
  * so, and the replay through the kernel finds a wrong proof, not a definition that differs from its source. */
 
-/** The corpus is extracted once for the runs in this process: no row changes it, and what is asked here is asked of the compiled files. */
-vi.mock(import("../src/pipeline/extract.ts"), async (load) => {
-  const real = await load()
-  const kept = new Map<string, ReturnType<typeof real.extractTypeValid>>()
-  return {
-    ...real,
-    extractTypeValid: (tsconfig, dir) => {
-      const key = JSON.stringify([tsconfig, dir])
-      if (!kept.has(key)) kept.set(key, real.extractTypeValid(tsconfig, dir))
-      return kept.get(key)!
-    },
-  }
+/** The corpus is extracted once for the runs in this process: no row changes it, and what is asked here is asked of the compiled files. The
+ * files of a worker share its modules, so `verify` is loaded anew before the rows, with what keeps the extraction, and after them without (T-P6-894). */
+beforeAll(() => {
+  vi.doMock("../src/pipeline/extract.ts", async (load) => {
+    const real = await load<typeof import("../src/pipeline/extract.ts")>()
+    const kept = new Map<string, ReturnType<typeof real.extractTypeValid>>()
+    return {
+      ...real,
+      extractTypeValid: (tsconfig: string, dir: string) => {
+        const key = JSON.stringify([tsconfig, dir])
+        if (!kept.has(key)) kept.set(key, real.extractTypeValid(tsconfig, dir))
+        return kept.get(key)!
+      },
+    }
+  })
+  vi.resetModules()
+})
+afterAll(() => {
+  vi.doUnmock("../src/pipeline/extract.ts")
+  vi.resetModules()
 })
 
 removeScratch()

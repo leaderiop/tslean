@@ -305,6 +305,7 @@ describe("incremental runs go through the exactness wrapper (T-P2-97, D-15 decis
       expect(calls).toEqual([{ root: path.resolve(import.meta.dirname, ".."), pkg: "tsir", narrowed: ["packages/tsir/src/a.ts", "packages/tsir/src/b.ts"] }])
     } finally {
       vi.doUnmock("../scripts/mutation-incremental.mjs")
+      vi.resetModules()
     }
   })
 })
