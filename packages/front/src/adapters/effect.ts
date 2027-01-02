@@ -647,9 +647,9 @@ export interface SchemaRef {
  * This is a CANDIDATE domain, read from syntax only (no checker query: it runs
  * outside the lowering, beside it): `S` is the const of that name declared at
  * the top level of the same module. Whether `S` is an Effect Schema is decided
- * by ORIGIN where its value exists: the DRT harness imports it and accepts it
+ * by ORIGIN where its value exists: the DRT harness loads it and accepts it
  * only when `Schema.isSchema` holds of it under the pinned `effect`
- * (`packages/drt/src/schema.ts`, `loadSchema`); anything else stays ASSUMED.
+ * (`packages/drt/src/schema.ts`, `SchemaModules`); anything else stays ASSUMED.
  * Missing a domain is the conservative answer (the parameter keeps its
  * type-derived inputs and its assumption), so the recognizer stays narrow: an
  * imported alias or schema, a generic alias, and a name a type parameter or a

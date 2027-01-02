@@ -21,7 +21,7 @@ import { byKey, describeLean, describeNode, describeUndecided, FAULT_WARNING, fi
 import type { DivergenceRecord, DrtInputDomain, DrtModuleHash, DrtReport, FunctionReport, HarnessRecord, NotRun, SituationCount, SourcesRan } from "./report.ts"
 import { hostZoneName, zonelessProblem, zoneProblem } from "./run-zone.ts"
 import type { DrtZone } from "./run-zone.ts"
-import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
+import { dischargeInputDomain, drawnFrom, SchemaDraw, SchemaFailure, SchemaValue, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import { DEFAULT_PATIENCE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, MadeObject, TsCall, TsCallback, TsFault, TsOutcome, TsRunner, TsRunnerOptions } from "./tsrunner.ts"
@@ -115,7 +115,7 @@ export interface DrtFunction {
    * under sampled port replies and compares the run channel by channel (`effect-gate.ts`, T-P5-11). */
   readonly effect?: DrtEffect
   /** The parameters declared with an Effect schema's decoded type (the manifest's `schemaDomains`, T-P5-12), each with
-   * its schema value when the harness could load it (`loadSchema`; undefined: not exported, or not a schema). A
+   * its schema when the harness could load it (`SchemaModules`; undefined: not exported, or not a schema). A
    * parameter with a loaded schema is drawn from the schema (`schemaArgumentsArbitrary`), and the report records one
    * {@link DrtInputDomain} per domain (`DrtReport.inputDomains`). Absent or empty: every parameter is drawn from its
    * TSIR type. */
@@ -219,13 +219,13 @@ export function functionSeed(seed: number, key: string): number {
  * parameter from its schema and every other one from its TSIR type with the
  * module's literal pools (`schemaArgumentsArbitrary`): no directed pool and no
  * correlation, which would replace a schema-drawn value by one the schema
- * never produced. */
+ * never produced. Such an argument is a `SchemaDraw` until {@link settled} asks the schema for its value. */
 export function caseArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
   const drawn = wideArbitrary(fn, codec, literals)
   const { declared } = fn
   if (declared === undefined) return drawn
-  // No caller can pass a value that TypeScript does not take. Where nobody can say which ones it takes, the drawn one stays.
-  return drawn.map((args) => args.map((arg, i) => fitted(arg, fn.params[i]!, declared.places[i]!, declared.values, codec.types)))
+  // No caller can pass a value that TypeScript does not take. Where nobody can say which ones it takes, the drawn one stays. A schema gives values of its own type.
+  return drawn.map((args) => args.map((arg, i) => arg instanceof SchemaDraw ? arg : fitted(arg, fn.params[i]!, declared.places[i]!, declared.values, codec.types)))
 }
 
 /** The inputs by the TSIR types alone. */
@@ -242,6 +242,14 @@ function wideArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPool
 export function sampleArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown> {
   const args = caseArbitrary(fn, codec, literals)
   return isEffectFunction(fn) ? effectCaseArbitrary(fn.effect, args, codec, literals) : args
+}
+
+/** Raw samples of {@link sampleArbitrary} with the values that the schemas of `fn` give. Throws a `SchemaFailure` when one gives none. */
+async function settled(fn: DrtFunction, samples: readonly unknown[], codec: ValueCodec): Promise<readonly unknown[]> {
+  if (!(fn.schemaDomains ?? []).some((d) => d.schema !== undefined)) return samples
+  if (!isEffectFunction(fn)) return await drawnFrom(samples as readonly unknown[][], fn.params, codec)
+  const args = await drawnFrom((samples as readonly EffectSample[]).map((sample) => sample.args), fn.params, codec)
+  return samples.map((sample, i) => ({ ...(sample as EffectSample), args: args[i]! }))
 }
 
 /** A case from a raw sample of {@link sampleArbitrary}. A sample that the engine has no stack to encode is a `RangeError`, as one too deep to draw
@@ -600,7 +608,9 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
   let outside: string | null = null
   let args: TslValue[] = []
   for (let i = 0; i < fn.params.length && illTypedReason === null; i += 1) {
-    const encoded = codec.encodeAt(raw[i], fn.params[i]!)
+    const given = raw[i]
+    if (given instanceof SchemaDraw) throw new Error(`the schema ${given.domain.schemaId} was not asked for its value`)
+    const encoded = given instanceof SchemaValue ? given.encoded : codec.encodeAt(given, fn.params[i]!)
     if (!encoded.ok) {
       illTypedReason = `argument ${i} does not encode at its type: ${encoded.path}: ${encoded.reason}`
       break
@@ -1046,22 +1056,30 @@ export const casesFor = (fn: DrtFunction, perFunction: number): number => (hasIn
  * value Node is called with (the case's tsl-value decoded at the parameter's type, as {@link nodeCall} decodes it; an
  * ill-typed case's placeholder is `undefined`, which no schema of a parameter accepts), counted by T-P5-07's
  * `dischargeInputDomain`. No case (a declaration that was not run): 0 checked. */
-export function inputDomainsOf(fn: DrtFunction, cases: readonly DrtCase[], codec: ValueCodec): DrtInputDomain[] {
+export async function inputDomainsOf(fn: DrtFunction, cases: readonly DrtCase[], codec: ValueCodec): Promise<DrtInputDomain[]> {
   const domains = [...(fn.schemaDomains ?? [])].sort((a, b) => a.param - b.param)
   if (domains.length === 0) return []
   const tuples = cases.map((c) => (c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!))))
-  return domains.map((d) => {
-    const checked = dischargeInputDomain(fn.key, d, tuples)
+  return await Promise.all(domains.map(async (d): Promise<DrtInputDomain> => {
+    const checked = await dischargeInputDomain(fn.key, d, tuples)
     return { decl: fn.key, param: d.param, schemaId: d.schemaId, drawn: d.schema === undefined ? "type" : "schema", cases: checked.cases, outside: checked.outside }
-  })
+  }))
 }
 
-/** Generate a function's cases: sample `i` is fast-check's run `i` under the
- * function seed, so `path: String(i)` replays it (shrinking). */
-export function generateCases(fn: DrtFunction, seed: number, n: number, codec: ValueCodec, literals: LiteralPools | undefined): DrtCase[] {
-  if (!hasInputs(fn)) return Array.from({ length: n }, (_, i) => caseOf(fn, isEffectFunction(fn) ? { args: [], replies: fn.effect.ports.map(() => []) } : [], i, codec))
-  const samples = fc.sample(sampleArbitrary(fn, codec, literals), { seed, numRuns: n })
-  return samples.map((raw, i) => caseOf(fn, raw, i, codec))
+/** The raw samples of a function's cases: sample `i` is fast-check's run `i` under the function seed, so `path: String(i)` replays it (shrinking). */
+const samplesOf = (fn: DrtFunction, seed: number, n: number, codec: ValueCodec, literals: LiteralPools | undefined): readonly unknown[] => {
+  if (hasInputs(fn)) return fc.sample(sampleArbitrary(fn, codec, literals), { seed, numRuns: n })
+  const none = isEffectFunction(fn) ? { args: [], replies: fn.effect.ports.map(() => []) } : []
+  return Array.from({ length: n }, () => none)
+}
+
+/** Generate the cases of a function that no schema gives a value: one that has such a parameter throws here ({@link drawCases}). */
+export const generateCases = (fn: DrtFunction, seed: number, n: number, codec: ValueCodec, literals: LiteralPools | undefined): DrtCase[] =>
+  samplesOf(fn, seed, n, codec, literals).map((raw, i) => caseOf(fn, raw, i, codec))
+
+/** Generate the cases of any function. Throws a `SchemaFailure` when a schema of its parameters gives no value. */
+export async function drawCases(fn: DrtFunction, seed: number, n: number, codec: ValueCodec, literals: LiteralPools | undefined): Promise<DrtCase[]> {
+  return (await settled(fn, samplesOf(fn, seed, n, codec, literals), codec)).map((raw, i) => caseOf(fn, raw, i, codec))
 }
 
 /** Why a call that was given is no case (T-P6-831). */
@@ -1131,22 +1149,43 @@ const WINDOW = 4
 const tooDeep = (failure: unknown): string | null =>
   isStackLimit(failure) ? `no value could be drawn: the engine had no stack left for one of at most ${DEPTH_LIMIT} levels, so another run may differ (${failure.message})` : null
 
-/** Run one function's cases; a text is why the run leaves the function out: a value of its cases could not be drawn. Nothing
- * was asked of a worker or of the oracle by then. */
-async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolateModules: ReadonlySet<string>): Promise<FunctionRun | string> {
+/** Why the run leaves a function out. `failed`: code of the program took the answer away, so the run is no pass. */
+interface LeftOut {
+  readonly reason: string
+  readonly failed: boolean
+}
+
+/** What a failure to draw the cases of a function makes of it; any other failure is thrown on. */
+function leftOut(failure: unknown): LeftOut {
+  if (failure instanceof SchemaFailure) return { reason: `no generator: ${failure.message}`, failed: true }
+  const why = tooDeep(failure)
+  if (why === null) throw failure
+  return { reason: `no generator: ${why}`, failed: false }
+}
+
+/** Run one function's cases, or say why the run leaves the function out: a value of its cases could not be drawn, or a schema of its parameters gave
+ * no answer. Nothing was asked of a worker or of the oracle by then. */
+async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolateModules: ReadonlySet<string>): Promise<FunctionRun | LeftOut> {
   const seed = functionSeed(opts.seed, fn.key)
   const n = casesFor(fn, opts.casesPerFunction)
+  const unknownDomain = fn.schemaDomains?.find((d) => d.failure !== undefined)
+  if (unknownDomain !== undefined) return { reason: `no generator: the schema ${unknownDomain.schemaId}: ${unknownDomain.failure!}`, failed: true }
   let cases: DrtCase[]
   try {
-    cases = generateCases(fn, seed, n, opts.codec, opts.literals?.get(fn.module))
+    cases = await drawCases(fn, seed, n, opts.codec, opts.literals?.get(fn.module))
   } catch (failure) {
-    const why = tooDeep(failure)
-    if (why === null) throw failure
-    return `no generator: ${why}`
+    return leftOut(failure)
   }
   const drawn = cases.length
   const given = givenCases(fn, cases, opts)
   pushAll(cases, given.cases)
+  // Before any case runs: a schema that gives no answer leaves nothing half done.
+  let inputDomains: readonly DrtInputDomain[]
+  try {
+    inputDomains = await inputDomainsOf(fn, cases, opts.codec)
+  } catch (failure) {
+    return leftOut(failure)
+  }
   let givenOk = 0
   const texts = new Map<number, string>()
   const answers = new Set<string>()
@@ -1266,7 +1305,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     ...(situations.size === 0 ? {} : { situations: sortedRecord(situations) }),
     ...(notCompared.length === 0 ? {} : { notCompared }),
   }
-  return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults }
+  return { report, inputDomains, divergent, harness, faults }
 }
 
 /** A request no oracle can answer with a value: an unknown declaration id
@@ -1400,17 +1439,21 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   const shrinker = openCaseProbe(env(1), fn.mutatesCaptures ? "per-call" : "per-module")
   const last: { v: CaseRun | null } = { v: null }
   let ended: { readonly shrinkEnded?: string } = {}
-  const noStack = (): void => { ended = { shrinkEnded: `the engine had no stack left while a smaller input was looked for (${STACK_LIMIT}), so another run may find a smaller one` } }
+  const endedBy = (failure: unknown): boolean => {
+    const noAnswer = failure instanceof SchemaFailure
+    if (!noAnswer && tooDeep(failure) === null) return false
+    ended = { shrinkEnded: noAnswer ? `no smaller input was looked for: ${failure.message}` : `the engine had no stack left while a smaller input was looked for (${STACK_LIMIT}), so another run may find a smaller one` }
+    return true
+  }
   try {
     const arb = fc.limitShrink(sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
     const details = await fc.check(
       fc.asyncProperty(arb, async (raw) => {
         let c: DrtCase
         try {
-          c = caseOf(fn, raw, first.index, opts.codec)
+          c = caseOf(fn, (await settled(fn, [raw], opts.codec))[0], first.index, opts.codec)
         } catch (failure) {
-          if (tooDeep(failure) === null) throw failure
-          noStack()
+          if (!endedBy(failure)) throw failure
           return true // No step: the input cannot be made a case.
         }
         const r = await shrinker.runCase(fn, c)
@@ -1423,12 +1466,17 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
       { seed, path: String(first.index), numRuns: first.index + 1 },
     ).catch((failure: unknown) => {
       // The divergence recurred: it stands without a smaller input when a step of the shrinking is too deep to draw.
-      if (tooDeep(failure) === null) throw failure
-      noStack()
+      if (!endedBy(failure)) throw failure
       return null
     })
     if (details === null || !details.failed || details.counterexample === null) return { ...base, ...ended, status: "confirmed", minimal: null }
-    const minimalCase = caseOf(fn, details.counterexample[0], first.index, opts.codec)
+    let minimalCase: DrtCase
+    try {
+      minimalCase = caseOf(fn, (await settled(fn, [details.counterexample[0]], opts.codec))[0], first.index, opts.codec)
+    } catch (failure) {
+      if (!endedBy(failure)) throw failure
+      return { ...base, ...ended, status: "confirmed", minimal: null }
+    }
     // The reported minimum is re-run once more on fresh processes.
     const finalRun = openCaseProbe(env(full), "per-call")
     try {
@@ -1522,6 +1570,8 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   for (const [lane, ms] of partitionModules(runnable, jobs)) for (const m of ms) laneOf.set(m, lane)
   const runs = new Map<string, FunctionRun>()
   const pendingWarnings: string[] = []
+  /** One of each function whose schema gave no answer. */
+  const unanswered: HarnessRecord[] = []
   const [ranAsEs, mayHaveRunAsEs] = [new Set<string>(), new Set<string>()]
   const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs, opts.patienceMs), workers: new Map(), ledgers: new Map() }))
   try {
@@ -1536,9 +1586,10 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
         while (next < mine.length) {
           const fn = mine[next++]!
           const r = await runFunction(fn, lane, opts, isolateModules)
-          if (typeof r === "string") {
-            notRun.push({ key: fn.key, exported: true, reason: r })
-            log(`${fn.key}: not run, ${r}`)
+          if ("reason" in r) {
+            notRun.push({ key: fn.key, exported: true, reason: r.reason })
+            if (r.failed) unanswered.push({ key: fn.key, caseIndex: -1, input: [], detail: r.reason })
+            log(`${fn.key}: not run, ${r.reason}`)
           } else {
             runs.set(fn.key, r)
             log(`${fn.key}: ${r.report.cases} cases, ok ${r.report.ok}, throw ${r.report.throw}, outside ${r.report.outOfModel}, divergences ${r.report.divergences}, harness ${r.report.harness}`)
@@ -1613,11 +1664,11 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     }
   }
   // Records with no run of their own follow the runs' (the order `mergeReports` restores).
-  const harness = ran.flatMap((f) => runs.get(f.key)!.harness)
+  const harness = ran.flatMap((f) => runs.get(f.key)!.harness).concat(unanswered.sort(byKey))
   if (unsolicited > 0) harness.push({ key: ORACLE_RECORD, caseIndex: -1, input: [], detail: tooManyLines(unsolicited) })
   // Every domain of a declaration this run read: a run one from its cases, a not-run one with none checked. A shard
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))
-  const inputDomains = [...ran.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
+  const inputDomains = [...ran.flatMap((f) => runs.get(f.key)!.inputDomains), ...(await Promise.all(sorted.filter((f) => notRunKeys.has(f.key)).map((f) => inputDomainsOf(f, [], opts.codec)))).flat()]
   return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains, ranAsEs, mayHaveRunAsEs), zone)
 }

@@ -13,8 +13,8 @@ export type { HiddenKeys } from "./own-keys.ts"
 export * from "./pools.ts"
 export * from "./report.ts"
 export * from "./run-zone.ts"
-// Effect Schema input domains (T-P5-07): the CLI loads a domain's schema (`loadSchema`); `schema.ts` stays the one
-// module importing Effect's unstable arbitrary.
-export { inSchemaDomain, loadSchema } from "./schema.ts"
+// Effect Schema input domains (T-P5-07): the CLI loads a domain's schema (`SchemaModules`), which runs in a thread of its own; `schema-draw.ts` is the
+// one module importing Effect's unstable arbitrary, and only that thread loads it.
+export { SchemaFailure, SchemaModules } from "./schema.ts"
 export type { InputSchema, SchemaParam } from "./schema.ts"
 export * from "./zones.ts"

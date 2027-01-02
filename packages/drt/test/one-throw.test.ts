@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { workerFlags } from "../src/tsrunner.ts"
+import { workerFlags } from "../src/clean-start.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 // T-P6-604: Node 22 without its start-up snapshot, as Fedora builds it, reports each uncaught throw of a worker twice. `--no-node-snapshot` makes

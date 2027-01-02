@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, leftEnded, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, SchemaModules, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, leftEnded, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, realFiles, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -270,15 +270,17 @@ export const runDrtCommand = failingOnDefects(async (argv: readonly string[]): P
   // SIGINT and SIGTERM kill what the run started and remove what it created (T-RUN-13); installed for the run.
   const guard = installInterruptCleanup()
   const temporary: string[] = []
+  const schemas = new SchemaModules()
   try {
-    return await drtRun(args, argv, timeoutSeconds, guard, temporary)
+    return await drtRun(args, argv, timeoutSeconds, guard, temporary, schemas)
   } finally {
+    schemas.close()
     for (const dir of temporary) removeTree(dir)
     guard.dispose()
   }
 })
 
-async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: number, guard: InterruptGuard, temporary: string[]): Promise<number> {
+async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: number, guard: InterruptGuard, temporary: string[], schemas: SchemaModules): Promise<number> {
   const root = resolve(args.root)
   let modules: readonly TsirModule[]
   let schemaDomains: readonly GoldenSchemaDomain[]
@@ -368,8 +370,9 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     guard.track(work)
     form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, signal: guard.signal })
   }
-  // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
-  const functions = (await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot), form.fileOf)).map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))
+  // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12), by the process that draws.
+  const draws = args.shard !== null || (args.jobs === 1 && args.zone === null && !args.zones)
+  const functions = (draws ? await withSchemaDomains(schemas, selected, schemaDomains, join(root, CORPUS.sourceRoot), form.fileOf) : selected).map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))
   const runnable = functions.filter((f) => f.exported && f.refused === null)
   // From the whole corpus, not the `--only` selection: a replay runs exactly
   // the cases the full run gave that declaration.

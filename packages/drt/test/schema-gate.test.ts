@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "../src/arbitrary.ts"
-import { caseArbitrary, functionSeed, generateCases, inputDomainsOf, makeCase, runDrt } from "../src/run.ts"
-import { loadSchema } from "../src/schema.ts"
+import { caseArbitrary, drawCases, functionSeed, generateCases, inputDomainsOf, makeCase, runDrt } from "../src/run.ts"
+import { SchemaModules } from "../src/schema.ts"
 import { mergeReports } from "../src/report.ts"
 import type { DrtFunction } from "../src/run.ts"
 import type { SchemaParam } from "../src/schema.ts"
@@ -32,6 +32,8 @@ const SCHEMA_ID = `${MODULE}#RoleName`
 const STR: TsirType = { k: "str" }
 const codec = valueCodec(typeTable([]))
 
+const schemas = new SchemaModules()
+afterAll(() => schemas.close())
 let roleName: SchemaParam
 const describeRole = (domains: readonly SchemaParam[] | undefined): DrtFunction => ({
   key: DECL,
@@ -51,67 +53,73 @@ const describeRole = (domains: readonly SchemaParam[] | undefined): DrtFunction 
 })
 
 beforeAll(async () => {
-  roleName = { param: 0, schemaId: SCHEMA_ID, schema: await loadSchema(join(REPO, "fixtures", MODULE), "RoleName") }
+  roleName = { param: 0, schemaId: SCHEMA_ID, schema: await schemas.load(join(REPO, "fixtures", MODULE), "RoleName") }
   expect(roleName.schema).toBeDefined()
 })
 
-const casesOf = (fn: DrtFunction) => generateCases(fn, functionSeed(SEED, fn.key), CASES, codec, undefined)
+const casesOf = (fn: DrtFunction) => drawCases(fn, functionSeed(SEED, fn.key), CASES, codec, undefined)
+/** The two arguments of each case. */
+const tuplesOf = async (fn: DrtFunction, literals?: { readonly strings: readonly string[] }): Promise<unknown[][]> =>
+  (await drawCases(fn, SEED, CASES, codec, literals as never)).map((c) => c.args.map((a) => codec.decode(a, STR)))
 
 describe("caseArbitrary draws a loaded schema domain from its schema (T-P5-12)", () => {
-  it("every `role` drawn is a RoleName; the other parameter is drawn from its TSIR type", () => {
-    const tuples = fc.sample(caseArbitrary(describeRole([roleName]), codec, undefined), { seed: SEED, numRuns: CASES })
+  it("every `role` drawn is a RoleName; the other parameter is drawn from its TSIR type", async () => {
+    const tuples = await tuplesOf(describeRole([roleName]))
     expect(tuples.every((t) => typeof t[0] === "string" && /^[a-z]+$/.test(t[0]))).toBe(true)
     // `subject` keeps the type-derived strings: some of them are not RoleNames (it is not drawn from the schema).
     expect(tuples.some((t) => typeof t[1] === "string" && !/^[a-z]+$/.test(t[1]))).toBe(true)
   })
 
-  it("the parameters not drawn from a schema keep the module's literal pools", () => {
-    const literals = { strings: ["literal-Subject-1"] }
-    const tuples = fc.sample(caseArbitrary(describeRole([roleName]), codec, literals), { seed: SEED, numRuns: CASES })
+  it("the parameters not drawn from a schema keep the module's literal pools", async () => {
+    const tuples = await tuplesOf(describeRole([roleName]), { strings: ["literal-Subject-1"] })
     expect(tuples.some((t) => t[1] === "literal-Subject-1")).toBe(true)
     expect(tuples.every((t) => /^[a-z]+$/.test(t[0] as string))).toBe(true)
   })
 
-  it("the run's cases are the domain's evidence: drawn from the schema, every argument checked, none outside", () => {
+  it("the run's cases are the domain's evidence: drawn from the schema, every argument checked, none outside", async () => {
     const fn = describeRole([roleName])
-    const cases = casesOf(fn)
+    const cases = await casesOf(fn)
     expect(cases.some((c) => c.illTyped)).toBe(false)
-    expect(inputDomainsOf(fn, cases, codec)).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "schema", cases: CASES, outside: 0 }])
+    expect(await inputDomainsOf(fn, cases, codec)).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "schema", cases: CASES, outside: 0 }])
   })
 
-  it("the mutation that draws the parameter from its TSIR type instead of its schema leaves arguments outside the domain", () => {
+  it("the mutation that draws the parameter from its TSIR type instead of its schema leaves arguments outside the domain", async () => {
     // The same declaration, its cases drawn with no schema domain (the type-derived generator), checked against the domain.
-    const typeDrawn = casesOf(describeRole(undefined))
-    const [d] = inputDomainsOf(describeRole([roleName]), typeDrawn, codec) as [DrtInputDomain]
+    const typeDrawn = await casesOf(describeRole(undefined))
+    const [d] = await inputDomainsOf(describeRole([roleName]), typeDrawn, codec) as [DrtInputDomain]
     expect(d.cases).toBe(CASES)
     expect(d.outside).toBeGreaterThan(0)
   })
 
-  it("a domain whose schema did not load draws exactly the type-derived cases, and checks none", () => {
+  it("a domain whose schema did not load draws exactly the type-derived cases, and checks none", async () => {
     const unloaded: SchemaParam = { param: 0, schemaId: SCHEMA_ID, schema: undefined }
     const fn = describeRole([unloaded])
     const plain = fc.sample(argumentsArbitrary(fn.params, codec), { seed: SEED, numRuns: 50 })
     expect(fc.sample(caseArbitrary(fn, codec, undefined), { seed: SEED, numRuns: 50 })).toEqual(plain)
-    expect(inputDomainsOf(fn, casesOf(fn), codec)).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "type", cases: 0, outside: 0 }])
+    expect(await inputDomainsOf(fn, await casesOf(fn), codec)).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "type", cases: 0, outside: 0 }])
   })
 
-  it("a declaration with no domain records none; one with no case (not run) checks none", () => {
-    expect(inputDomainsOf(describeRole(undefined), casesOf(describeRole(undefined)), codec)).toEqual([])
-    expect(inputDomainsOf(describeRole([roleName]), [], codec)).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "schema", cases: 0, outside: 0 }])
+  it("a declaration with no domain records none; one with no case (not run) checks none", async () => {
+    expect(await inputDomainsOf(describeRole(undefined), await casesOf(describeRole(undefined)), codec)).toEqual([])
+    expect(await inputDomainsOf(describeRole([roleName]), [], codec)).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "schema", cases: 0, outside: 0 }])
   })
 
-  it("an ill-typed case's argument is checked as undefined: outside the domain", () => {
+  it("an ill-typed case's argument is checked as undefined: outside the domain", async () => {
     const fn = describeRole([roleName])
     const bad = makeCase(fn, [42, "x"], 0, codec)
     expect(bad.illTyped).toBe(true)
-    const [d] = inputDomainsOf(fn, [makeCase(fn, ["abc", "x"], 1, codec), bad], codec) as [DrtInputDomain]
+    const [d] = await inputDomainsOf(fn, [makeCase(fn, ["abc", "x"], 1, codec), bad], codec) as [DrtInputDomain]
     expect(d).toMatchObject({ cases: 2, outside: 1 })
   })
 
-  it("a case whose argument the schema rejects is counted outside the domain", () => {
+  it("a case whose argument the schema rejects is counted outside the domain", async () => {
     const fn = describeRole([roleName])
-    const [d] = inputDomainsOf(fn, [makeCase(fn, ["abc", "Z"], 0, codec), makeCase(fn, ["Abc", "Z"], 1, codec)], codec) as [DrtInputDomain]
+    const [d] = await inputDomainsOf(fn, [makeCase(fn, ["abc", "Z"], 0, codec), makeCase(fn, ["Abc", "Z"], 1, codec)], codec) as [DrtInputDomain]
     expect(d).toMatchObject({ cases: 2, outside: 1 })
+  })
+
+  it("the generator for functions without a schema gives no case where a schema was not asked", () => {
+    expect(() => generateCases(describeRole([roleName]), SEED, 1, codec, undefined)).toThrow(`the schema ${SCHEMA_ID} was not asked for its value`)
   })
 })
 
@@ -177,6 +185,63 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
       expect(report.functions.map((f) => [f.key, f.cases, f.outOfModel])).toEqual([[DECL, 12, 12]])
       expect(report.inputDomains).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "schema", cases: 12, outside: 0 }])
     }, 60_000)
+  })
+
+  describe("a module of a schema and a model that answers every case wrongly (T-P6-868)", () => {
+    const INT: TsirType = { k: "num" }
+    let dir = ""
+    beforeAll(() => {
+      dir = mkdtempSync(join(tmpdir(), "tsl-schema-wrong-"))
+      writeFileSync(join(dir, "oracle.mjs"), [
+        "import { createInterface } from \"node:readline\"",
+        "for await (const line of createInterface({ input: process.stdin })) {",
+        "  const { fn } = JSON.parse(line)",
+        "  process.stdout.write(JSON.stringify(fn === \"v:m.mjs#f\" ? { ok: { int: \"999999\" } } : fn === \"v:n.mjs#f\" ? { fail: \"unsupported\" } : { error: \"unknown function \" + fn }) + \"\\n\")",
+        "}",
+        "",
+      ].join("\n"))
+      writeFileSync(join(dir, "n.mjs"), "export const f = (s) => s.length\n")
+    })
+    afterAll(() => {
+      if (dir !== "") rmSync(dir, { recursive: true, force: true })
+    })
+
+    /** The report of `f` of a module with `first` at its top and `check` in its schema, beside one of a function without a schema. */
+    const reportOf = async (first: string, check = "", limitMs?: number): Promise<DrtReport> => {
+      const file = join(dir, "m.mjs")
+      writeFileSync(file, `import { Schema } from ${JSON.stringify(join(REPO, "node_modules/effect/dist/index.js"))}\n${first}\nexport const S = Schema.String.check(Schema.isPattern(/^[a-z]+$/))${check}\nexport const f = (s) => s.length\n`)
+      const own = new SchemaModules(limitMs)
+      try {
+        const domain = await own.load(file, "S").then((schema) => ({ schema }), (failure: Error) => ({ schema: undefined, failure: failure.message }))
+        const plain = { ...describeRole(undefined), key: "v:n.mjs#f", module: "n.mjs", name: "f", params: [STR], result: INT, modulePath: join(dir, "n.mjs") }
+        const fn: DrtFunction = { ...plain, key: "v:m.mjs#f", module: "m.mjs", modulePath: file, schemaDomains: [{ param: 0, schemaId: "m.mjs#S", ...domain }] }
+        return await runDrt({ functions: [fn, plain], modules: [{ path: "m.mjs", tsirHash: "h" }, { path: "n.mjs", tsirHash: "h" }], codec, oracle: { command: process.execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, seed: 7, casesPerFunction: 12, timeoutMs: 20_000, profile: "pr" })
+      } finally {
+        own.close()
+      }
+    }
+
+    it("the verdict is `fail` whatever built-in the module changes: one BigInt for all numbers made it `pass`", async () => {
+      const plain = await reportOf("")
+      expect([plain.verdict, plain.totals.agree, plain.totals.divergences]).toEqual(["fail", 0, 12])
+      const changed = await reportOf("const B = globalThis.BigInt; globalThis.BigInt = Object.assign(() => B(1), { asUintN: B.asUintN, asIntN: B.asIntN, prototype: B.prototype })")
+      expect([changed.verdict, changed.totals.agree, changed.totals.divergences]).toEqual(["fail", 0, 12])
+      expect(changed.inputDomains).toEqual(plain.inputDomains)
+    }, 180_000)
+
+    it.each([
+      ["a module that ends the process", "process.exit(0)", "", undefined, "type", "its module ended its thread before it answered (exit code 0)"],
+      ["a module that never returns", "for (;;) {}", "", 3000, "type", "its module gave no answer within 3000 ms"],
+      ["a check that ends the process", "", ".check(Schema.makeFilter(() => process.exit(0)))", undefined, "schema", "its module ended its thread before it answered (exit code 0)"],
+    ] as const)("%s is no result: the run fails and says why at the declaration, and the others run", async (_, first, check, limitMs, drawn, why) => {
+      const report = await reportOf(first, check, limitMs)
+      const reason = `no generator: the schema m.mjs#S: ${why}`
+      expect(report.verdict).toBe("fail")
+      expect(report.notRun).toEqual([{ key: "v:m.mjs#f", exported: true, reason }])
+      expect(report.harness).toEqual([{ key: "v:m.mjs#f", caseIndex: -1, input: [], detail: reason }])
+      expect(report.inputDomains).toEqual([{ decl: "v:m.mjs#f", param: 0, schemaId: "m.mjs#S", drawn, cases: 0, outside: 0 }])
+      expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:n.mjs#f", 12]])
+    }, 180_000)
   })
 
   it("a shard report from before T-P5-12 (no inputDomains) merges to an empty list", () => {

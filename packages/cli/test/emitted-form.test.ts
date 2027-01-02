@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it, vi } from "vitest"
-import { openTsRunner } from "@ts-lean/drt"
+import { SchemaModules, openTsRunner } from "@ts-lean/drt"
 import { withSchemaDomains } from "../src/pipeline/drt-corpus.ts"
 import { emittedForm, type EmittedForm } from "../src/pipeline/emitted-form.ts"
 
@@ -237,12 +237,17 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
   it("a schema that inputs are drawn from is loaded out of the output too", async () => {
     const dir = projectOf({ "n.ts": 'import { Schema } from "effect"\nexport const N = Schema.Number\n', "a.ts": 'import { N } from "./n"\nexport const Same = N\n' })
     symlinkSync(join(REPOSITORY, "packages/drt/node_modules"), join(dir, "node_modules"))
-    const domains = [{ decl: "v:a.ts#f", param: 0, schema: { module: "a.ts", name: "Same", exported: true } }] as unknown as Parameters<typeof withSchemaDomains>[1]
-    const own = [{ key: "v:a.ts#f" }] as unknown as Parameters<typeof withSchemaDomains>[0]
+    const domains = [{ decl: "v:a.ts#f", param: 0, schema: { module: "a.ts", name: "Same", exported: true } }] as unknown as Parameters<typeof withSchemaDomains>[2]
+    const own = [{ key: "v:a.ts#f" }] as unknown as Parameters<typeof withSchemaDomains>[1]
     const { fileOf } = await formOf(dir, ["a.ts", "n.ts"])
-    // vitest would load the source, which Node does not: without it only the output is left.
+    // Without the source only the output is left.
     rmSync(join(dir, "a.ts"))
-    const [f] = await withSchemaDomains(own, domains, dir, fileOf)
-    expect(f!.schemaDomains?.[0]).toMatchObject({ param: 0, schemaId: "a.ts#Same", schema: expect.anything() })
+    const schemas = new SchemaModules()
+    try {
+      const [f] = await withSchemaDomains(schemas, own, domains, dir, fileOf)
+      expect(f!.schemaDomains?.[0]).toMatchObject({ param: 0, schemaId: "a.ts#Same", schema: expect.anything() })
+    } finally {
+      schemas.close()
+    }
   })
 })

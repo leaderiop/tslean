@@ -2,29 +2,31 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import * as fc from "fast-check"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { Schema } from "effect"
 
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { arbitraryFor } from "../src/arbitrary.ts"
+import { PINNED_EFFECT_VERSION, SchemaSampleError, inSchemaDomain, sampleSchema } from "../src/schema-draw.ts"
 import {
   MAX_SCHEMA_SEED,
-  PINNED_EFFECT_VERSION,
-  SchemaSampleError,
+  SchemaDraw,
+  SchemaFailure,
+  SchemaModules,
+  SchemaValue,
   dischargeInputDomain,
-  inSchemaDomain,
-  loadSchema,
-  sampleSchema,
+  drawnFrom,
   schemaArbitrary,
   schemaArgumentsArbitrary,
+  type InputSchema,
   type SchemaParam,
 } from "../src/schema.ts"
 import { withProject } from "../../front/src/project.ts"
 import { schemaInputDomains, type SchemaInputDomain } from "../../front/src/adapters/effect.ts"
 
 /** T-P5-07 — Effect Schema as input domains: the front end finds the parameters declared with a schema's decoded type,
- * DRT draws them from the schema (Effect's own Arbitrary behind a fast-check adapter), and the input-domain assumption
+ * DRT draws them from the schema (Effect's own Arbitrary, in the thread of the schema's module, by a seed of fast-check), and the input-domain assumption
  * is counted: how many arguments were checked, and how many fail the schema's validator. The level those counts are worth
  * is `judgeInputDomain`'s (packages/cli/test/claims.test.ts), not DRT's (D-08, T-TRK-56). */
 
@@ -39,6 +41,10 @@ const FIXTURES = join(REPO, "fixtures")
 let corpusDomains: SchemaInputDomain[] | undefined
 const domains = (): SchemaInputDomain[] =>
   (corpusDomains ??= withProject({ tsconfig: "tsconfig.json", repoRoot: FIXTURES }, (p) => schemaInputDomains(p.sourceFiles, FIXTURES)))
+
+const schemas = new SchemaModules()
+afterAll(() => schemas.close())
+const loadSchema = (path: string, name: string): Promise<InputSchema | undefined> => schemas.load(path, name)
 
 /** The schema value of a recorded domain, when it is exported. */
 const paramOf = async (d: SchemaInputDomain): Promise<SchemaParam> => ({
@@ -149,23 +155,24 @@ describe("the Effect Arbitrary adapter", () => {
     expect(a.every((v) => /^[a-z]+$/.test(v))).toBe(true)
   })
 
-  it("schemaArbitrary draws only values in the schema's domain, reproducibly under one fast-check seed", () => {
-    const S = Schema.Struct({ id: Schema.String, qty: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 10 })) })
-    const draw = (): unknown[] => fc.sample(schemaArbitrary(S), { seed: SEED, numRuns: RUNS })
-    const values = draw()
-    expect(values).toHaveLength(RUNS)
-    expect(values.every((v) => inSchemaDomain(S, v))).toBe(true)
-    // each draw takes its own fast-check seed: 200 copies of one value would be no evidence
-    expect(new Set(values.map((v) => JSON.stringify(v))).size).toBeGreaterThan(RUNS / 2)
-    expect(draw()).toEqual(values)
-    fc.assert(fc.property(schemaArbitrary(RoleLike), (v) => inSchemaDomain(RoleLike, v)), { seed: SEED, numRuns: RUNS })
-  })
-
-  it("does not shrink: a failing property reports the drawn value", () => {
-    const out = fc.check(fc.property(schemaArbitrary(RoleLike), (v) => v.length < 3), { seed: SEED, numRuns: RUNS })
+  it("schemaArbitrary draws a seed for each value, reproducibly under one fast-check seed, and does not shrink it", () => {
+    const domain = { param: 0, schemaId: "m.ts#S", schema: {} as InputSchema }
+    const draw = (): SchemaDraw[] => fc.sample(schemaArbitrary(domain), { seed: SEED, numRuns: RUNS })
+    const seeds = draw().map((d) => d.seed)
+    // each draw takes its own seed of Effect: 200 copies of one value would be no evidence
+    expect(new Set(seeds).size).toBeGreaterThan(RUNS / 2)
+    expect(draw().map((d) => d.seed)).toEqual(seeds)
+    const out = fc.check(fc.property(schemaArbitrary(domain), () => false), { seed: SEED, numRuns: RUNS })
     expect(out.failed).toBe(true)
     expect(out.numShrinks).toBe(0)
     expect(MAX_SCHEMA_SEED).toBe(2 ** 31 - 1)
+  })
+
+  it("the values of many seeds are in the schema's domain, and not one value again and again", () => {
+    const S = Schema.Struct({ id: Schema.String, qty: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 10 })) })
+    const values = Array.from({ length: RUNS }, (_, seed) => sampleSchema(S, { seed, count: 1 })[0]!)
+    expect(values.every((v) => inSchemaDomain(S, v))).toBe(true)
+    expect(new Set(values.map((v) => JSON.stringify(v))).size).toBeGreaterThan(RUNS / 2)
   })
 
   it("a schema whose checks reject every candidate is a SchemaSampleError, never an unchecked value", () => {
@@ -190,14 +197,20 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
    * which would make this a spawning test): it encodes at its TSIR type and the oracle's decoders accept it. */
   const encodes = (raw: readonly unknown[]): boolean =>
     fn.params.every((t, i) => {
-      const e = codec.encodeAt(raw[i], t)
+      const e = raw[i] instanceof SchemaValue ? raw[i].encoded : codec.encodeAt(raw[i], t)
       return e.ok && codec.inhabits(e.value, t) === null
     })
+
+  /** The argument tuples as Node gets them: a value of the schema is what it encodes to. */
+  const plain = (tuples: readonly (readonly unknown[])[]): unknown[][] =>
+    tuples.map((raw) => raw.map((x, i) => (x instanceof SchemaValue && x.encoded.ok ? codec.decode(x.encoded.value, fn.params[i]!) : x)))
+  const drawn = async (p: SchemaParam, numRuns: number): Promise<unknown[][]> =>
+    await drawnFrom(fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns }), fn.params, codec)
 
   it("the type-derived generator leaves the domain: it draws strings RoleName rejects, and they are counted outside", async () => {
     const p = await paramOf(role())
     const typed = fc.sample(arbitraryFor(STR, codec), { seed: SEED, numRuns: RUNS }).map((v) => [v, "alice"])
-    const d = dischargeInputDomain(decl, p, typed)
+    const d = await dischargeInputDomain(decl, p, typed)
     expect(d).toMatchObject({ schemaReachable: true, cases: RUNS })
     expect(d.outside).toBeGreaterThan(0)
   })
@@ -205,13 +218,14 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
   it("DRT draws `role` from the RoleName schema, every case encodes at its TSIR type and runs, and no case is outside the domain", async () => {
     const p = await paramOf(role())
     expect(p.schema).toBeDefined()
-    const tuples = fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns: RUNS })
-    expect(tuples.filter((raw) => !encodes(raw))).toEqual([])
+    const raws = await drawn(p, RUNS)
+    expect(raws.filter((raw) => !encodes(raw))).toEqual([])
+    const tuples = plain(raws)
     // the evidence is 200 drawn roles, not one role 200 times
     expect(new Set(tuples.map(([r]) => r)).size).toBeGreaterThan(1)
     const mod = (await import(fn.modulePath)) as { describeRole: (role: string, subject: string) => string }
     for (const [r, s] of tuples) expect(mod.describeRole(r as string, s as string)).toBe(`${String(s)} has role ${String(r)}`)
-    const d = dischargeInputDomain(decl, p, tuples)
+    const d = await dischargeInputDomain(decl, p, tuples)
     expect(d).toEqual({ decl, param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName", schemaReachable: true, cases: RUNS, outside: 0 })
   })
 
@@ -220,16 +234,16 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     const p = await paramOf(sig)
     expect(p.schema).toBeUndefined()
     const count = { decl: sig.decl, param: p.param, schemaId: "apps/schema-struct-widening.ts#Signature", schemaReachable: false, cases: 0, outside: 0 }
-    expect(dischargeInputDomain(sig.decl, p, [])).toEqual(count)
-    expect(dischargeInputDomain(sig.decl, p, [["x"], ["y"]])).toEqual(count)
+    expect(await dischargeInputDomain(sig.decl, p, [])).toEqual(count)
+    expect(await dischargeInputDomain(sig.decl, p, [["x"], ["y"]])).toEqual(count)
   })
 
   it("a single argument outside the schema is counted", async () => {
     const p = await paramOf(role())
-    const drawn = fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns: RUNS - 1 })
-    const tuples = drawn.slice(0, 100).concat([["ABC", "alice"]], drawn.slice(100))
+    const inside = plain(await drawn(p, RUNS - 1))
+    const tuples = inside.slice(0, 100).concat([["ABC", "alice"]], inside.slice(100))
     expect(tuples).toHaveLength(RUNS)
-    const d = dischargeInputDomain(decl, p, tuples)
+    const d = await dischargeInputDomain(decl, p, tuples)
     expect(d).toMatchObject({ schemaReachable: true, cases: RUNS, outside: 1 })
   })
 
@@ -237,20 +251,113 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     // The same RoleName schema, recorded for the second parameter: the discharge must read `args[1]`.
     const p0 = await paramOf(role())
     const p: SchemaParam = { ...p0, param: 1 }
-    const roles = fc.sample(schemaArbitrary(p.schema!) as fc.Arbitrary<unknown>, { seed: SEED, numRuns: RUNS })
+    const roles = plain(await drawn(p0, RUNS)).map(([r]) => r)
     // position 0 in RoleName, position 1 outside it on every case: every argument at the domain's parameter is outside
-    const wrong = dischargeInputDomain(decl, p, roles.map((r) => [r, "ABC"]))
+    const wrong = await dischargeInputDomain(decl, p, roles.map((r) => [r, "ABC"]))
     expect(wrong).toMatchObject({ param: 1, schemaReachable: true, cases: RUNS, outside: RUNS })
     // a partial count: the first 50 cases outside at position 1, the rest inside
-    const mixed = dischargeInputDomain(decl, p, roles.map((r, i) => (i < 50 ? [r, "ABC"] : ["ABC", r])))
+    const mixed = await dischargeInputDomain(decl, p, roles.map((r, i) => (i < 50 ? [r, "ABC"] : ["ABC", r])))
     expect(mixed).toMatchObject({ param: 1, schemaReachable: true, cases: RUNS, outside: 50 })
     // only position 1 in the domain (position 0 outside it on every case): none outside
-    const right = dischargeInputDomain(decl, p, roles.map((r) => ["ABC", r]))
+    const right = await dischargeInputDomain(decl, p, roles.map((r) => ["ABC", r]))
     expect(right).toEqual({ decl, param: 1, schemaId: "apps/schema-alias-widening.ts#RoleName", schemaReachable: true, cases: RUNS, outside: 0 })
   })
 
   it("no case is counted as no case, with the schema reachable", async () => {
-    const d = dischargeInputDomain(decl, await paramOf(role()), [])
+    const d = await dischargeInputDomain(decl, await paramOf(role()), [])
     expect(d).toMatchObject({ schemaReachable: true, cases: 0, outside: 0 })
   })
+})
+
+describe("the module of a schema has a thread of its own (T-P6-868)", () => {
+  /** A module with the schema `S` of texts of small letters, after `first`. */
+  const moduleOf = (dir: string, name: string, first: string, check = ""): string => {
+    const file = join(dir, `${name}.mjs`)
+    writeFileSync(file, `import { Schema } from ${JSON.stringify(join(REPO, "node_modules/effect/dist/index.js"))}\n${first}\nexport const S = Schema.String.check(Schema.isPattern(/^[a-z]+$/))${check}\nexport const no = 1\n`)
+    return file
+  }
+  const inDir = async (run: (dir: string) => Promise<void>): Promise<void> => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-schema-thread-"))
+    try {
+      await run(dir)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  const failureOf = async (answer: Promise<unknown>): Promise<string> => {
+    const failure = await answer.then(() => "an answer", (e: unknown) => e)
+    expect(failure).toBeInstanceOf(SchemaFailure)
+    return (failure as SchemaFailure).message
+  }
+
+  it("what it changes stays there, and its values are those of Effect's sampler for the same seeds", () => inDir(async (dir) => {
+    const own = new SchemaModules()
+    try {
+      const before = [globalThis.BigInt, Array.prototype.toReversed]
+      const file = moduleOf(dir, "changes", "globalThis.BigInt = () => 1n; Array.prototype.toReversed = () => []; globalThis.met = 1")
+      const schema = (await own.load(file, "S"))!
+      expect([globalThis.BigInt, Array.prototype.toReversed]).toEqual(before)
+      expect("met" in globalThis).toBe(false)
+      const Same = Schema.String.check(Schema.isPattern(/^[a-z]+$/))
+      const plainOne = (await own.load(moduleOf(dir, "plain", ""), "S"))!
+      const seeds = [1, 2, 3, 99]
+      expect(await plainOne.draw(seeds, STR, codec)).toEqual(seeds.map((seed) => codec.encodeAt(sampleSchema(Same, { seed, count: 1 })[0], STR)))
+      expect(await plainOne.accepts(["abc", "ABC", undefined, 1])).toEqual([true, false, false, false])
+      expect((await schema.draw(seeds, { k: "num" }, codec)).map((e) => e.ok)).toEqual([false, false, false, false])
+      expect(await own.load(file, "no")).toBeUndefined()
+      expect(await own.load(file, "missing")).toBeUndefined()
+    } finally {
+      own.close()
+    }
+  }), 120_000)
+
+  it.each([
+    ["ends the process", "process.exit(0)", "", /^its module ended its thread before it answered \(exit code 0\)$/],
+    ["waits for what never comes", "await new Promise(() => {})", "", /^its module ended its thread before it answered \(exit code 13\)$/],
+    ["does not load", "throw new Error('no such luck')", "", /^its module does not load: no such luck$/],
+    ["never returns", "for (;;) {}", "", /^its module gave no answer within \d+ ms$/],
+  ] as const)("one that %s gives no schema, and says why", (_, first, check, why) => inDir(async (dir) => {
+    const own = new SchemaModules(first.startsWith("for") ? 3000 : undefined)
+    try {
+      const file = moduleOf(dir, "m", first, check)
+      expect(await failureOf(own.load(file, "S"))).toMatch(why)
+      // It is not asked again.
+      expect(await failureOf(own.load(file, "S"))).toMatch(why)
+    } finally {
+      own.close()
+    }
+  }), 120_000)
+
+  it.each([
+    ["ends the process", "process.exit(0)", /^the schema m\.ts#S: its module ended its thread before it answered \(exit code 0\)$/],
+    ["throws", "throw new Error('a check that throws')", /^the schema m\.ts#S: .*a check that throws/],
+    ["takes no value", "return false", /^the schema m\.ts#S: .*the schema sampler gave up \(seed 1\)/],
+  ] as const)("a check that %s gives no value, and the failure names the schema", (_, body, why) => inDir(async (dir) => {
+    const own = new SchemaModules()
+    try {
+      const schema = (await own.load(moduleOf(dir, "m", "", `.check(Schema.makeFilter(() => { ${body} }))`), "S"))!
+      const domain = { param: 0, schemaId: "m.ts#S", schema }
+      expect(await failureOf(drawnFrom([[new SchemaDraw(domain, 1)]], [STR], codec))).toMatch(why)
+    } finally {
+      own.close()
+    }
+  }), 120_000)
+
+  it("gets nothing from who started ts-lean, and answers what it is asked at once in the order of the questions", () => inDir(async (dir) => {
+    writeFileSync(join(dir, "first.cjs"), "globalThis.first = true\n")
+    const env = process.env as Record<string, string | undefined>
+    const before = env.NODE_OPTIONS
+    const own = new SchemaModules()
+    env.NODE_OPTIONS = `--require=${join(dir, "first.cjs")}`
+    try {
+      const file = moduleOf(dir, "m", "const first = globalThis.first === true", ".check(Schema.makeFilter(() => !first))")
+      const schema = (await own.load(file, "S"))!
+      const answers = await Promise.all([schema.accepts(["a", "b"]), schema.accepts([]), schema.accepts(["A"]), schema.accepts(["c"])])
+      expect(answers).toEqual([[true, true], [], [false], [true]])
+    } finally {
+      if (before === undefined) delete env.NODE_OPTIONS
+      else env.NODE_OPTIONS = before
+      own.close()
+    }
+  }), 120_000)
 })

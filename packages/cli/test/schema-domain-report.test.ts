@@ -1,9 +1,10 @@
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { decodeGoldens, moduleHash } from "@ts-lean/tsir"
 import type { GoldenManifest, TsirModule } from "@ts-lean/tsir"
+import { SchemaModules } from "@ts-lean/drt"
 import type { DrtFunction } from "@ts-lean/drt"
 import { claimInvariants, judgeInputDomain } from "../src/claims.ts"
 import type { InputDomainEvidence } from "../src/claims.ts"
@@ -111,12 +112,14 @@ describe("the golden manifest records the extracted functions' schema domains", 
 })
 
 describe("DRT draws a loaded domain: withSchemaDomains", () => {
+  const schemas = new SchemaModules()
+  afterAll(() => schemas.close())
   const fn = (key: string): DrtFunction => ({ key, module: "apps/schema-alias-widening.ts", name: key.split("#")[1]!, kind: "function", exported: true, params: [], result: { k: "str" }, throws: null, refused: null, modulePath: "", mutatesParams: [], mutatesCaptures: false, async: false })
 
   it("loads an exported schema, leaves an unexported one unloaded, and returns a function without a domain as it was", async () => {
     const plain = fn("v:apps/schema-alias-widening.ts#other")
     const domains = manifest.schemaDomains!.filter((d) => d.decl === DECL || d.decl === "v:apps/schema-struct-widening.ts#describeSignature")
-    const [role, sig, other] = await withSchemaDomains([fn(DECL), fn("v:apps/schema-struct-widening.ts#describeSignature"), plain], domains, join(REPO, "fixtures"))
+    const [role, sig, other] = await withSchemaDomains(schemas, [fn(DECL), fn("v:apps/schema-struct-widening.ts#describeSignature"), plain], domains, join(REPO, "fixtures"))
     expect(role!.schemaDomains).toHaveLength(1)
     expect(role!.schemaDomains![0]).toMatchObject({ param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName" })
     expect(role!.schemaDomains![0]!.schema).toBeDefined()
@@ -126,7 +129,7 @@ describe("DRT draws a loaded domain: withSchemaDomains", () => {
 
   it("a domain the manifest records as not exported is never imported, even when the module exports the name", async () => {
     const role = manifest.schemaDomains!.find((d) => d.decl === DECL)!
-    const [fnOut] = await withSchemaDomains([fn(DECL)], [{ ...role, schema: { ...role.schema, exported: false } }], join(REPO, "fixtures"))
+    const [fnOut] = await withSchemaDomains(schemas, [fn(DECL)], [{ ...role, schema: { ...role.schema, exported: false } }], join(REPO, "fixtures"))
     expect(fnOut!.schemaDomains).toEqual([{ param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName", schema: undefined }])
   })
 })

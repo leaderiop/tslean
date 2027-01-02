@@ -42,7 +42,7 @@ const sorted = (inputs) => Object.fromEntries(Object.entries(inputs).sort(([a], 
 
 /** The files that decide a result on the TypeScript side, from the repository root. `main.ts` finds a command by its
  * name at run time, so the command is named here. */
-export const HARNESS_ENTRIES = ["scripts/lib/drt-mutant-run.mjs", "packages/cli/src/main.ts", "packages/cli/src/commands/drt.ts"]
+export const HARNESS_ENTRIES = ["scripts/lib/drt-mutant-run.mjs", "packages/cli/src/main.ts", "packages/cli/src/commands/drt.ts", "packages/drt/src/schema-thread.ts"]
 /** The harness of the synthetic backward program: the same, and the module that builds and runs it. */
 export const SYNTHETIC_ENTRY = "packages/cli/test/support/drt-post-state-program.ts"
 /** Packages whose code is not followed: what a run takes from them is in the key by value (header). */

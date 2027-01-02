@@ -12,7 +12,7 @@ declare module "node:worker_threads" {
   }
 
   export class Worker {
-    constructor(source: string, options?: WorkerOptions)
+    constructor(source: string | URL, options?: WorkerOptions)
     on(event: string, listener: (payload: unknown) => void): this
     postMessage(value: unknown): void
     terminate(): Promise<number>
@@ -20,6 +20,8 @@ declare module "node:worker_threads" {
   }
 
   export const isMainThread: boolean
+  export const workerData: unknown
+  export const parentPort: { postMessage(value: unknown): void; on(event: "message", listener: (value: never) => void): unknown } | null
 }
 
 // T-P4-05: the DRT run drives the `tsl-oracle` process through pipes. The

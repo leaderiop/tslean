@@ -3,7 +3,7 @@ import type { DisguisedAs } from "./other-kind.ts"
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { withoutNodeOptions } from "./clean-start.ts"
+import { withoutNodeOptions, workerFlags } from "./clean-start.ts"
 import { isStackLimit } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
@@ -63,13 +63,7 @@ export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectSe
  * `Effect.runSyncExit` in the same worker and queue, with the same timers, isolation and faults as `run`, and
  * answers each with an `EffectOutcome` (the Exit on the model's channels). */
 
-const FRAME = "--experimental-async-context-frame"
-const self = process as unknown as { readonly env: Readonly<Record<string, string | undefined>>; readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }
-
-/** All options of a worker (T-P6-867). None comes from who started ts-lean (see `withoutNodeOptions` too): a file that they load first (`--require`) runs in each
- * worker too, and what it changes there is no part of the program. A module and its library can be TypeScript. And the call that a fault comes from is known
- * without a cost to the program (T-P6-604) by an option that Node 22 and 23 take and later ones have on. */
-export const workerFlags = (known: ReadonlySet<string> = self.allowedNodeEnvironmentFlags): readonly string[] => ["--no-warnings", "--experimental-strip-types", FRAME].filter((flag) => known.has(flag))
+const self = process as unknown as { readonly env: Readonly<Record<string, string | undefined>> }
 
 /** The object that a member of a class is called on (T-P6-610): `new C(…)` with the first `args` arguments of the call; `rest`: the last of
  * them is the list of a rest parameter of the constructor. With `filled` no code of the class runs: the first argument is a record, and the

@@ -7,7 +7,8 @@ import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { functionInputDuties, idName, programTypeTable, restingOnKinds, valueCodec } from "@ts-lean/tsir"
 import type { Assumption, DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
-import { holdsOpenObject, literalPools, loadSchema } from "@ts-lean/drt/without-runner"
+import { holdsOpenObject, literalPools, SchemaFailure } from "@ts-lean/drt/without-runner"
+import type { SchemaModules } from "@ts-lean/drt/without-runner"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, alteredLine, alteredProgram, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
@@ -135,21 +136,31 @@ export function realFiles(sourceRoot: string, names: readonly string[]): Readonl
 }
 
 /** The functions with their schema input domains (T-P5-12, EL-COMP-011 §6): each domain the manifest records
- * (`schemaDomains`) is attached to its function as a {@link SchemaParam}, with the schema value imported from the
- * module under `sourceRoot` when the const is exported and `Schema.isSchema` holds of it (`loadSchema`); otherwise the
- * schema is undefined, the parameter keeps its TSIR-type inputs and its discharge stays ASSUMED. A module that does
- * not import throws (the run cannot say what its domain is). A function with no domain is returned as it was.
+ * (`schemaDomains`) is attached to its function as a {@link SchemaParam}, with the schema of the
+ * module under `sourceRoot` when the const is exported and `Schema.isSchema` holds of it (`SchemaModules.load`); otherwise the
+ * schema is undefined, the parameter keeps its TSIR-type inputs and its discharge stays ASSUMED. Of a module that gives
+ * no answer the reason is kept: nobody can say what the domain is, and the run fails at the declaration. A function with no domain is returned as it was.
+ * `modules` is the caller's, who closes it after the run.
  * `fileOf`: the file that Node runs for a source file (`emittedForm`, T-P6-627). */
-export async function withSchemaDomains(functions: readonly DrtFunction[], domains: readonly GoldenSchemaDomain[], sourceRoot: string, fileOf: (source: string) => string = (source) => source): Promise<DrtFunction[]> {
+export async function withSchemaDomains(modules: SchemaModules, functions: readonly DrtFunction[], domains: readonly GoldenSchemaDomain[], sourceRoot: string, fileOf: (source: string) => string = (source) => source): Promise<DrtFunction[]> {
   const byDecl = new Map<string, SchemaParam[]>()
   for (const d of domains) {
-    const schema = d.schema.exported ? await loadSchema(fileOf(resolve(sourceRoot, d.schema.module)), d.schema.name) : undefined
-    byDecl.set(d.decl, [...(byDecl.get(d.decl) ?? []), { param: d.param, schemaId: `${d.schema.module}#${d.schema.name}`, schema }])
+    const loaded = d.schema.exported ? await schemaOf(modules, fileOf(resolve(sourceRoot, d.schema.module)), d.schema.name) : { schema: undefined }
+    byDecl.set(d.decl, [...(byDecl.get(d.decl) ?? []), { param: d.param, schemaId: `${d.schema.module}#${d.schema.name}`, ...loaded }])
   }
   return functions.map((f) => {
     const own = byDecl.get(f.key)
     return own === undefined ? f : { ...f, schemaDomains: own }
   })
+}
+
+const schemaOf = async (modules: SchemaModules, path: string, name: string): Promise<Pick<SchemaParam, "schema" | "failure">> => {
+  try {
+    return { schema: await modules.load(path, name) }
+  } catch (failure) {
+    if (!(failure instanceof SchemaFailure)) throw failure
+    return { schema: undefined, failure: failure.message }
+  }
 }
 
 /** Cases per function with parameters: `--cases`, else the profile's (PR:

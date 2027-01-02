@@ -905,7 +905,10 @@ place that is not in it.
 | `packages/cli/src/pipeline/own-calls.ts` | the tests of a library | a process of its own | the permission model of Node (§8.8); only `TZ` |
 | `packages/cli/src/pipeline/emitted-form.ts` | the compiler that the project has | a process of its own | the command of `compiler-runs.ts`; the environment without `NODE_OPTIONS` |
 | `packages/front/src/node-reads.ts`, `packages/front/src/node-reads-child.ts` | nothing: Node only reads the text | a process of its own | fixed options; an empty `NODE_OPTIONS` |
-| `packages/drt/src/schema.ts` | the module of an Effect schema that inputs are drawn from, and its checks | the thread of ts-lean itself | **those of who runs ts-lean**: open, T-P6-868 |
+| `packages/drt/src/schema.ts`, `packages/drt/src/schema-thread.ts` | the module of an Effect schema that inputs are drawn from, and its checks (T-P6-868) | a worker of ts-lean for each module | as for `packages/drt/src/tsrunner.ts` |
+
+So no code of the program runs in the thread that compares and writes the report: a built-in that it
+changes is changed in its own worker only.
 
 A module that leaves a **runner fault**, an unhandled promise rejection or an
 uncaught exception from a timer (for example `Promise.reject(new Error(...))`
@@ -1323,14 +1326,17 @@ record `{ decl, param, schemaId, drawn, cases, outside }` per such domain of a
 declaration the run read, run or not run, sorted by `decl` (code-unit order)
 then `param`: `schemaId` is `<module>#<name>` of the schema const; `drawn` is
 `schema` when the harness loaded the schema (the const is exported and
-`Schema.isSchema` holds of it, `loadSchema`) and drew the parameter from it
+`Schema.isSchema` holds of it, `SchemaModules.load`) and drew the parameter from it
 (§8.7), `type` when it did not and drew it from its TSIR type; `cases` is the
 number of cases whose argument at `param` was checked against the schema's
 validator (`Schema.is`, refinements and brands included; the argument is the
 value Node is called with, an ill-typed case's placeholder `undefined`), and
 `outside` how many of them the validator rejected. A domain drawn from its
 type, and every domain of a declaration that was not run, records `cases: 0`
-and `outside: 0`. The record is raw evidence and names no level (D-08):
+and `outside: 0`. A schema whose module or check gives no answer (it does not load, it ends its
+thread, it throws, it gives up, or it says nothing for 60 s) leaves nobody who can say what the domain
+is. Then no case of the declaration runs: it stands in `notRun` with the reason, and in `harness` with
+`caseIndex: -1`, so the verdict is `fail` (T-P6-868); the other declarations run. The record is raw evidence and names no level (D-08):
 whether it discharges the input-domain assumption is judged where the report
 is read (`claims.judgeInputDomain`, EL-COMP-013 §4). `mergeReports` keeps one
 record per `(decl, param)`. The records are not held by the pin (§8.6, *The
@@ -1481,7 +1487,8 @@ failure, §8.1):
   (`packages/drt/src/schema.ts`; `caseArbitrary` in `packages/drt/src/run.ts`
   chooses it): each such parameter from its schema (`schemaArbitrary`: Effect's
   schema arbitrary sampled under a seed fast-check draws, so the case stays
-  reproducible from the declaration's seed), every other parameter from its TSIR type with the module's
+  reproducible from the declaration's seed; the worker of the schema makes the
+  value and its encoding, `drawnFrom`), every other parameter from its TSIR type with the module's
   literal pools. Neither the parameter-directed pools nor the ties apply to
   that declaration, since either would replace a schema-drawn value by one the
   schema never produced. A declaration whose domains all failed to load draws

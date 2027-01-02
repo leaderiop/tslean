@@ -24,7 +24,8 @@ const THEIRS: Readonly<Record<string, Place>> = {
   "packages/cli/src/pipeline/emitted-form.ts": { lines: 1, runs: "the compiler that the project has", shown: ["packages/cli/test/emitted-form.test.ts", "is not loaded by the compiler of the project"] },
   "packages/front/src/node-reads.ts": { lines: 1, runs: "nothing of the program: node-reads-child.ts, which reads its text", shown: ["packages/front/test/node-reads.test.ts", "has options for Node of its own"] },
   "packages/front/src/node-reads-child.ts": { lines: 2, runs: "nothing of the program: it makes a module of the text and never runs it", shown: ["packages/front/test/node-reads.test.ts", "has options for Node of its own"] },
-  "packages/drt/src/schema.ts": { lines: 1, runs: "the module of a schema and its checks, in the thread of ts-lean itself, with all options of who started it: T-P6-868" },
+  "packages/drt/src/schema.ts": { lines: 1, runs: "nothing of the program: it starts schema-thread.ts", shown: ["packages/drt/test/schema.test.ts", "gets nothing from who started ts-lean"] },
+  "packages/drt/src/schema-thread.ts": { lines: 1, runs: "the module of a schema and its checks, in a worker of its own", shown: ["packages/drt/test/schema.test.ts", "gets nothing from who started ts-lean"] },
 }
 const OURS: Readonly<Record<string, Place>> = {
   "packages/cli/src/main.ts": { lines: 1, runs: "a command of ts-lean" },

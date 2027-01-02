@@ -19,6 +19,4 @@ declare module "node:worker_threads" {
   interface WorkerOptions {
     readonly resourceLimits?: { readonly stackSizeMb: number }
   }
-  export const parentPort: { postMessage(value: unknown): void } | null
-  export const workerData: unknown
 }
