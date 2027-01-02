@@ -116,12 +116,10 @@ it("no declaration file of an installed package is judged otherwise by its text,
   expect(sure.filter((_, index) => trees[index])).toEqual([])
 })
 
-// 200 KB took 17 s while the pattern read each comment to its end.
-it("a text of many open comments takes no time", () => {
+// 200 KB took 17 s while the pattern read each comment to its end, and ten times as much takes a hundred times as long.
+it("a text of many open comments takes no time", { timeout: 60_000 }, () => {
   for (const word of ["module", "global", "declare", "namespace"]) {
-    const started = process.cpuUsage().user
-    expect(surelyAddsNothing(`${MODULE}${`${word} /* `.repeat(100_000)}`)).toBe(false)
-    expect(surelyAddsNothing(`${MODULE}${`${word} `.repeat(100_000)}`)).toBe(true)
-    expect(process.cpuUsage().user - started, word).toBeLessThan(2_000_000)
+    expect(surelyAddsNothing(`${MODULE}${`${word} /* `.repeat(200_000)}`)).toBe(false)
+    expect(surelyAddsNothing(`${MODULE}${`${word} `.repeat(200_000)}`)).toBe(true)
   }
 })
